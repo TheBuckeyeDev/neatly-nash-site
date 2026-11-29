@@ -69,8 +69,8 @@ TOWNS = [
         intro="Franklin has two kinds of houses, and they need opposite things. The newer builds in Westhaven and Berry Farms tend to have a huge pantry and almost no drop zone, so everything piles up on the kitchen island. The older houses off Lewisburg Pike and around downtown have the closets but not the kitchen space, so the pantry has to earn every inch.",
         local2="Franklin is in Williamson County, and a lot of families here are juggling school, sports, and work before anyone gets home in the evening. I plan around that. The pantry and the drop zone come first because they touch every school day, and I work between drop-off and pickup so the house is back to normal by the time the kids walk in.",
         c1t="No travel fee", c1b="Franklin is inside my regular service area. The quote you get is the quote you pay.",
-        c2t="Donations stay local", c2b="Everything goes to a Franklin drop-off the same day, and the receipt comes to you.",
-        c3t="School-hours work", c3b="I start after drop-off and finish before pickup, so the house is yours again by three.",
+        c2t="Donations gone same day", c2b="Anything you don't keep leaves with me the same day, so it isn't sitting in your garage.",
+        c3t="Around your schedule", c3b="We plan the work day around school drop-off and pickup during the walkthrough.",
         start="In a lot of Cool Springs and Westhaven houses, the pantry is big but nobody can reach past the second shelf. I'd move the everyday food down, give each kid a labeled snack bin at their height, and put the bulk backstock up high where it belongs. That way the afternoon snack stops running through Mom.",
         faqs=[
             ("What does a home organizer cost in Franklin?",
@@ -78,7 +78,7 @@ TOWNS = [
             ("Do you charge a travel fee to Franklin?",
              "No. Franklin is inside my regular service area, so the price from your walkthrough is the price you pay."),
             ("Can you work while my kids are at school?",
-             "Yes. On most jobs I start after drop-off and finish before pickup, so the house is yours again when the kids get home."),
+             "Usually, yes. We'll plan the day around drop-off and pickup during your walkthrough."),
         ],
         nearby=["home-organizer-brentwood-tn", "home-organizer-nolensville-tn"],
         posts=["pantry-organization-nashville-humidity", "closet-systems-for-growing-kids"],
@@ -91,7 +91,7 @@ TOWNS = [
         local2="A lot of Brentwood homes were built with a formal living room and a formal dining room, and many families don't use them the way the floor plan intended. Those rooms tend to collect whatever doesn't have a place yet. They don't all need to become something new, but each one should have one job, so things stop drifting into it.",
         c1t="Big houses, real plans", c1b="Whole-home work here runs in phases so you're never living in a construction zone.",
         c2t="One person, no crew", c2b="One person, in and out, no crew in your house and nothing photographed without your okay.",
-        c3t="Twenty-five minutes away", c3b="Close enough that a follow-up visit is easy, which is when most of this actually gets fine-tuned.",
+        c3t="Twenty-five minutes away", c3b="Close enough that coming back to adjust something is easy.",
         start="I'd usually start with the bonus room. In a lot of Brentwood houses it sits over or off the garage and becomes the place everything goes to be dealt with later. I'd sort it into a few clear categories, take the donations with me the same day, and turn it back into a room the family uses, which is often a playroom.",
         faqs=[
             ("Do you do whole-home organizing in Brentwood?",
@@ -112,7 +112,7 @@ TOWNS = [
         local2="Nolensville has grown fast, and a lot of families here moved in within the last few years. That means many houses are still at the stage where boxes from the move are in the garage and the pantry is set up the way it was on the first night. That's a good time to fix it, before the habits around the piles settle in.",
         c1t="Builder pantry fixes", c1b="The deep wire-shelf pantry in most of these homes is the job I expect to see most out here.",
         c2t="Growing families", c2b="Set up to survive a kid moving up a size, a sport starting, and a baby arriving.",
-        c3t="No travel fee", c3b="Nolensville is inside my regular service area, so scheduling is flexible and follow-ups are easy.",
+        c3t="No travel fee", c3b="Nolensville is inside my regular service area, so there's never a travel charge.",
         start="I'd start with the mudroom, because in a lot of these houses the bench is too buried to sit on once fall sports start. Each kid gets one labeled bin and a hook at their height instead of Mom's, and a basket by the door holds whatever has to go back to school tomorrow.",
         faqs=[
             ("How long does a pantry take in Nolensville?",
@@ -129,19 +129,19 @@ TOWNS = [
     dict(
         slug="home-organizer-mount-juliet-tn", name="Mount Juliet",
         h1="Home organizing in Mount Juliet",
-        intro="This is home. I live here, my kids go to school here, and I know the difference between organizing a house in Providence, in Nichols Vale, and in one of the older places off Lebanon Road. Being ten minutes away changes what I can offer: I can come back, I can drop off labels, and I can take the donation tote when it fills up again.",
+        intro="This is home. I live here, my kids go to school here, and I know the difference between organizing a house in Providence, in Nichols Vale, and in one of the older places off Lebanon Road. Being ten minutes away also means that if something needs adjusting, I'm close by.",
         local2="Mount Juliet has grown a lot, and the houses show it. Newer neighborhoods like Providence have open kitchens and walk-in pantries, while the older homes off Lebanon Road tend to have smaller kitchens and more closets. The north side of town sits along Old Hickory Lake, so some garages here are holding lake gear too.",
         c1t="I live here", c1b="Mount Juliet is my home town, not a service area I drive to.",
-        c2t="Easy follow-ups", c2b="Ten minutes away means I can swing back when something stops working, not schedule it for next month.",
-        c3t="Donation pickups", c3b="When your tote fills up again, text me. I'll come get it.",
+        c2t="Easy follow-ups", c2b="If something stops working, I'm ten minutes away.",
+        c3t="No travel fee", c3b="Mount Juliet is home base, so there's never a travel charge.",
         start="In a lot of Providence kitchens, the breakfast and lunch supplies end up spread across four different cabinets. I'd move everything for breakfast and lunch to one shelf by the fridge, at a height a nine-year-old can reach, so the kids can start packing their own.",
         faqs=[
             ("Are you local to Mount Juliet?",
-             "Yes, I live here. Neatly Nash is based in Mount Juliet, so there's no travel charge, scheduling is flexible, and coming back for a follow-up is a ten-minute drive instead of a project."),
+             "Yes, I live here. Neatly Nash is based in Mount Juliet, so there's no travel charge, and I'm close by if anything needs adjusting."),
             ("Can you come back if something stops working?",
-             "Yes. If something I set up doesn't hold, I come back and fix it. In Mount Juliet that's a short drive, so it doesn't have to wait."),
+             "Yes. If something I set up doesn't hold, I come back and fix it, and in Mount Juliet that's a short drive."),
             ("What happens to donations after the job?",
-             "They leave with me the same day, and I send you the receipt. If your donation tote fills up again later, text me and I'll come get it."),
+             "They leave with me the same day, and nothing goes without your yes first."),
         ],
         nearby=["home-organizer-lebanon-tn", "home-organizer-hendersonville-tn"],
         posts=["new-construction-move-in-mount-juliet-nolensville", "when-organization-stops-working"],
@@ -175,7 +175,7 @@ TOWNS = [
         local2="Gallatin is the county seat of Sumner County, and it has added a lot of new neighborhoods around its older core. That means a walkthrough here could be in a house that's close to a hundred years old or one that was finished last spring. The first question is the same in both: where does the house run out of room, and what is filling it?",
         c1t="Old houses welcome", c1b="Historic homes near the square need built storage, not more bins. I plan around what the house doesn't have.",
         c2t="New builds too", c2b="Out toward Station Camp it's the opposite problem: plenty of space, no plan for it.",
-        c3t="Half an hour out", c3b="Gallatin is a regular route for me, with no travel fee and full-day availability.",
+        c3t="Half an hour out", c3b="Gallatin is in my regular service area, with no travel fee.",
         start="In an older house near the square, I'd often start with a kids' room where one closet has to hold clothes for two kids. I'd add a low rod and labeled drawers, move the off-season clothes to under-bed storage, and keep only what fits right now in the closet.",
         faqs=[
             ("Can you organize an older home in Gallatin?",
@@ -183,7 +183,7 @@ TOWNS = [
             ("Do you work in the lake neighborhoods?",
              "Yes. Fairvue and Foxland Harbor are in my service area, and the garage and the seasonal gear are a good place to start in those houses."),
             ("Is there a travel fee to Gallatin?",
-             "No. Gallatin is a regular route for me, with full-day availability and no travel fee."),
+             "No. Gallatin is in my regular service area, and the price from your walkthrough is the price you pay."),
         ],
         nearby=["home-organizer-hendersonville-tn", "home-organizer-lebanon-tn"],
         posts=["closet-systems-for-growing-kids", "seasonal-resets-tennessee-weather"],
@@ -199,8 +199,8 @@ TOWNS = [
         c3t="Whole house or one room", c3b="Start with one space and see how it holds. A pantry is a good first room.",
         start="I'd start with the entry table if it's carrying backpacks, mail, shoes, and sports gear all at once. Each of those four things would get its own spot, most of them at kid height, so the table can go back to being a table.",
         faqs=[
-            ("How much notice do you need in Lebanon?",
-             "Usually a week or two, and less than that in the off season. Lebanon is my closest service area after Mount Juliet, so I can often fit in a walkthrough within a few days of you reaching out."),
+            ("How do I get on the schedule in Lebanon?",
+             "Join the founding family waitlist. Lebanon is close to home for me, and families on the list get first pick of 2027 dates before booking opens to everyone else."),
             ("When should I book a back-to-school reset?",
              "The two weeks before school starts are the best time, so the drop zone, the lunch station, and the laundry are ready for the first morning. That's The Weekday Fix, and it helps to reach out early in the summer."),
             ("Should I start with one room or the whole house?",
@@ -221,17 +221,17 @@ FAQS = [
     ("Do I need to clean up before you come?",
      "No, and please don't. Seeing the space the way it actually gets used is how I figure out where things should live. A pre-cleaned room tells me nothing."),
     ("What happens to the things I don't keep?",
-     "I load them in my car and drop them off the same day, and I send you the donation receipt. Nothing leaves your house without you saying yes to it first."),
+     "I load them in my car and drop them off the same day. Nothing leaves your house without you saying yes to it first."),
     ("Do you bring the bins and baskets?",
      "Yes. I measure during the walkthrough, send you the list with prices before I buy anything, and we use whatever you already own first. You are never charged a markup on containers."),
     ("Do I have to be home the whole time?",
-     "No. Most clients are on calls or out of the house. I'll need you for about fifteen minutes at the start and twenty minutes at the end, and I'll text you photos if anything needs a decision."),
+     "No. Most clients are on calls or out of the house. I'll need you for a few minutes at the start and again at the end, and I'll text you if anything needs a decision."),
     ("What areas do you serve?",
      "Nashville, Franklin, Brentwood, Nolensville, Hendersonville, Mount Juliet, Gallatin, and Lebanon. I'm based in Mount Juliet, and there's no travel fee anywhere in that list."),
     ("Will it actually stay organized?",
-     "That depends on whether the setup fits how your family already moves, which is the part I care most about getting right. I leave a printed card with five habits specific to your house, plus blank labels, and I come back a few months later to see how it held."),
+     "That depends on whether the setup fits how your family already moves, which is the part I care most about getting right. Everything gets labeled so the whole family can follow it, and if it doesn't hold, I come back and fix it."),
     ("Can I send photos or a video before the walkthrough?",
-     "Yes, and it helps. You can add up to five photos on the booking form, and paste a link to a video or text it to me. I use them to plan the walkthrough so we can spend those twenty minutes on how your family uses the space. Your flat price still comes from the walkthrough itself, and I delete the photos once your job is done."),
+     "Yes, and it helps. You can add up to five photos on the booking form, and paste a link to a video or text it to me. I use them to plan the walkthrough so we can spend those twenty minutes on how your family uses the space. Your flat price still comes from the walkthrough itself, and only I see what you send."),
     ("Is this safe for toddlers and young kids?",
      "Yes, and I think about it in every house with little ones, including my own. Anything a toddler can reach gets set up for a toddler, with lightweight open bins down low and nothing glass on the bottom shelves. Cleaning supplies and medicine move up high or behind a latch. If a dresser or bookshelf isn't anchored to the wall, I'll point it out so you can get it done. For gates and cabinet locks, I'd send you to a childproofing company, since that's their specialty and not mine."),
     ("What about toy clutter and playrooms?",
@@ -695,7 +695,7 @@ def build():
 
     # -- Main pages ---------------------------------------------------------
     work_title = "Home Organizer Before & After: What Changes | Neatly Nash"
-    work_desc = "What a home organizer changes in a pantry or a kids' closet, and how Neatly Nash will photograph real Greater Nashville jobs when it opens in 2027."
+    work_desc = "What a home organizer changes in a pantry or a kids' closet. Neatly Nash opens in 2027, and real Greater Nashville projects will be shared here then."
     main_pages = [
         dict(
             url_path="", title="Home Organizer in Nashville, TN | Neatly Nash",
