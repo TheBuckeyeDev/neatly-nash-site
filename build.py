@@ -123,7 +123,7 @@ TOWNS = [
              "No. Nolensville is in my regular service area, so the price from your walkthrough is the price you pay."),
         ],
         nearby=["home-organizer-brentwood-tn", "home-organizer-franklin-tn"],
-        posts=["new-construction-move-in-mount-juliet-nolensville", "drop-zone-mudroom-school-mornings"],
+        posts=["new-construction-move-in-greater-nashville", "drop-zone-mudroom-school-mornings"],
         cta="Book a Nolensville walkthrough",
     ),
     dict(
@@ -144,7 +144,7 @@ TOWNS = [
              "They leave with me the same day, and nothing goes without your yes first."),
         ],
         nearby=["home-organizer-lebanon-tn", "home-organizer-hendersonville-tn"],
-        posts=["new-construction-move-in-mount-juliet-nolensville", "when-organization-stops-working"],
+        posts=["new-construction-move-in-greater-nashville", "when-organization-stops-working"],
         cta="Book a Mount Juliet walkthrough",
     ),
     dict(
@@ -186,7 +186,7 @@ TOWNS = [
              "No. Gallatin is in my regular service area, and the price from your walkthrough is the price you pay."),
         ],
         nearby=["home-organizer-hendersonville-tn", "home-organizer-lebanon-tn"],
-        posts=["closet-systems-for-growing-kids", "seasonal-resets-tennessee-weather"],
+        posts=["new-construction-move-in-greater-nashville", "seasonal-resets-tennessee-weather"],
         cta="Book a Gallatin walkthrough",
     ),
     dict(
@@ -265,12 +265,12 @@ BLOG_POSTS = [
         photo_alt="Toddler playroom with open bins and picture labels at kid height, organized in a Nashville-area home",
     ),
     dict(
-        slug="new-construction-move-in-mount-juliet-nolensville",
-        title="Moving Into a New Build in Mount Juliet or Nolensville",
-        meta_title="Move-In Home Organizer for New Builds: Mount Juliet & Nolensville",
-        description="How to set up a builder pantry, mudroom bench, and one-rod closets when you move into new construction in Mount Juliet or Nolensville, TN.",
+        slug="new-construction-move-in-greater-nashville",
+        title="Moving Into a New Build Around Nashville",
+        meta_title="Move-In Home Organizer for New Builds in Greater Nashville",
+        description="How to set up a builder pantry, mudroom bench, and one-rod closets when you move into new construction anywhere around Nashville, from Mount Juliet to Franklin.",
         topic="Move-in", service="move-in",
-        photo_alt="Builder pantry with wire shelving set up with bins during a move-in in Mount Juliet, TN",
+        photo_alt="Builder pantry with wire shelving set up with bins during a new-build move-in near Nashville, TN",
     ),
     dict(
         slug="drop-zone-mudroom-school-mornings",
