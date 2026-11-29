@@ -788,7 +788,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .post-related .label { color: var(--sage-body); margin-bottom: 10px; }
 .post-related-service { font-family: var(--font-display); font-weight: 600; font-size: 26px; color: var(--sage-text); text-decoration: underline; text-decoration-color: rgba(44, 58, 51, .3); text-underline-offset: 4px; }
 .post-related .link-list a { color: var(--sage-text); text-decoration-color: rgba(44, 58, 51, .3); }
-.home-quote-intro .eyebrow { margin-bottom: 10px; }
+.home-quote-intro .eyebrow { margin-bottom: 10px; color: var(--bark); }
 
 /* ==========================================================================
    Footer

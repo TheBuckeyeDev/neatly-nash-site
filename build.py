@@ -18,7 +18,8 @@ TEMPLATES = ROOT / "templates"
 STATIC = ROOT / "static"
 DIST = ROOT / "dist"
 
-SITE_URL = "https://neatlynash.com"
+# Live site 301s the bare domain to www, so canonicals, sitemap and schema use www.
+SITE_URL = "https://www.neatlynash.com"
 SITE_NAME = "Neatly Nash"
 TAGLINE = "Less to manage. More to love."
 FOUNDER = "Krista Halliwell"
