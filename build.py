@@ -388,7 +388,7 @@ def local_business_schema():
         "knowsAbout": ["Home organizing", "Pantry organization", "Closet organization",
                        "Playroom organization", "Mudroom and drop zone organization", "Move-in unpacking"],
         "hasOfferCatalog": offer_catalog(),
-        "sameAs": ["https://instagram.com/neatly_nash"],
+        "sameAs": ["https://instagram.com/neatly_nash", "https://www.google.com/maps?cid=1298827974941317734"],
     }
 
 
@@ -719,6 +719,12 @@ def build():
             description="Meet Krista Halliwell, the Mount Juliet mom and home organizer behind Neatly Nash, and book a free twenty-minute walkthrough.",
             content="pages/about.html",
             schemas=[local_business_schema(), about_page_schema(), breadcrumb_schema(("About", "about"))],
+        ),
+        dict(
+            url_path="privacy", title="Privacy | Neatly Nash",
+            description="What Neatly Nash, a Mount Juliet home organizer, collects through its waitlist and booking forms, how it's used, and how to have it deleted.",
+            content="pages/privacy.html",
+            schemas=[web_page_schema("privacy", "Privacy", "What Neatly Nash collects through its forms and how it's used."), breadcrumb_schema(("Privacy", "privacy"))],
         ),
     ]
 
