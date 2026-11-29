@@ -1,7 +1,7 @@
 # Neatly Nash brand guide
 
 One page on using the logo, colors, and fonts. Every file listed here is in
-`static/images/brand/` and is published at `https://neatlynash.com/images/brand/<file>`.
+`static/images/brand/` and is published at `https://www.neatlynash.com/images/brand/<file>`.
 The Canva Brand Board ("Neatly Nash Brand Board") shows the same system.
 
 ## Logos

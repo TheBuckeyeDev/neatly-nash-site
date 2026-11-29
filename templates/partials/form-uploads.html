@@ -1,0 +1,23 @@
+        <div class="form-field" data-photo-upload>
+          <span class="label" id="photos-label">Photos of the space <span class="label-optional">(optional)</span></span>
+          <p class="field-hint above">Up to five. A wide shot of each space helps me plan your walkthrough, and your price still comes from the walkthrough itself.</p>
+          <div class="photo-fallback" data-photo-fallback>
+            <input type="file" name="photo-1" accept="image/*" aria-label="Photo 1">
+            <input type="file" name="photo-2" accept="image/*" aria-label="Photo 2">
+            <input type="file" name="photo-3" accept="image/*" aria-label="Photo 3">
+            <input type="file" name="photo-4" accept="image/*" aria-label="Photo 4">
+            <input type="file" name="photo-5" accept="image/*" aria-label="Photo 5">
+          </div>
+          <div class="photo-picker" data-photo-picker hidden>
+            <input class="photo-picker-input" type="file" id="photo-picker" accept="image/*" multiple aria-labelledby="photos-label photo-picker-text">
+            <label class="photo-picker-btn" for="photo-picker" id="photo-picker-text">Add photos</label>
+            <ul class="photo-previews" data-photo-previews></ul>
+            <p class="visually-hidden" role="status" data-photo-status></p>
+          </div>
+        </div>
+        <div class="form-field">
+          <label class="label" for="video-link">Video link <span class="label-optional">(optional)</span></label>
+          <input type="text" inputmode="url" id="video-link" name="video-link" placeholder="Google Photos, iCloud, or Dropbox link" autocomplete="off" aria-describedby="video-hint">
+          <p class="field-hint" id="video-hint">Videos are too big to upload here. Paste a share link, or text the video to (615) 555-0148.</p>
+        </div>
+        <p class="field-hint privacy-note">Only I see your photos and videos. I use them to plan your walkthrough, and I delete them once your job is done.</p>

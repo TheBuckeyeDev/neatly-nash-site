@@ -12,12 +12,12 @@ IMAGES = Path(__file__).parent / "static" / "images"
 
 # source file -> output widths. Keep in sync with the srcset attributes in templates/.
 WIDTHS = {
-    "hero.jpg": [640, 1200],
-    "work-1.jpg": [480, 800],
-    "work-2.jpg": [480, 800],
-    "work-3.jpg": [480, 800],
-    "project-1.jpg": [520, 1000],
-    "project-2.jpg": [520, 1000],
+    "hero.jpg": [320, 640, 1200],
+    "work-1.jpg": [320, 480, 640, 800],
+    "work-2.jpg": [320, 480, 640, 800],
+    "work-3.jpg": [320, 480, 800],
+    "project-1.jpg": [320, 520, 1000],
+    "project-2.jpg": [320, 520, 1000],
 }
 
 

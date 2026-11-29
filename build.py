@@ -18,7 +18,8 @@ TEMPLATES = ROOT / "templates"
 STATIC = ROOT / "static"
 DIST = ROOT / "dist"
 
-SITE_URL = "https://neatlynash.com"
+# Live site 301s the bare domain to www, so canonicals, sitemap and schema use www.
+SITE_URL = "https://www.neatlynash.com"
 SITE_NAME = "Neatly Nash"
 TAGLINE = "Less to manage. More to love."
 FOUNDER = "Krista Halliwell"
@@ -229,6 +230,8 @@ FAQS = [
      "Nashville, Franklin, Brentwood, Nolensville, Hendersonville, Mount Juliet, Gallatin, and Lebanon. I'm based in Mount Juliet, and there's no travel fee anywhere in that list."),
     ("Will it actually stay organized?",
      "That depends on whether the setup fits how your family already moves, which is the part I care most about getting right. I leave a printed card with five habits specific to your house, plus blank labels, and I come back a few months later to see how it held."),
+    ("Can I send photos or a video before the walkthrough?",
+     "Yes, and it helps. You can add up to five photos on the booking form, and paste a link to a video or text it to me. I use them to plan the walkthrough so we can spend those twenty minutes on how your family uses the space. Your flat price still comes from the walkthrough itself, and I delete the photos once your job is done."),
     ("Is this safe for toddlers and young kids?",
      "Yes, and I think about it in every house with little ones, including my own. Anything a toddler can reach gets set up for a toddler, with lightweight open bins down low and nothing glass on the bottom shelves. Cleaning supplies and medicine move up high or behind a latch. If a dresser or bookshelf isn't anchored to the wall, I'll point it out so you can get it done. For gates and cabinet locks, I'd send you to a childproofing company, since that's their specialty and not mine."),
     ("What about toy clutter and playrooms?",
@@ -728,7 +731,7 @@ def build():
     ]
 
     for p in main_pages:
-        content = read(p["content"])
+        content = read(p["content"]).replace("<!-- FORM_UPLOADS -->\n", read("partials/form-uploads.html"))
         if "content_vars" in p:
             content = Template(content).substitute(p["content_vars"])
         page_html = render_page(
