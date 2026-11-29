@@ -30,3 +30,13 @@
   for = "/images/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
+
+[[redirects]]
+  from = "/blog/pantry-organization-nashville-humidity"
+  to = "/blog/"
+  status = 301
+
+[[redirects]]
+  from = "/blog/new-construction-move-in-mount-juliet-nolensville"
+  to = "/blog/new-construction-move-in-greater-nashville/"
+  status = 301
