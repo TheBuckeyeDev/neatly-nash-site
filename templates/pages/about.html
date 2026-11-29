@@ -2,7 +2,7 @@
   <article class="about-card">
     <div class="about-photo">
       <picture>
-        <source type="image/webp" srcset="/images/work-2-480.webp 480w, /images/work-2-800.webp 800w" sizes="(max-width: 860px) 100vw, 500px">
+        <source type="image/webp" srcset="/images/work-2-480.webp 480w, /images/work-2-640.webp 640w, /images/work-2-800.webp 800w" sizes="(max-width: 860px) calc(100vw - 44px), 474px">
         <img src="/images/work-2.jpg" width="800" height="533" alt="Woven baskets with handwritten labels on open shelves" data-alt-template="Krista Halliwell, owner of Neatly Nash, organizing [space] in [City], TN" loading="eager" fetchpriority="high">
       </picture>
     </div>
@@ -18,7 +18,7 @@
     <h2 class="card-title">Book a walkthrough</h2>
     <p class="body-md intro">Twenty minutes. You'll have a price from me by the end of the day.</p>
 
-    <form name="booking" method="POST" enctype="multipart/form-data" data-netlify="true" netlify-honeypot="bot-field" data-booking-form>
+    <form name="booking" method="POST" enctype="multipart/form-data" data-netlify="true" data-netlify-honeypot="bot-field" data-booking-form>
       <input type="hidden" name="form-name" value="booking">
       <p class="visually-hidden" aria-hidden="true">
         <label>Don't fill this out if you're human: <input name="bot-field" tabindex="-1" autocomplete="off"></label>
