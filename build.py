@@ -388,7 +388,7 @@ def local_business_schema():
         "knowsAbout": ["Home organizing", "Pantry organization", "Closet organization",
                        "Playroom organization", "Mudroom and drop zone organization", "Move-in unpacking"],
         "hasOfferCatalog": offer_catalog(),
-        "sameAs": ["https://instagram.com/neatly_nash", "https://www.google.com/maps?cid=1298827974941317734"],
+        "sameAs": ["https://instagram.com/neatly_nash", "https://www.facebook.com/profile.php?id=61593257018075", "https://www.google.com/maps?cid=1298827974941317734"],
     }
 
 
