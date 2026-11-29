@@ -1,14 +1,15 @@
 <div class="town-hero">
   <div class="town-intro">
     <div>
-      <p class="eyebrow">Serving $TOWNNAME, TN</p>
+      <p class="eyebrow">Home organizer serving $TOWNNAME, TN</p>
       <h1 class="page-h1">$H1</h1>
       <p class="body-lg">$INTRO</p>
+      <p class="body-lg">$LOCAL2</p>
     </div>
     <div class="town-photo">
       <picture>
         <source type="image/webp" srcset="/images/work-1-480.webp 480w, /images/work-1-800.webp 800w" sizes="(max-width: 860px) 100vw, 420px">
-        <img src="/images/work-1.jpg" width="800" height="1200" alt="Pantry shelves with jars and clear storage bins" loading="eager">
+        <img src="/images/work-1.jpg" width="800" height="1200" alt="Pantry shelves with jars and clear storage bins" data-alt-template="[Space] organized by Neatly Nash in $TOWNNAME, TN, showing [what changed]" loading="eager">
       </picture>
     </div>
   </div>
@@ -30,14 +31,23 @@
 
   <div class="town-split">
     <div>
-      <h2>$JOBTITLE</h2>
-      <p class="body-sm">$JOBBODY</p>
+      <h2>Where I'd start in $TOWNNAME</h2>
+      <p class="body-sm">$START</p>
     </div>
     <div>
-      <h2>$FAQQ</h2>
-      <p class="body-sm">$FAQA</p>
+      <h2>Reading for $TOWNNAME homes</h2>
+      <ul class="link-list">
+$POST_LINKS
+        <li><a href="/services/">All home organizing services</a></li>
+      </ul>
     </div>
   </div>
+
+  <section class="town-faq" aria-labelledby="town-faq-title">
+    <h2 id="town-faq-title">Questions from $TOWNNAME</h2>
+$FAQ_ITEMS
+    <p class="town-nearby body-sm">I also work in nearby $NEARBY, with no travel fee. <a href="/faq/">More questions and answers</a></p>
+  </section>
 </div>
 
 <div class="closing-cta-wrap">
