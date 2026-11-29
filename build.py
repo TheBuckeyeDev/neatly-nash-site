@@ -200,7 +200,7 @@ TOWNS = [
         start="I'd start with the entry table if it's carrying backpacks, mail, shoes, and sports gear all at once. Each of those four things would get its own spot, most of them at kid height, so the table can go back to being a table.",
         faqs=[
             ("How do I get on the schedule in Lebanon?",
-             "Join the founding family waitlist. Lebanon is close to home for me, and families on the list get first pick of 2027 dates before booking opens to everyone else."),
+             "Join the waitlist. Lebanon is close to home for me, and families on the list get first pick of 2027 dates before booking opens to everyone else."),
             ("When should I book a back-to-school reset?",
              "The two weeks before school starts are the best time, so the drop zone, the lunch station, and the laundry are ready for the first morning. That's The Weekday Fix, and it helps to reach out early in the summer."),
             ("Should I start with one room or the whole house?",
@@ -699,7 +699,7 @@ def build():
     main_pages = [
         dict(
             url_path="", title="Home Organizer in Nashville, TN | Neatly Nash",
-            description="Neatly Nash is a home organizer in Mount Juliet serving Nashville, Franklin, Brentwood, and five nearby towns. Join the founding family waitlist for 2027.",
+            description="Neatly Nash is a home organizer in Mount Juliet serving Nashville, Franklin, Brentwood, and five nearby towns. Join the waitlist for first pick of 2027 dates.",
             content="pages/index.html",
             # The hero headline's italic line is the only above-the-fold use of this face.
             extra_head='<link rel="preload" href="/fonts/cormorant-garamond-500-italic.woff2" as="font" type="font/woff2" crossorigin>',
