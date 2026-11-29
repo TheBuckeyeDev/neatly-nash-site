@@ -652,6 +652,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .field-hint { font-size: 12.5px; line-height: 1.6; color: var(--ink-faint); margin-top: 6px; }
 .field-hint.above { margin: 0 0 8px; }
 .privacy-note { margin-top: -6px; }
+.privacy-note a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .photo-fallback { display: flex; flex-direction: column; gap: 8px; }
 .form-field .photo-fallback input { padding: 10px 12px; font-size: 13px; }
 .photo-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -805,6 +806,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 .footer-col ul { display: flex; flex-direction: column; gap: 10px; }
 .footer-col a, .footer-col span { font-size: 13.5px; color: #F3E8D6; font-weight: 300; }
 .footer-col a:hover { color: var(--melon); }
+.footer-bottom a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.footer-bottom a:hover { color: var(--melon); }
 .footer-bottom {
   max-width: 1148px;
   margin: 0 auto;

@@ -3,13 +3,9 @@
   - Phone (615) 555-0148 is a placeholder, not a real number.
   - No insurance or background-check claim appears on the site. Add one (footer and the
     Brentwood town page in build.py) only once it's in place.
-  - Instagram is set to instagram.com/neatly_nash. Facebook (facebook.com/neatlynash)
-    is still an unconfirmed placeholder handle. Swap for the real profile URLs before
-    launch if either changes.
-  - She has a Google Business Profile and a Facebook page, but the links haven't been
-    sent yet. Until then the footer points to a Google search and a guessed Facebook
-    handle. Swap in the real URLs (and add both to `sameAs` in build.py) when they arrive. Per the handoff doc, claiming this and getting
-    five reviews will outperform everything else in this site — prioritize it.
+  - Instagram is set to instagram.com/neatly_nash.
+  - "Find us on Google" uses the Business Profile's Maps CID (also in `sameAs` in build.py).
+  - Facebook is left out until the real page URL is confirmed. Add it here and to `sameAs`.
 -->
 <footer class="site-footer">
   <div class="wrap footer-top">
@@ -57,13 +53,12 @@
       <h2>Follow</h2>
       <ul>
         <li><a href="https://instagram.com/neatly_nash" target="_blank" rel="noopener">Instagram</a></li>
-        <li><a href="https://facebook.com/neatlynash" target="_blank" rel="noopener">Facebook</a></li>
-        <li><a href="https://www.google.com/search?q=Neatly+Nash+Mount+Juliet+TN" target="_blank" rel="noopener">Find us on Google</a></li>
+        <li><a href="https://www.google.com/maps?cid=1298827974941317734" target="_blank" rel="noopener">Find us on Google</a></li>
       </ul>
     </div>
   </div>
   <div class="footer-bottom">
     <span>&copy; $YEAR Neatly Nash. All rights reserved.</span>
-    <span>Home organizing in Greater Nashville</span>
+    <span><a href="/privacy/">Privacy</a> &middot; Home organizing in Greater Nashville</span>
   </div>
 </footer>
