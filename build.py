@@ -81,7 +81,7 @@ TOWNS = [
              "Usually, yes. We'll plan the day around drop-off and pickup during your walkthrough."),
         ],
         nearby=["home-organizer-brentwood-tn", "home-organizer-nolensville-tn"],
-        posts=["pantry-organization-nashville-humidity", "closet-systems-for-growing-kids"],
+        posts=["closet-systems-for-growing-kids", "playroom-systems-for-toddlers"],
         cta="Book a Franklin walkthrough",
     ),
     dict(
@@ -256,14 +256,6 @@ FAQS = [
 # ---------------------------------------------------------------------------
 BLOG_PUBLISHED = "2026-11-28"
 BLOG_POSTS = [
-    dict(
-        slug="pantry-organization-nashville-humidity",
-        title="How to Set Up a Pantry That Holds Up to Nashville Humidity",
-        meta_title="Pantry Organization for Nashville Humidity | Home Organizer Tips",
-        description="A Mount Juliet home organizer on keeping crackers crisp, brown sugar soft, and pantry moths out through a humid Middle Tennessee summer.",
-        topic="Pantry", service="reset",
-        photo_alt="Pantry shelves with airtight containers organized by a home organizer in Middle Tennessee",
-    ),
     dict(
         slug="playroom-systems-for-toddlers",
         title="Playroom Systems That Work for Toddlers, Ages Two to Five",
