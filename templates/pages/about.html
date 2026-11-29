@@ -18,7 +18,7 @@
     <h2 class="card-title">Book a walkthrough</h2>
     <p class="body-md intro">Twenty minutes. You'll have a price from me by the end of the day.</p>
 
-    <form name="booking" method="POST" data-netlify="true" netlify-honeypot="bot-field" data-booking-form>
+    <form name="booking" method="POST" enctype="multipart/form-data" data-netlify="true" netlify-honeypot="bot-field" data-booking-form>
       <input type="hidden" name="form-name" value="booking">
       <p class="visually-hidden" aria-hidden="true">
         <label>Don't fill this out if you're human: <input name="bot-field" tabindex="-1" autocomplete="off"></label>
@@ -62,6 +62,7 @@
             <label class="chip" for="chip-notsure">Not sure yet</label>
           </div>
         </div>
+<!-- FORM_UPLOADS -->
         <button class="btn btn-primary btn-block" type="submit">Request my quote</button>
         <p class="reassurance">No sales call. If I'm not the right fit, I'll tell you.</p>
         <ul class="towns-inline" aria-label="Service area">

@@ -146,7 +146,7 @@
   </div>
 
   <div class="booking-card home-quote-card">
-    <form name="booking" method="POST" data-netlify="true" netlify-honeypot="bot-field" data-booking-form>
+    <form name="booking" method="POST" enctype="multipart/form-data" data-netlify="true" netlify-honeypot="bot-field" data-booking-form>
       <input type="hidden" name="form-name" value="booking">
       <input type="hidden" name="request-type" value="Founding family waitlist">
       <p class="visually-hidden" aria-hidden="true">
@@ -187,6 +187,7 @@
             <label class="chip" for="chip-wholehome">Whole home</label>
           </div>
         </div>
+<!-- FORM_UPLOADS -->
         <button class="btn btn-primary btn-block" type="submit">Join the waitlist</button>
         <p class="reassurance">No payment and no sales call. Joining just saves your place in line.</p>
       </div>
