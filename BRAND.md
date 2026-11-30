@@ -6,14 +6,15 @@ The Canva Brand Board ("Neatly Nash Brand Board") shows the same system.
 
 ## Logos
 
-There are two logos. Use the wordmark wherever it fits; use the monogram only where
+There are two logos, plus lockups that pair them. Use the wordmark wherever it fits; use the monogram only where
 the space is small and square.
 
 | Logo | Use it for | Files |
 | --- | --- | --- |
 | **Wordmark, stacked** ("neatly" over "nash") | Website header, business cards, flyers, leave-behind cards, slides | `neatly-nash-wordmark-stacked-*` |
 | **Wordmark, one line** ("neatly nash") | Short, wide spaces: email signatures, invoice headers, banners | `neatly-nash-wordmark-one-line-*` |
-| **Monogram** ("nn" on a shelf line) | Profile photos (Instagram, Facebook, Google), app and browser icons, stickers, Story highlight covers | `neatly-nash-monogram-*` |
+| **Monogram** ("nn" on a gently curved shelf line) | Profile photos (Instagram, Facebook, Google), app and browser icons, stickers, Story highlight covers | `neatly-nash-monogram-*` |
+| **Lockup** (monogram and wordmark together) | Flyers, signs, business cards, stickers, aprons and shirts. Three layouts: `centered` (monogram over the one-line wordmark), `badge` (monogram beside the stacked wordmark), and `horizontal` (monogram beside the one-line wordmark, for email signatures and invoices) | `neatly-nash-lockup-*` |
 
 Each logo comes in four versions. SVG scales to any size and is best for print;
 PNG is best for apps, Canva, and social uploads.
