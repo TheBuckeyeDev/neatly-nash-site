@@ -54,7 +54,7 @@ export type JobView = {
   serviceName: string;
   status: string;
   laborCents: number;
-  binsCents: number;
+  materialsCents: number;
   travelCents: number;
   totalCents: number;
   spoken: string[];
@@ -75,8 +75,8 @@ export async function writeSettings(owner: string, settings: Settings): Promise<
   await sql(
     `insert into settings (
       owner, business_name, day_rate_cents, half_day_minimum, round_to_cents,
-      bin_markup_bps, travel_fee_cents, service_towns, comeback_included, donations_same_day, updated_at
-    ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now())
+      bin_markup_bps, travel_fee_cents, service_towns, material_costs, comeback_included, donations_same_day, updated_at
+    ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, now())
     on conflict (owner) do update set
       business_name = excluded.business_name,
       day_rate_cents = excluded.day_rate_cents,
@@ -85,6 +85,7 @@ export async function writeSettings(owner: string, settings: Settings): Promise<
       bin_markup_bps = excluded.bin_markup_bps,
       travel_fee_cents = excluded.travel_fee_cents,
       service_towns = excluded.service_towns,
+      material_costs = excluded.material_costs,
       comeback_included = excluded.comeback_included,
       donations_same_day = excluded.donations_same_day,
       updated_at = now()`,
@@ -97,6 +98,7 @@ export async function writeSettings(owner: string, settings: Settings): Promise<
       settings.binMarkupBps,
       settings.travelFeeCents,
       JSON.stringify(settings.serviceTowns),
+      JSON.stringify(settings.materialCosts),
       settings.comebackIncluded,
       settings.donationsSameDay,
     ],
@@ -148,7 +150,7 @@ export async function createJob(owner: string, body: unknown): Promise<JobView |
       input.town,
       input.service,
       quote.laborCents,
-      quote.binsCents,
+      quote.materialsCents,
       quote.travelCents,
       JSON.stringify({ spoken: quote.spoken, lines: quote.lines, calendarNote: quote.calendarNote, warnings: quote.warnings }),
       scheduled,
@@ -211,7 +213,7 @@ function toJob(row: JobRow): JobView {
     serviceName: serviceName(row.service),
     status: row.status,
     laborCents: row.labor_cents,
-    binsCents: row.bins_cents,
+    materialsCents: row.bins_cents,
     travelCents: row.travel_cents,
     totalCents: row.labor_cents + row.bins_cents + row.travel_cents,
     spoken: saved.spoken,

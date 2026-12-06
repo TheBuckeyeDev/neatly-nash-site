@@ -4,6 +4,7 @@ import {
   DEFAULT_SETTINGS,
   defaultSpaces,
   priceQuote,
+  suggestMaterials,
   townInServiceArea,
   type QuoteInput,
   type Settings,
@@ -15,7 +16,7 @@ function input(overrides: Partial<QuoteInput> = {}): QuoteInput {
     spaceIds: ["pantry"],
     rooms: 6,
     condition: "typical",
-    bins: [],
+    materials: [],
     ownedCreditCents: 0,
     town: "Mount Juliet",
     ...overrides,
@@ -91,25 +92,44 @@ test("the reset refuses more than one space", () => {
   assert.equal(result.ok, false);
 });
 
-test("bins stay at cost, and a credit cannot make them negative", () => {
+test("materials stay at cost, and a credit cannot make them negative", () => {
   const atCost = quote({
-    bins: [{ label: "Medium open bin", qty: 4, unitCostCents: 1200 }],
+    materials: [{ id: "bin-medium", label: "Medium open bin", qty: 4, unitCostCents: 1200 }],
     ownedCreditCents: 1000,
   });
-  assert.equal(atCost.binsCents, 3800);
-  assert.match(atCost.spoken.join(" "), /at cost/);
+  assert.equal(atCost.materialsCents, 3800);
+  assert.match(atCost.spoken.join(" "), /Materials are about \$38, at cost/);
 
   const marked = quote(
-    { bins: [{ label: "Medium open bin", qty: 4, unitCostCents: 1200 }] },
+    { materials: [{ id: "bin-medium", label: "Medium open bin", qty: 4, unitCostCents: 1200 }] },
     { binMarkupBps: 1000 },
   );
-  assert.equal(marked.binsCents, 5280);
+  assert.equal(marked.materialsCents, 5280);
 
   const wiped = quote({
-    bins: [{ label: "Labels", qty: 1, unitCostCents: 600 }],
+    materials: [{ id: "labels", label: "Labels", qty: 1, unitCostCents: 600 }],
     ownedCreditCents: 5000,
   });
-  assert.equal(wiped.binsCents, 0);
+  assert.equal(wiped.materialsCents, 0);
+});
+
+test("a pantry suggestion prices bins and one sheet of labels", () => {
+  const lines = suggestMaterials(input(), settings());
+  const priced = quote({ materials: lines });
+  assert.equal(priced.materialsCents, 9000);
+  assert.equal(priced.totalCents, 69000);
+});
+
+test("the weekday fix suggests one label sheet, not one per space", () => {
+  const lines = suggestMaterials(
+    input({ service: "weekday-fix", spaceIds: defaultSpaces("weekday-fix") }),
+    settings(),
+  );
+  const labels = lines.find((line) => line.id === "labels");
+  assert.equal(labels?.qty, 1);
+  const priced = quote({ service: "weekday-fix", spaceIds: defaultSpaces("weekday-fix"), materials: lines });
+  assert.equal(priced.laborCents, 120000);
+  assert.equal(priced.materialsCents, 11800);
 });
 
 test("Mount Juliet has no travel fee, and a town outside the list does", () => {

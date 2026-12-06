@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, type Settings } from "./pricing";
+import { DEFAULT_SETTINGS, MATERIALS, defaultMaterialCosts, type Settings } from "./pricing";
 
 export function parseSettings(value: unknown): Settings | { error: string } {
   if (!value || typeof value !== "object") return { error: "Rates were empty." };
@@ -18,7 +18,7 @@ export function parseSettings(value: unknown): Settings | { error: string } {
 
   const binMarkupBps = whole(body.binMarkupBps);
   if (binMarkupBps < 0 || binMarkupBps > 5000) {
-    return { error: "Bin markup should be between 0% and 50%." };
+    return { error: "Material markup should be between 0% and 50%." };
   }
 
   const travelFeeCents = whole(body.travelFeeCents);
@@ -28,6 +28,8 @@ export function parseSettings(value: unknown): Settings | { error: string } {
 
   const towns = parseTowns(body.serviceTowns);
   if ("error" in towns) return towns;
+  const materialCosts = parseMaterialCosts(body.materialCosts);
+  if ("error" in materialCosts) return materialCosts;
 
   return {
     businessName,
@@ -37,6 +39,7 @@ export function parseSettings(value: unknown): Settings | { error: string } {
     binMarkupBps,
     travelFeeCents,
     serviceTowns: towns.towns,
+    materialCosts: materialCosts.costs,
     comebackIncluded: Boolean(body.comebackIncluded),
     donationsSameDay: Boolean(body.donationsSameDay),
   };
@@ -52,8 +55,15 @@ export function settingsFromRow(row: {
   service_towns: string;
   comeback_included: boolean;
   donations_same_day: boolean;
+  material_costs?: string;
 } | undefined): Settings {
-  if (!row) return { ...DEFAULT_SETTINGS, serviceTowns: [...DEFAULT_SETTINGS.serviceTowns] };
+  if (!row) {
+    return {
+      ...DEFAULT_SETTINGS,
+      serviceTowns: [...DEFAULT_SETTINGS.serviceTowns],
+      materialCosts: defaultMaterialCosts(),
+    };
+  }
   let towns: string[] = [];
   try {
     const parsed = JSON.parse(row.service_towns) as unknown;
@@ -69,9 +79,40 @@ export function settingsFromRow(row: {
     binMarkupBps: row.bin_markup_bps,
     travelFeeCents: row.travel_fee_cents,
     serviceTowns: towns,
+    materialCosts: costsFromRow(row.material_costs),
     comebackIncluded: row.comeback_included,
     donationsSameDay: row.donations_same_day,
   };
+}
+
+function parseMaterialCosts(value: unknown): { costs: Record<string, number> } | { error: string } {
+  const costs = defaultMaterialCosts();
+  if (value === undefined || value === null || value === "") return { costs };
+  if (typeof value !== "object" || Array.isArray(value)) return { error: "Material costs should be a list of prices." };
+  for (const item of MATERIALS) {
+    const raw = (value as Record<string, unknown>)[item.id];
+    if (raw === undefined) continue;
+    const cents = whole(raw);
+    if (cents < 0 || cents > 100000) return { error: `${item.name} should cost between $0 and $1,000.` };
+    costs[item.id] = cents;
+  }
+  return { costs };
+}
+
+function costsFromRow(raw: string | undefined): Record<string, number> {
+  const costs = defaultMaterialCosts();
+  if (!raw) return costs;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return costs;
+    for (const item of MATERIALS) {
+      const cents = (parsed as Record<string, unknown>)[item.id];
+      if (typeof cents === "number" && Number.isInteger(cents) && cents >= 0 && cents <= 100000) costs[item.id] = cents;
+    }
+  } catch {
+    return costs;
+  }
+  return costs;
 }
 
 function parseTowns(value: unknown): { towns: string[] } | { error: string } {

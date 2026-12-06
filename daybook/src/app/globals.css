@@ -208,6 +208,29 @@ textarea { min-height: 96px; resize: vertical; }
   margin-bottom: 8px;
 }
 
+.materials { margin: 8px 0 12px; }
+.material {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) auto 92px auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.unit { display: block; color: var(--muted); font-size: 0.8rem; font-weight: 400; }
+.material input { padding: 8px 10px; }
+.material .stepper { gap: 4px; }
+.material .stepper button { width: 32px; height: 32px; }
+.material .stepper strong { font-size: 1rem; min-width: 1.1em; }
+.cost-line {
+  display: grid;
+  grid-template-columns: 1fr 120px;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
 .bin-head { color: var(--muted); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; }
 
 .icon {
@@ -324,4 +347,13 @@ textarea { min-height: 96px; resize: vertical; }
   .app { padding-bottom: 120px; }
   .price { font-size: 3.2rem; }
   .bin-line, .bin-head { grid-template-columns: 1fr 64px 88px 32px; }
+  .material {
+    grid-template-columns: auto minmax(72px, 1fr) auto auto;
+    grid-template-areas: "name name name remove" "step cost total remove";
+  }
+  .material > :nth-child(1) { grid-area: name; }
+  .material > :nth-child(2) { grid-area: step; }
+  .material > :nth-child(3) { grid-area: cost; }
+  .material > :nth-child(4) { grid-area: total; justify-self: end; }
+  .material > :nth-child(5) { grid-area: remove; align-self: start; }
 }

@@ -1,6 +1,6 @@
 // How a job is priced.
 // Labor is one flat number, from labor days times the organizer's day rate.
-// Bins are separate. Travel is free inside the towns the organizer lists.
+// Materials are separate, at the organizer's cost. Travel is free inside the towns they list.
 // The quote stores the lines, so a saved job does not change when rates change later.
 
 export const SERVICES = [
@@ -42,12 +42,47 @@ export const CONDITIONS = [
 
 export type ConditionId = (typeof CONDITIONS)[number]["id"];
 
-export const BIN_PRESETS = [
-  { label: "Small open bin", unitCostCents: 800 },
-  { label: "Medium open bin", unitCostCents: 1200 },
-  { label: "Large open bin", unitCostCents: 1800 },
-  { label: "Labels", unitCostCents: 600 },
+export const MATERIALS = [
+  { id: "bin-small", name: "Small open bin", unit: "each", defaultCents: 800 },
+  { id: "bin-medium", name: "Medium open bin", unit: "each", defaultCents: 1200 },
+  { id: "bin-large", name: "Large open bin", unit: "each", defaultCents: 1800 },
+  { id: "basket", name: "Basket", unit: "each", defaultCents: 1400 },
+  { id: "hangers", name: "Slim hangers", unit: "pack of 25", defaultCents: 1200 },
+  { id: "hooks", name: "Hook", unit: "each", defaultCents: 300 },
+  { id: "dividers", name: "Drawer dividers", unit: "set", defaultCents: 1000 },
+  { id: "liner", name: "Shelf liner", unit: "shelf", defaultCents: 400 },
+  { id: "labels", name: "Labels", unit: "sheet", defaultCents: 600 },
 ] as const;
+
+export type MaterialId = (typeof MATERIALS)[number]["id"];
+
+/** Labels are one sheet for the job, not one sheet per space. */
+const ONCE_PER_JOB = new Set<string>(["labels"]);
+
+const PER_SPACE: Record<SpaceId, Partial<Record<MaterialId, number>>> = {
+  pantry: { "bin-medium": 4, "bin-large": 2, labels: 1 },
+  closet: { "bin-medium": 2, hangers: 1, dividers: 1, labels: 1 },
+  "kids-closet": { "bin-medium": 3, hangers: 1, dividers: 1, labels: 1 },
+  playroom: { "bin-small": 6, "bin-medium": 2, labels: 1 },
+  kitchen: { "bin-small": 2, "bin-medium": 4, labels: 1 },
+  garage: { "bin-large": 4, "bin-medium": 2, labels: 1 },
+  mudroom: { hooks: 4, "bin-small": 4, labels: 1 },
+  office: { "bin-medium": 2, labels: 1 },
+  other: { "bin-medium": 2, labels: 1 },
+  "drop-zone": { hooks: 4, "bin-small": 2, labels: 1 },
+  laundry: { "bin-medium": 2, labels: 1 },
+  linen: { "bin-medium": 4, labels: 1 },
+  bedroom: { "bin-medium": 2, hangers: 1 },
+  lunch: { "bin-small": 2, labels: 1 },
+};
+
+const PER_ROOM: Partial<Record<MaterialId, number>> = { "bin-medium": 2, labels: 1 };
+const DORM_MATERIALS: Partial<Record<MaterialId, number>> = { "bin-medium": 2, hangers: 1, hooks: 4, labels: 1 };
+const TUNE_MATERIALS: Partial<Record<MaterialId, number>> = { labels: 1 };
+
+export function defaultMaterialCosts(): Record<string, number> {
+  return Object.fromEntries(MATERIALS.map((item) => [item.id, item.defaultCents]));
+}
 
 export const DEFAULT_TOWNS = [
   "Nashville",
@@ -74,6 +109,7 @@ export type Settings = {
   binMarkupBps: number;
   travelFeeCents: number;
   serviceTowns: string[];
+  materialCosts: Record<string, number>;
   comebackIncluded: boolean;
   donationsSameDay: boolean;
 };
@@ -86,11 +122,13 @@ export const DEFAULT_SETTINGS: Settings = {
   binMarkupBps: 0,
   travelFeeCents: 7500,
   serviceTowns: DEFAULT_TOWNS,
+  materialCosts: defaultMaterialCosts(),
   comebackIncluded: true,
   donationsSameDay: true,
 };
 
-export type BinLine = {
+export type MaterialLine = {
+  id: string;
   label: string;
   qty: number;
   unitCostCents: number;
@@ -101,7 +139,7 @@ export type QuoteInput = {
   spaceIds: SpaceId[];
   rooms: number;
   condition: ConditionId;
-  bins: BinLine[];
+  materials: MaterialLine[];
   ownedCreditCents: number;
   town: string;
 };
@@ -114,7 +152,7 @@ export type QuoteLine = {
 export type Quote = {
   laborCents: number;
   laborDays: number;
-  binsCents: number;
+  materialsCents: number;
   travelCents: number;
   totalCents: number;
   lines: QuoteLine[];
@@ -199,9 +237,10 @@ export function priceQuote(input: QuoteInput, settings: Settings): PriceResult {
     }
   }
 
-  const bins = priceBins(input, settings);
-  if ("error" in bins) return { ok: false, error: bins.error };
-  if (bins.detail) lines.push({ label: "Bins and labels", detail: bins.detail });
+  const materials = priceMaterials(input, settings);
+  if ("error" in materials) return { ok: false, error: materials.error };
+  for (const item of materials.items) lines.push(item);
+  if (materials.detail) lines.push({ label: "Materials", detail: materials.detail });
 
   const travel = priceTravel(input.town, settings);
   if (travel.warning) warnings.push(travel.warning);
@@ -210,7 +249,7 @@ export function priceQuote(input: QuoteInput, settings: Settings): PriceResult {
   const spoken = spokenLines({
     laborCents,
     laborDays: days,
-    binsCents: bins.cents,
+    materialsCents: materials.cents,
     travelCents: travel.cents,
     town: input.town.trim(),
     inArea: travel.inArea,
@@ -222,9 +261,9 @@ export function priceQuote(input: QuoteInput, settings: Settings): PriceResult {
     quote: {
       laborCents,
       laborDays: days,
-      binsCents: bins.cents,
+      materialsCents: materials.cents,
       travelCents: travel.cents,
-      totalCents: laborCents + bins.cents + travel.cents,
+      totalCents: laborCents + materials.cents + travel.cents,
       lines,
       spoken,
       warnings,
@@ -273,33 +312,77 @@ function pickedSpaces(ids: readonly string[]) {
     .filter((space): space is (typeof SPACES)[number] => Boolean(space));
 }
 
-function priceBins(
+export function suggestMaterials(
+  input: Pick<QuoteInput, "service" | "spaceIds" | "rooms">,
+  settings: Settings,
+): MaterialLine[] {
+  const counts = new Map<string, number>();
+  const add = (id: string, qty: number) => {
+    if (qty <= 0) return;
+    const previous = counts.get(id) ?? 0;
+    counts.set(id, ONCE_PER_JOB.has(id) ? Math.max(previous, qty) : previous + qty);
+  };
+  const apply = (recipe: Partial<Record<MaterialId, number>>, times = 1) => {
+    for (const [id, qty] of Object.entries(recipe)) add(id, (qty ?? 0) * times);
+  };
+
+  if (input.service === "dorm") apply(DORM_MATERIALS);
+  else if (input.service === "tune-up") apply(TUNE_MATERIALS);
+  else if (input.service === "whole-home" || input.service === "move-in") {
+    const rooms = Number.isInteger(input.rooms) ? input.rooms : 0;
+    apply(PER_ROOM, Math.max(0, rooms));
+  } else {
+    for (const space of pickedSpaces(input.spaceIds)) apply(PER_SPACE[space.id]);
+  }
+
+  return MATERIALS.flatMap((item) => {
+    const qty = counts.get(item.id) ?? 0;
+    if (qty === 0) return [];
+    return [{ id: item.id, label: item.name, qty, unitCostCents: materialUnitCost(settings, item.id) }];
+  });
+}
+
+export function materialUnitCost(settings: Settings, id: string): number {
+  const override = settings.materialCosts?.[id];
+  if (Number.isInteger(override) && override >= 0) return override;
+  return MATERIALS.find((item) => item.id === id)?.defaultCents ?? 0;
+}
+
+function priceMaterials(
   input: QuoteInput,
   settings: Settings,
-): { cents: number; detail: string } | { error: string } {
-  if (input.bins.length > 20) return { error: "A quote can list up to 20 bin lines." };
+): { cents: number; detail: string; items: QuoteLine[] } | { error: string } {
+  if (input.materials.length > 24) return { error: "A quote can list up to 24 materials." };
   let subtotal = 0;
-  for (const line of input.bins) {
+  const items: QuoteLine[] = [];
+  for (const line of input.materials) {
     if (!Number.isInteger(line.qty) || line.qty < 0 || line.qty > 99) {
-      return { error: "Bin quantities have to be whole numbers from 0 to 99." };
+      return { error: "Material quantities have to be whole numbers from 0 to 99." };
     }
     if (!Number.isInteger(line.unitCostCents) || line.unitCostCents < 0 || line.unitCostCents > 100000) {
-      return { error: "Check the bin costs. Each one should be between $0 and $1,000." };
+      return { error: "Check the material costs. Each one should be between $0 and $1,000." };
     }
+    if (line.qty === 0) continue;
     subtotal += line.qty * line.unitCostCents;
+    const catalog = MATERIALS.find((item) => item.id === line.id);
+    const unit = catalog ? ` ${catalog.unit}` : "";
+    items.push({
+      label: line.label,
+      detail: `${line.qty}${unit} at ${formatMoney(line.unitCostCents)}`,
+    });
   }
   if (!Number.isInteger(input.ownedCreditCents) || input.ownedCreditCents < 0) {
-    return { error: "The credit for bins they already own can't be negative." };
+    return { error: "The credit for materials they already own can't be negative." };
   }
   const markup = Math.round((subtotal * settings.binMarkupBps) / 10000);
   const cents = Math.max(0, subtotal + markup - input.ownedCreditCents);
-  if (subtotal === 0 && input.ownedCreditCents === 0) return { cents: 0, detail: "" };
+  if (subtotal === 0 && input.ownedCreditCents === 0) return { cents: 0, detail: "", items: [] };
 
   const bits: string[] = [];
   if (settings.binMarkupBps === 0) bits.push("at cost, no markup");
   else bits.push(`includes ${trimNumber(settings.binMarkupBps / 100)}% markup`);
   if (input.ownedCreditCents > 0) bits.push(`${formatMoney(input.ownedCreditCents)} credit for what they already own`);
-  return { cents, detail: bits.join(", ") };
+  return { cents, detail: bits.join(", "), items };
 }
 
 function priceTravel(
@@ -358,20 +441,20 @@ function calendarNote(service: ServiceId, days: number): string | null {
 function spokenLines(args: {
   laborCents: number;
   laborDays: number;
-  binsCents: number;
+  materialsCents: number;
   travelCents: number;
   town: string;
   inArea: boolean | null;
   settings: Settings;
 }): string[] {
   const lines = [`The job is ${formatMoney(args.laborCents)}. That's ${formatDays(args.laborDays)}.`];
-  if (args.binsCents > 0) {
+  if (args.materialsCents > 0) {
     const how = args.settings.binMarkupBps === 0 ? ", at cost" : "";
     lines.push(
-      `Bins and labels are about ${formatMoney(args.binsCents)}${how}. I'll send the list before I buy anything.`,
+      `Materials are about ${formatMoney(args.materialsCents)}${how}. I'll send the list before I buy anything.`,
     );
   } else {
-    lines.push("No bins on this quote. We'll use what you already own, and I'll add a list if we need anything.");
+    lines.push("No materials on this quote. We'll use what you already own, and I'll add a list if we need anything.");
   }
   if (args.inArea === true) lines.push(`No travel fee. ${args.town} is in my regular service area.`);
   if (args.inArea === false && args.travelCents > 0) {
@@ -427,24 +510,24 @@ export function parseQuoteInput(value: unknown): QuoteInput | { error: string } 
     }
   }
   const rooms = Number(body.rooms ?? 6);
-  const bins: BinLine[] = [];
-  if (Array.isArray(body.bins)) {
-    for (const line of body.bins) {
-      if (!line || typeof line !== "object") continue;
-      const item = line as Record<string, unknown>;
-      const label = typeof item.label === "string" ? item.label.trim().slice(0, 80) : "";
-      const qty = Number(item.qty);
-      const unitCostCents = Number(item.unitCostCents);
-      if (label === "" || qty === 0) continue;
-      bins.push({ label, qty, unitCostCents });
-    }
+  const materials: MaterialLine[] = [];
+  const rawLines = Array.isArray(body.materials) ? body.materials : Array.isArray(body.bins) ? body.bins : [];
+  for (const line of rawLines) {
+    if (!line || typeof line !== "object") continue;
+    const item = line as Record<string, unknown>;
+    const label = typeof item.label === "string" ? item.label.trim().slice(0, 80) : "";
+    const qty = Number(item.qty);
+    const unitCostCents = Number(item.unitCostCents);
+    const id = typeof item.id === "string" && item.id.trim() !== "" ? item.id.trim().slice(0, 40) : "custom";
+    if (label === "" || qty === 0) continue;
+    materials.push({ id, label, qty, unitCostCents });
   }
   return {
     service: body.service,
     spaceIds,
     rooms: Number.isFinite(rooms) ? Math.round(rooms) : 0,
     condition: body.condition as ConditionId,
-    bins,
+    materials,
     ownedCreditCents: Number(body.ownedCreditCents ?? 0) || 0,
     town: typeof body.town === "string" ? body.town.trim().slice(0, 80) : "",
   };

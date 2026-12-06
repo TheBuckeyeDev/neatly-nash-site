@@ -2,17 +2,18 @@
 
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import {
-  BIN_PRESETS,
   CONDITIONS,
   DEFAULT_SETTINGS,
+  MATERIALS,
   SERVICES,
   SPACES,
   defaultSpaces,
   formatDays,
   formatMoney,
   priceQuote,
-  type BinLine,
+  suggestMaterials,
   type ConditionId,
+  type MaterialLine,
   type QuoteInput,
   type ServiceId,
   type Settings,
@@ -31,7 +32,7 @@ type Job = {
   serviceName: string;
   status: string;
   laborCents: number;
-  binsCents: number;
+  materialsCents: number;
   travelCents: number;
   totalCents: number;
   spoken: string[];
@@ -52,7 +53,7 @@ type Draft = {
   spaceIds: SpaceId[];
   rooms: number;
   condition: ConditionId;
-  bins: BinLine[];
+  materials: MaterialLine[];
   ownedCreditCents: number;
 };
 
@@ -67,7 +68,7 @@ const starter: Draft = {
   spaceIds: defaultSpaces("reset"),
   rooms: 6,
   condition: "typical",
-  bins: [],
+  materials: suggestMaterials({ service: "reset", spaceIds: ["pantry"], rooms: 6 }, DEFAULT_SETTINGS),
   ownedCreditCents: 0,
 };
 
@@ -79,6 +80,8 @@ export function Daybook() {
   const [banner, setBanner] = useState("");
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [materialsCustom, setMaterialsCustom] = useState(false);
+  const spaceKey = `${draft.service}|${draft.spaceIds.join(",")}|${draft.rooms}`;
 
   useEffect(() => {
     void Promise.all([getJson<Settings>("/api/settings"), getJson<{ jobs: Job[] }>("/api/jobs")])
@@ -89,9 +92,28 @@ export function Daybook() {
       .catch((error: Error) => setLoadError(error.message));
   }, []);
 
-  const rates = settings ?? DEFAULT_SETTINGS;
+  const rates = settings ?? { ...DEFAULT_SETTINGS, materialCosts: { ...DEFAULT_SETTINGS.materialCosts } };
   const input = useMemo(() => toInput(draft), [draft]);
   const priced = useMemo(() => priceQuote(input, rates), [input, rates]);
+  const suggestion = useMemo(
+    () => suggestMaterials({ service: draft.service, spaceIds: draft.spaceIds, rooms: draft.rooms }, rates),
+    [draft.service, draft.spaceIds, draft.rooms, rates],
+  );
+
+  useEffect(() => {
+    setMaterialsCustom(false);
+    setDraft((current) => ({ ...current, materials: suggestion }));
+    // A new service or a new set of rooms gets a new list. Edits to counts survive until then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spaceKey]);
+
+  useEffect(() => {
+    if (materialsCustom) return;
+    setDraft((current) => {
+      if (JSON.stringify(current.materials) === JSON.stringify(suggestion)) return current;
+      return { ...current, materials: suggestion };
+    });
+  }, [materialsCustom, suggestion]);
 
   async function saveQuote() {
     if (!priced.ok) return;
@@ -122,7 +144,7 @@ export function Daybook() {
         <div>
           <p className="eyebrow">{rates.businessName}</p>
           <h1>Daybook</h1>
-          <p className="lede">A flat price for the work, bins kept separate, and every job in one book.</p>
+          <p className="lede">A flat price for the work, materials kept separate, and every job in one book.</p>
         </div>
         <nav className="tabs" aria-label="Sections">
           {(
@@ -150,7 +172,14 @@ export function Daybook() {
           towns={rates.serviceTowns}
           priced={priced}
           saving={saving}
+          suggestion={suggestion}
           onSave={() => void saveQuote()}
+          materialCosts={rates.materialCosts}
+          onEditMaterials={() => setMaterialsCustom(true)}
+          onUseSuggestion={() => {
+            setMaterialsCustom(false);
+            setDraft((current) => ({ ...current, materials: suggestion }));
+          }}
         />
       ) : null}
       {tab === "jobs" ? <JobsPanel jobs={jobs} setJobs={setJobs} /> : null}
@@ -166,14 +195,22 @@ function QuotePanel({
   towns,
   priced,
   saving,
+  suggestion,
+  materialCosts,
   onSave,
+  onEditMaterials,
+  onUseSuggestion,
 }: {
   draft: Draft;
   setDraft: Dispatch<SetStateAction<Draft>>;
   towns: string[];
   priced: ReturnType<typeof priceQuote>;
   saving: boolean;
+  suggestion: MaterialLine[];
+  materialCosts: Record<string, number>;
   onSave: () => void;
+  onEditMaterials: () => void;
+  onUseSuggestion: () => void;
 }) {
   const roomsOnly = draft.service === "whole-home" || draft.service === "move-in";
   const fixedVisit = draft.service === "dorm";
@@ -337,68 +374,97 @@ function QuotePanel({
         </section>
 
         <section className="section">
-          <h2>Bins and labels</h2>
+          <h2>Materials</h2>
+          <p className="empty">Filled from the spaces. Counts are a starting list, and the costs are what you pay.</p>
+          <div className="materials">
+            {draft.materials.map((line, index) => {
+              const catalog = MATERIALS.find((item) => item.id === line.id);
+              return (
+                <div className="material" key={`${line.id}-${index}`}>
+                  <div>
+                    <strong>{line.label}</strong>
+                    <span className="unit">{catalog ? catalog.unit : "each"}</span>
+                  </div>
+                  <div className="stepper">
+                    <button
+                      type="button"
+                      aria-label={`Fewer ${line.label}`}
+                      onClick={() => changeMaterialQty(setDraft, onEditMaterials, index, line.qty - 1)}
+                    >
+                      −
+                    </button>
+                    <strong>{line.qty}</strong>
+                    <button
+                      type="button"
+                      aria-label={`More ${line.label}`}
+                      onClick={() => changeMaterialQty(setDraft, onEditMaterials, index, line.qty + 1)}
+                    >
+                      +
+                    </button>
+                  </div>
+                  <input
+                    aria-label={`${line.label} unit cost in dollars`}
+                    inputMode="decimal"
+                    value={line.unitCostCents / 100}
+                    onChange={(event) => {
+                      onEditMaterials();
+                      updateMaterial(setDraft, index, {
+                        unitCostCents: Math.max(0, Math.round(Number(event.target.value || 0) * 100)),
+                      });
+                    }}
+                  />
+                  <span>{formatMoney(line.qty * line.unitCostCents)}</span>
+                  <button
+                    type="button"
+                    className="icon"
+                    aria-label={`Remove ${line.label}`}
+                    onClick={() => {
+                      onEditMaterials();
+                      setDraft((current) => ({
+                        ...current,
+                        materials: current.materials.filter((_, i) => i !== index),
+                      }));
+                    }}
+                  >
+                    ×
+                  </button>
+                </div>
+              );
+            })}
+          </div>
           <div className="chips">
-            {BIN_PRESETS.map((preset) => (
+            {MATERIALS.filter((item) => !draft.materials.some((line) => line.id === item.id)).map((item) => (
               <button
-                key={preset.label}
+                key={item.id}
                 type="button"
                 className="preset"
-                onClick={() => setDraft({ ...draft, bins: [...draft.bins, { ...preset, qty: 1 }] })}
+                onClick={() => {
+                  onEditMaterials();
+                  setDraft((current) => ({
+                    ...current,
+                    materials: [
+                      ...current.materials,
+                      { id: item.id, label: item.name, qty: 1, unitCostCents: materialCosts[item.id] ?? item.defaultCents },
+                    ],
+                  }));
+                }}
               >
-                Add {preset.label.toLowerCase()}
+                Add {item.name.toLowerCase()}
               </button>
             ))}
+            <button type="button" className="preset" onClick={onUseSuggestion}>
+              Fill from the spaces
+            </button>
           </div>
-          {draft.bins.length > 0 ? (
-            <div className="bin-head" style={{ marginTop: 12 }}>
-              <span>Item</span>
-              <span>Qty</span>
-              <span>Cost</span>
-              <span />
-            </div>
-          ) : (
-            <p className="empty">Starter costs. Change them to what you actually pay. Nothing is added until you do.</p>
-          )}
-          {draft.bins.map((line, index) => (
-            <div className="bin-line" key={`${line.label}-${index}`}>
-              <input
-                aria-label="Bin name"
-                value={line.label}
-                onChange={(event) => updateBin(setDraft, index, { label: event.target.value })}
-              />
-              <input
-                aria-label="Quantity"
-                inputMode="numeric"
-                value={line.qty}
-                onChange={(event) => updateBin(setDraft, index, { qty: Number(event.target.value) })}
-              />
-              <input
-                aria-label="Unit cost in dollars"
-                inputMode="decimal"
-                value={line.unitCostCents / 100}
-                onChange={(event) =>
-                  updateBin(setDraft, index, { unitCostCents: Math.round(Number(event.target.value || 0) * 100) })
-                }
-              />
-              <button
-                type="button"
-                className="icon"
-                aria-label="Remove bin"
-                onClick={() => setDraft((current) => ({ ...current, bins: current.bins.filter((_, i) => i !== index) }))}
-              >
-                ×
-              </button>
-            </div>
-          ))}
           <label style={{ marginTop: 8 }}>
             Credit for what they already own
             <input
               inputMode="decimal"
               value={draft.ownedCreditCents / 100}
-              onChange={(event) =>
-                setDraft({ ...draft, ownedCreditCents: Math.max(0, Math.round(Number(event.target.value || 0) * 100)) })
-              }
+              onChange={(event) => {
+                onEditMaterials();
+                setDraft({ ...draft, ownedCreditCents: Math.max(0, Math.round(Number(event.target.value || 0) * 100)) });
+              }}
             />
           </label>
         </section>
@@ -434,8 +500,8 @@ function QuotePanel({
             <p className="price-caption">{formatDays(priced.quote.laborDays)}</p>
             <div className="money-rows">
               <div>
-                <span>Bins and labels</span>
-                <span>{formatMoney(priced.quote.binsCents)}</span>
+                <span>Materials</span>
+                <span>{formatMoney(priced.quote.materialsCents)}</span>
               </div>
               <div>
                 <span>Travel</span>
@@ -551,7 +617,7 @@ function JobsPanel({ jobs, setJobs }: { jobs: Job[]; setJobs: Dispatch<SetStateA
             {expanded ? (
               <div>
                 <p>
-                  Bins {formatMoney(job.binsCents)} · Travel {formatMoney(job.travelCents)} · Client pays{" "}
+                  Materials {formatMoney(job.materialsCents)} · Travel {formatMoney(job.travelCents)} · Client pays{" "}
                   {formatMoney(job.totalCents)}
                 </p>
                 <div className="grid two" style={{ marginTop: 12 }}>
@@ -678,7 +744,7 @@ function RatesPanel({
           </select>
         </label>
         <label>
-          Bin markup, percent
+          Material markup, percent
           <input
             inputMode="decimal"
             value={draft.binMarkupBps / 100}
@@ -697,6 +763,32 @@ function RatesPanel({
           Towns with no travel fee
           <textarea value={towns} onChange={(event) => setTowns(event.target.value)} />
         </label>
+      </div>
+      <h2 style={{ marginTop: 22 }}>What materials cost you</h2>
+      <p className="empty">Starter prices. Change them to what you actually pay. A quote uses these until you edit a line.</p>
+      <div className="materials">
+        {MATERIALS.map((item) => (
+          <label className="cost-line" key={item.id}>
+            <span>
+              {item.name}
+              <span className="unit">{item.unit}</span>
+            </span>
+            <input
+              aria-label={`${item.name} cost`}
+              inputMode="decimal"
+              value={(draft.materialCosts[item.id] ?? item.defaultCents) / 100}
+              onChange={(event) =>
+                setDraft({
+                  ...draft,
+                  materialCosts: {
+                    ...draft.materialCosts,
+                    [item.id]: Math.max(0, Math.round(Number(event.target.value || 0) * 100)),
+                  },
+                })
+              }
+            />
+          </label>
+        ))}
       </div>
       <div className="checks" style={{ marginTop: 16 }}>
         <label>
@@ -740,20 +832,36 @@ function toInput(draft: Draft): QuoteInput {
     spaceIds: draft.spaceIds,
     rooms: draft.rooms,
     condition: draft.condition,
-    bins: draft.bins,
+    materials: draft.materials,
     ownedCreditCents: draft.ownedCreditCents,
     town: draft.town,
   };
 }
 
-function updateBin(
+function updateMaterial(
   setDraft: Dispatch<SetStateAction<Draft>>,
   index: number,
-  patch: Partial<BinLine>,
+  patch: Partial<MaterialLine>,
 ) {
   setDraft((current) => ({
     ...current,
-    bins: current.bins.map((line, i) => (i === index ? { ...line, ...patch } : line)),
+    materials: current.materials.map((line, i) => (i === index ? { ...line, ...patch } : line)),
+  }));
+}
+
+function changeMaterialQty(
+  setDraft: Dispatch<SetStateAction<Draft>>,
+  onEdit: () => void,
+  index: number,
+  qty: number,
+) {
+  onEdit();
+  setDraft((current) => ({
+    ...current,
+    materials:
+      qty <= 0
+        ? current.materials.filter((_, i) => i !== index)
+        : current.materials.map((line, i) => (i === index ? { ...line, qty } : line)),
   }));
 }
 
