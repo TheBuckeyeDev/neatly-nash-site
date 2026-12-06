@@ -186,6 +186,7 @@ export function Daybook() {
           </h1>
           <p className="brand-mark">Daybook</p>
           <p className="lede">A flat price for the work, materials kept separate, and every job in one book.</p>
+          <p className="install-hint">Add Daybook to your home screen to open it like an app.</p>
         </div>
         <nav className="tabs" aria-label="Sections">
           {(
@@ -227,6 +228,20 @@ export function Daybook() {
       {tab === "jobs" ? <JobsPanel jobs={jobs} setJobs={setJobs} /> : null}
       {tab === "rates" && settings ? <RatesPanel settings={settings} setSettings={setSettings} /> : null}
       {tab === "rates" && !settings ? <p className="empty">Loading rates…</p> : null}
+      <nav className="tabbar" aria-label="Sections">
+        {(
+          [
+            ["quote", "Quote"],
+            ["jobs", "Jobs"],
+            ["rates", "Rates"],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} type="button" aria-selected={tab === id} onClick={() => setTab(id)}>
+            {label}
+            {id === "jobs" ? ` ${jobs.length}` : ""}
+          </button>
+        ))}
+      </nav>
     </main>
   );
 }
