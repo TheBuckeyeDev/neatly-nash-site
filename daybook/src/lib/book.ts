@@ -1,0 +1,185 @@
+// The book Krista carries. Rates and jobs stay in this app, on this phone.
+
+import {
+  parseQuoteInput,
+  priceQuote,
+  serviceName,
+  DEFAULT_SETTINGS,
+  type QuoteLine,
+  type Settings,
+} from "./pricing";
+import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } from "./records";
+
+const STORAGE_KEY = "neatly-nash-daybook";
+
+export type SavedJob = {
+  id: string;
+  clientName: string;
+  phone: string;
+  email: string;
+  town: string;
+  serviceName: string;
+  status: string;
+  laborCents: number;
+  materialsCents: number;
+  travelCents: number;
+  totalCents: number;
+  spoken: string[];
+  lines: QuoteLine[];
+  calendarNote: string | null;
+  scheduledOn: string | null;
+  notes: string;
+};
+
+type Shelf = { settings: Settings; jobs: SavedJob[] };
+
+type Memory = {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+};
+
+export function openBook(memory: Memory = browserMemory()) {
+  return {
+    load(): Shelf {
+      return read(memory);
+    },
+    saveSettings(value: unknown): Settings | { error: string } {
+      const parsed = parseSettings(value);
+      if ("error" in parsed) return parsed;
+      const shelf = read(memory);
+      shelf.settings = parsed;
+      write(memory, shelf);
+      return parsed;
+    },
+    saveJob(body: unknown): { job: SavedJob } | { error: string } {
+      if (!body || typeof body !== "object") return { error: "The job was empty." };
+      const record = body as Record<string, unknown>;
+      const clientName = cleanPerson(record.clientName, 120);
+      if (clientName === "") return { error: "Add the client's name before saving." };
+      const phone = cleanPerson(record.phone, 40);
+      const email = cleanPerson(record.email, 120);
+      const notes = cleanPerson(record.notes, 4000);
+      const scheduled = cleanDate(record.scheduledOn);
+      if (scheduled && typeof scheduled === "object") return scheduled;
+
+      const input = parseQuoteInput(record.input);
+      if ("error" in input) return input;
+      const shelf = read(memory);
+      const priced = priceQuote(input, shelf.settings);
+      if (!priced.ok) return { error: priced.error };
+
+      const quote = priced.quote;
+      const job: SavedJob = {
+        id: crypto.randomUUID(),
+        clientName,
+        phone,
+        email,
+        town: input.town,
+        serviceName: serviceName(input.service),
+        status: "quoted",
+        laborCents: quote.laborCents,
+        materialsCents: quote.materialsCents,
+        travelCents: quote.travelCents,
+        totalCents: quote.totalCents,
+        spoken: quote.spoken,
+        lines: quote.lines,
+        calendarNote: quote.calendarNote,
+        scheduledOn: scheduled,
+        notes,
+      };
+      shelf.jobs = [job, ...shelf.jobs].slice(0, 200);
+      write(memory, shelf);
+      return { job };
+    },
+    updateJob(id: string, body: unknown): { job: SavedJob } | { error: string } | null {
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+      if (!body || typeof body !== "object") return { error: "Nothing to update." };
+      const shelf = read(memory);
+      const index = shelf.jobs.findIndex((job) => job.id === id);
+      const existing = shelf.jobs[index];
+      if (!existing) return null;
+      const record = body as Record<string, unknown>;
+      const status = typeof record.status === "string" ? record.status : existing.status;
+      if (!isJobStatus(status)) return { error: "That status isn't one Daybook uses." };
+      const clientName = record.clientName === undefined ? existing.clientName : cleanPerson(record.clientName, 120);
+      if (clientName === "") return { error: "The client still needs a name." };
+      const phone = record.phone === undefined ? existing.phone : cleanPerson(record.phone, 40);
+      const email = record.email === undefined ? existing.email : cleanPerson(record.email, 120);
+      const notes = record.notes === undefined ? existing.notes : cleanPerson(record.notes, 4000);
+      const scheduled = record.scheduledOn === undefined ? existing.scheduledOn : cleanDate(record.scheduledOn);
+      if (scheduled && typeof scheduled === "object") return scheduled;
+      const job: SavedJob = {
+        ...existing,
+        clientName,
+        phone,
+        email,
+        notes,
+        status: status satisfies JobStatus,
+        scheduledOn: scheduled,
+      };
+      shelf.jobs[index] = job;
+      write(memory, shelf);
+      return { job };
+    },
+    deleteJob(id: string): boolean {
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return false;
+      const shelf = read(memory);
+      const next = shelf.jobs.filter((job) => job.id !== id);
+      if (next.length === shelf.jobs.length) return false;
+      shelf.jobs = next;
+      write(memory, shelf);
+      return true;
+    },
+  };
+}
+
+function browserMemory(): Memory {
+  if (typeof localStorage === "undefined") {
+    const blank = new Map<string, string>();
+    return {
+      getItem: (key) => blank.get(key) ?? null,
+      setItem: (key, value) => {
+        blank.set(key, value);
+      },
+    };
+  }
+  return localStorage;
+}
+
+function freshSettings(): Settings {
+  return {
+    ...DEFAULT_SETTINGS,
+    serviceTowns: [...DEFAULT_SETTINGS.serviceTowns],
+    materialCosts: { ...DEFAULT_SETTINGS.materialCosts },
+  };
+}
+
+function read(memory: Memory): Shelf {
+  const raw = memory.getItem(STORAGE_KEY);
+  if (!raw) return { settings: freshSettings(), jobs: [] };
+  try {
+    const parsed = JSON.parse(raw) as { settings?: unknown; jobs?: unknown };
+    const settings = parseSettings(parsed.settings);
+    const jobs = Array.isArray(parsed.jobs) ? parsed.jobs.filter(isSavedJob) : [];
+    return { settings: "error" in settings ? freshSettings() : settings, jobs };
+  } catch {
+    return { settings: freshSettings(), jobs: [] };
+  }
+}
+
+function write(memory: Memory, shelf: Shelf) {
+  memory.setItem(STORAGE_KEY, JSON.stringify(shelf));
+}
+
+function isSavedJob(value: unknown): value is SavedJob {
+  if (!value || typeof value !== "object") return false;
+  const job = value as Record<string, unknown>;
+  return (
+    typeof job.id === "string" &&
+    typeof job.clientName === "string" &&
+    typeof job.serviceName === "string" &&
+    typeof job.status === "string" &&
+    typeof job.laborCents === "number" &&
+    Array.isArray(job.spoken)
+  );
+}
