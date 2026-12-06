@@ -346,13 +346,19 @@ textarea { min-height: 96px; resize: vertical; }
   padding: 12px 16px;
   text-decoration: none;
 }
-a.secondary {
+a.secondary, label.file-btn {
   display: inline-flex;
   align-items: center;
   color: var(--ink);
   background: transparent;
   border: 1px solid var(--line);
 }
+label.file-btn { cursor: pointer; }
+label.file-btn input { display: none; }
+.shots { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.shots figure { position: relative; margin: 0; }
+.shots img { width: 84px; height: 84px; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); }
+.shots .icon { position: absolute; top: 2px; right: 2px; background: var(--card); border-radius: 999px; width: 24px; height: 24px; }
 
 .primary { background: var(--bark); color: var(--paper); }
 .primary:hover { background: #4f3419; }

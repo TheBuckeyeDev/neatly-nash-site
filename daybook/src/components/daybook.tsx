@@ -276,9 +276,11 @@ function QuotePanel({
   const canSave = priced.ok && draft.clientName.trim() !== "" && !saving;
   const labor = priced.ok ? priced.quote.laborCents : 0;
   const [note, setNote] = useState("");
+  const [photos, setPhotos] = useState<string[]>([]);
   const [reading, setReading] = useState(false);
   const [understood, setUnderstood] = useState("");
   const [noteSource, setNoteSource] = useState<"note" | "model" | "">("");
+  const [modelReady, setModelReady] = useState(false);
 
   function setService(service: ServiceId) {
     setDraft((current) => ({ ...current, service, spaceIds: defaultSpaces(service) }));
@@ -297,6 +299,22 @@ function QuotePanel({
     });
   }
 
+  useEffect(() => {
+    void getJson<{ model: boolean }>("/api/read")
+      .then((body) => setModelReady(body.model))
+      .catch(() => setModelReady(false));
+  }, []);
+
+  async function addPhotos(list: FileList | null) {
+    if (!list || list.length === 0) return;
+    const next: string[] = [];
+    for (const file of Array.from(list)) {
+      if (photos.length + next.length >= 4) break;
+      next.push(await shrinkPhoto(file));
+    }
+    setPhotos((current) => [...current, ...next].slice(0, 4));
+  }
+
   async function copyQuote() {
     if (!priced.ok) return;
     await navigator.clipboard.writeText(priced.quote.spoken.join("\n"));
@@ -304,8 +322,13 @@ function QuotePanel({
 
   async function readTheNote() {
     const trimmed = note.trim();
-    if (trimmed === "") {
-      setUnderstood("Paste a note first.");
+    if (trimmed === "" && photos.length === 0) {
+      setUnderstood("Add a photo or paste a note first.");
+      setNoteSource("");
+      return;
+    }
+    if (photos.length > 0 && !modelReady) {
+      setUnderstood("A photo needs the model connected. A written note can still be priced on this phone.");
       setNoteSource("");
       return;
     }
@@ -314,18 +337,21 @@ function QuotePanel({
       let fill: NoteFill;
       let source: "note" | "model" = "note";
       try {
-        const result = await sendJson<{ fill: NoteFill; source: "note" | "model" }>("/api/read", { note: trimmed });
+        const result = await sendJson<{ fill: NoteFill; source: "note" | "model" }>("/api/read", {
+          note: trimmed,
+          photos,
+        });
         fill = result.fill;
         source = result.source;
       } catch (error) {
-        if (!(error instanceof TypeError)) throw error;
+        if (!(error instanceof TypeError) || photos.length > 0) throw error;
         fill = readNote(trimmed, towns);
       }
       onApplyNote(fill);
       setUnderstood(fill.understood);
       setNoteSource(source);
     } catch (error) {
-      setUnderstood(error instanceof Error ? error.message : "That note didn't read.");
+      setUnderstood(error instanceof Error ? error.message : "That didn't read.");
       setNoteSource("");
     } finally {
       setReading(false);
@@ -342,11 +368,55 @@ function QuotePanel({
         }}
       >
         <section className="section">
-          <h2>From a note</h2>
+          <h2>From a photo or a note</h2>
           <p className="empty">
-            Paste what you saw, or a text from them. Daybook fills the quote. A connected model can read a messier note.
-            Without one, it uses the words it already knows, and the note stays here.
+            {modelReady
+              ? "Take a photo of the space, or paste what you saw. The model reads it, then the same price rules run."
+              : "Paste what you saw and this phone prices it. A photo is read only when the model is connected."}
           </p>
+          <div className="row-actions">
+            <label className="secondary file-btn">
+              Take a photo
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={(event) => {
+                  void addPhotos(event.target.files);
+                  event.target.value = "";
+                }}
+              />
+            </label>
+            <label className="secondary file-btn">
+              Choose a photo
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={(event) => {
+                  void addPhotos(event.target.files);
+                  event.target.value = "";
+                }}
+              />
+            </label>
+          </div>
+          {photos.length > 0 ? (
+            <div className="shots">
+              {photos.map((photo, index) => (
+                <figure key={photo.slice(-24) + index}>
+                  <img src={photo} alt={`Space photo ${index + 1}`} />
+                  <button
+                    type="button"
+                    className="icon"
+                    aria-label={`Remove photo ${index + 1}`}
+                    onClick={() => setPhotos((current) => current.filter((_, i) => i !== index))}
+                  >
+                    ×
+                  </button>
+                </figure>
+              ))}
+            </div>
+          ) : null}
           <textarea
             value={note}
             onChange={(event) => setNote(event.target.value)}
@@ -355,11 +425,11 @@ function QuotePanel({
           />
           <div className="row-actions">
             <button className="secondary" type="button" disabled={reading} onClick={() => void readTheNote()}>
-              {reading ? "Reading…" : "Read the note"}
+              {reading ? "Reading…" : photos.length > 0 ? "Read the photo" : "Read the note"}
             </button>
           </div>
           {understood ? <p className="note">{understood}</p> : null}
-          {noteSource === "model" ? <p className="empty">Read by the model.</p> : null}
+          {noteSource === "model" ? <p className="empty">Read by the model. The price still uses your rates.</p> : null}
           {noteSource === "note" ? <p className="empty">Read from the note. Nothing was sent out.</p> : null}
         </section>
 
@@ -1034,6 +1104,23 @@ function changeMaterialQty(
         ? current.materials.filter((_, i) => i !== index)
         : current.materials.map((line, i) => (i === index ? { ...line, qty } : line)),
   }));
+}
+
+async function shrinkPhoto(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const max = 1280;
+  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext("2d");
+  if (!context) {
+    bitmap.close();
+    throw new Error("This photo didn't load.");
+  }
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL("image/jpeg", 0.82);
 }
 
 async function getJson<T>(url: string): Promise<T> {
