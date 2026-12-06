@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   DEFAULT_SETTINGS,
   defaultSpaces,
+  paceFromJobs,
   priceQuote,
   suggestMaterials,
   townInServiceArea,
@@ -40,8 +41,9 @@ test("a typical pantry reset is one day at the day rate", () => {
   assert.equal(priced.laborCents, 60000);
   assert.equal(priced.travelCents, 0);
   assert.equal(priced.totalCents, 60000);
-  assert.match(priced.spoken[0], /\$600/);
-  assert.match(priced.spoken.join(" "), /No travel fee/);
+  assert.match(priced.spoken[0], /^The job is \$600\.$/);
+  assert.equal(priced.spoken.length, 2);
+  assert.doesNotMatch(priced.spoken.join(" "), /travel/i);
 });
 
 test("the weekday fix lands on two days", () => {
@@ -144,4 +146,23 @@ test("Mount Juliet has no travel fee, and a town outside the list does", () => {
   const blank = quote({ town: "" });
   assert.equal(blank.travelCents, 0);
   assert.equal(blank.warnings.length, 1);
+});
+
+test("finished jobs can lengthen the next quote", () => {
+  const priced = quote({}, { measuredFactor: 1.2 });
+  assert.equal(priced.laborDays, 1.25);
+  assert.equal(priced.laborCents, 75000);
+  assert.ok(priced.lines.some((line) => line.label === "From finished jobs"));
+});
+
+test("the pace of finished jobs is actual days over quoted days", () => {
+  assert.equal(paceFromJobs([{ laborDays: 1, actualDays: 1.5 }]), 1.5);
+  assert.equal(paceFromJobs([{ laborDays: 1, actualDays: null }]), null);
+  assert.equal(
+    paceFromJobs([
+      { laborDays: 1, actualDays: 2 },
+      { laborDays: 1, actualDays: 1 },
+    ]),
+    1.5,
+  );
 });

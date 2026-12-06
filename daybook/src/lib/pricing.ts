@@ -112,6 +112,8 @@ export type Settings = {
   materialCosts: Record<string, number>;
   comebackIncluded: boolean;
   donationsSameDay: boolean;
+  /** 1 until finished jobs say otherwise. She turns it on from the desk. */
+  measuredFactor: number;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -125,6 +127,7 @@ export const DEFAULT_SETTINGS: Settings = {
   materialCosts: defaultMaterialCosts(),
   comebackIncluded: true,
   donationsSameDay: true,
+  measuredFactor: 1,
 };
 
 export type MaterialLine = {
@@ -202,8 +205,15 @@ export function priceQuote(input: QuoteInput, settings: Settings): PriceResult {
     lines.push({ label: condition.name, detail: "No change to the days." });
   }
 
-  let days = base.days * factor;
+  const pace = clampPace(settings.measuredFactor);
+  let days = base.days * factor * pace;
   const warnings: string[] = [];
+  if (pace !== 1) {
+    lines.push({
+      label: "From finished jobs",
+      detail: `×${trimNumber(pace)} from how long the work has taken.`,
+    });
+  }
 
   if (settings.halfDayMinimum && days > 0 && days < 0.5) {
     days = 0.5;
@@ -438,6 +448,7 @@ function calendarNote(service: ServiceId, days: number): string | null {
   return null;
 }
 
+/** What she says while the client is looking at the phone. Two sentences. */
 function spokenLines(args: {
   laborCents: number;
   laborDays: number;
@@ -447,22 +458,44 @@ function spokenLines(args: {
   inArea: boolean | null;
   settings: Settings;
 }): string[] {
-  const lines = [`The job is ${formatMoney(args.laborCents)}. That's ${formatDays(args.laborDays)}.`];
+  const job = `The job is ${formatMoney(args.laborCents)}.`;
+  const travel =
+    args.inArea === false && args.travelCents > 0 ? ` Travel is ${formatMoney(args.travelCents)}.` : "";
   if (args.materialsCents > 0) {
     const how = args.settings.binMarkupBps === 0 ? ", at cost" : "";
-    lines.push(
-      `Materials are about ${formatMoney(args.materialsCents)}${how}. I'll send the list before I buy anything.`,
-    );
-  } else {
-    lines.push("No materials on this quote. We'll use what you already own, and I'll add a list if we need anything.");
+    return [
+      job,
+      `Materials are about ${formatMoney(args.materialsCents)}${how}.${travel} I'll send the list before I buy anything.`,
+    ];
   }
-  if (args.inArea === true) lines.push(`No travel fee. ${args.town} is in my regular service area.`);
-  if (args.inArea === false && args.travelCents > 0) {
-    lines.push(`Travel is ${formatMoney(args.travelCents)}, since ${args.town} is outside my usual towns.`);
+  return [job, `We'll use what you already own.${travel}`];
+}
+
+/** The promise under the price, in her voice, not part of the two sentences. */
+export function clientPromise(settings: Settings): string {
+  const lines: string[] = [];
+  if (settings.donationsSameDay) lines.push("What you don't keep leaves the same day.");
+  if (settings.comebackIncluded) lines.push("If it doesn't hold, I come back.");
+  return lines.join(" ");
+}
+
+export function clampPace(value: number | undefined): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 1;
+  return Math.min(2, Math.max(0.5, Math.round(value * 100) / 100));
+}
+
+/** Actual days divided by quoted days. Null until at least one finished job has both. */
+export function paceFromJobs(jobs: readonly { laborDays?: number; actualDays?: number | null }[]): number | null {
+  let quoted = 0;
+  let actual = 0;
+  for (const job of jobs) {
+    if (typeof job.laborDays !== "number" || job.laborDays <= 0) continue;
+    if (typeof job.actualDays !== "number" || job.actualDays <= 0) continue;
+    quoted += job.laborDays;
+    actual += job.actualDays;
   }
-  if (args.settings.donationsSameDay) lines.push("Anything you don't keep leaves with me the same day.");
-  if (args.settings.comebackIncluded) lines.push("If it doesn't hold, I come back and fix it.");
-  return lines;
+  if (quoted <= 0) return null;
+  return clampPace(actual / quoted);
 }
 
 function quarterUp(days: number): number {
