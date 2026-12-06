@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  DEFAULT_SETTINGS,
+  defaultSpaces,
+  priceQuote,
+  townInServiceArea,
+  type QuoteInput,
+  type Settings,
+} from "./pricing.ts";
+
+function input(overrides: Partial<QuoteInput> = {}): QuoteInput {
+  return {
+    service: "reset",
+    spaceIds: ["pantry"],
+    rooms: 6,
+    condition: "typical",
+    bins: [],
+    ownedCreditCents: 0,
+    town: "Mount Juliet",
+    ...overrides,
+  };
+}
+
+function settings(overrides: Partial<Settings> = {}): Settings {
+  return { ...DEFAULT_SETTINGS, serviceTowns: [...DEFAULT_SETTINGS.serviceTowns], ...overrides };
+}
+
+function quote(overrides: Partial<QuoteInput> = {}, rateOverrides: Partial<Settings> = {}) {
+  const result = priceQuote(input(overrides), settings(rateOverrides));
+  assert.equal(result.ok, true);
+  if (!result.ok) throw new Error(result.error);
+  return result.quote;
+}
+
+test("a typical pantry reset is one day at the day rate", () => {
+  const priced = quote();
+  assert.equal(priced.laborDays, 1);
+  assert.equal(priced.laborCents, 60000);
+  assert.equal(priced.travelCents, 0);
+  assert.equal(priced.totalCents, 60000);
+  assert.match(priced.spoken[0], /\$600/);
+  assert.match(priced.spoken.join(" "), /No travel fee/);
+});
+
+test("the weekday fix lands on two days", () => {
+  const priced = quote({ service: "weekday-fix", spaceIds: defaultSpaces("weekday-fix") });
+  assert.equal(priced.laborDays, 2);
+  assert.equal(priced.laborCents, 120000);
+});
+
+test("a packed pantry rounds up to the next quarter day", () => {
+  const priced = quote({ condition: "packed" });
+  assert.equal(priced.laborDays, 1.75);
+  assert.equal(priced.laborCents, 105000);
+});
+
+test("a tune-up only moves halfway with how full the space is", () => {
+  const priced = quote({ service: "tune-up", condition: "packed" });
+  assert.equal(priced.laborDays, 0.75);
+  assert.equal(priced.laborCents, 45000);
+});
+
+test("the half-day minimum lifts a short visit", () => {
+  const priced = quote({ service: "weekday-fix", spaceIds: ["lunch"] });
+  assert.equal(priced.laborDays, 0.5);
+  assert.equal(priced.laborCents, 30000);
+  assert.ok(priced.lines.some((line) => line.label === "Half-day minimum"));
+});
+
+test("labor rounds up to the next $25", () => {
+  const priced = quote({}, { dayRateCents: 61000 });
+  assert.equal(priced.laborCents, 62500);
+});
+
+test("a whole home prices rooms, and the calendar is not the price", () => {
+  const priced = quote({ service: "whole-home", rooms: 8, spaceIds: [] });
+  assert.equal(priced.laborDays, 6);
+  assert.equal(priced.laborCents, 360000);
+  assert.match(priced.calendarNote ?? "", /4 to 6 weeks/);
+});
+
+test("a dorm stays capped at a day and a half", () => {
+  const priced = quote({ service: "dorm", condition: "packed", spaceIds: [] });
+  assert.equal(priced.laborDays, 1.5);
+  assert.equal(priced.laborCents, 90000);
+});
+
+test("the reset refuses more than one space", () => {
+  const result = priceQuote(input({ spaceIds: ["pantry", "closet"] }), settings());
+  assert.equal(result.ok, false);
+});
+
+test("bins stay at cost, and a credit cannot make them negative", () => {
+  const atCost = quote({
+    bins: [{ label: "Medium open bin", qty: 4, unitCostCents: 1200 }],
+    ownedCreditCents: 1000,
+  });
+  assert.equal(atCost.binsCents, 3800);
+  assert.match(atCost.spoken.join(" "), /at cost/);
+
+  const marked = quote(
+    { bins: [{ label: "Medium open bin", qty: 4, unitCostCents: 1200 }] },
+    { binMarkupBps: 1000 },
+  );
+  assert.equal(marked.binsCents, 5280);
+
+  const wiped = quote({
+    bins: [{ label: "Labels", qty: 1, unitCostCents: 600 }],
+    ownedCreditCents: 5000,
+  });
+  assert.equal(wiped.binsCents, 0);
+});
+
+test("Mount Juliet has no travel fee, and a town outside the list does", () => {
+  assert.equal(townInServiceArea("Mt. Juliet", DEFAULT_SETTINGS.serviceTowns), true);
+  assert.equal(townInServiceArea("Franklin, TN", DEFAULT_SETTINGS.serviceTowns), true);
+  assert.equal(townInServiceArea("Knoxville", DEFAULT_SETTINGS.serviceTowns), false);
+
+  const away = quote({ town: "Knoxville" });
+  assert.equal(away.travelCents, 7500);
+  assert.match(away.spoken.join(" "), /Travel is \$75/);
+
+  const blank = quote({ town: "" });
+  assert.equal(blank.travelCents, 0);
+  assert.equal(blank.warnings.length, 1);
+});
