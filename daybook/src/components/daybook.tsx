@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { icsForQuote, mailtoQuote, smsQuote, type Handoff } from "../lib/handoff";
+import { applyMaterialAdjust, readNote, type NoteFill } from "../lib/note";
 import {
   CONDITIONS,
   DEFAULT_SETTINGS,
@@ -81,6 +83,7 @@ export function Daybook() {
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [materialsCustom, setMaterialsCustom] = useState(false);
+  const holdSuggestion = useRef(false);
   const spaceKey = `${draft.service}|${draft.spaceIds.join(",")}|${draft.rooms}`;
 
   useEffect(() => {
@@ -101,9 +104,13 @@ export function Daybook() {
   );
 
   useEffect(() => {
+    if (holdSuggestion.current) {
+      holdSuggestion.current = false;
+      return;
+    }
     setMaterialsCustom(false);
     setDraft((current) => ({ ...current, materials: suggestion }));
-    // A new service or a new set of rooms gets a new list. Edits to counts survive until then.
+    // A new service or a new set of rooms gets a new list. A note can hold the list it just set.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spaceKey]);
 
@@ -136,6 +143,37 @@ export function Daybook() {
     } finally {
       setSaving(false);
     }
+  }
+
+  function applyNote(fill: NoteFill) {
+    setDraft((current) => {
+      const next = { ...current };
+      if (fill.clientName) next.clientName = fill.clientName;
+      if (fill.town) next.town = fill.town;
+      if (fill.phone) next.phone = fill.phone;
+      if (fill.email) next.email = fill.email;
+      if (fill.scheduledOn) next.scheduledOn = fill.scheduledOn;
+      if (fill.condition) next.condition = fill.condition;
+      if (fill.rooms) next.rooms = fill.rooms;
+      if (fill.service) next.service = fill.service;
+      if (fill.spaceIds && fill.spaceIds.length > 0) next.spaceIds = fill.spaceIds;
+      else if (fill.service) next.spaceIds = defaultSpaces(fill.service);
+      const keyChanged =
+        next.service !== current.service ||
+        next.spaceIds.join(",") !== current.spaceIds.join(",") ||
+        next.rooms !== current.rooms;
+      if (keyChanged) holdSuggestion.current = true;
+      if (fill.skipMaterials || fill.materialQty || keyChanged) {
+        next.materials = applyMaterialAdjust(
+          suggestMaterials({ service: next.service, spaceIds: next.spaceIds, rooms: next.rooms }, rates),
+          { skip: fill.skipMaterials, qty: fill.materialQty },
+          rates,
+        );
+      }
+      if (typeof fill.ownedCreditCents === "number") next.ownedCreditCents = fill.ownedCreditCents;
+      return next;
+    });
+    setMaterialsCustom(Boolean(fill.skipMaterials || fill.materialQty));
   }
 
   return (
@@ -183,6 +221,7 @@ export function Daybook() {
             setMaterialsCustom(false);
             setDraft((current) => ({ ...current, materials: suggestion }));
           }}
+          onApplyNote={applyNote}
         />
       ) : null}
       {tab === "jobs" ? <JobsPanel jobs={jobs} setJobs={setJobs} /> : null}
@@ -203,6 +242,7 @@ function QuotePanel({
   onSave,
   onEditMaterials,
   onUseSuggestion,
+  onApplyNote,
 }: {
   draft: Draft;
   setDraft: Dispatch<SetStateAction<Draft>>;
@@ -214,11 +254,16 @@ function QuotePanel({
   onSave: () => void;
   onEditMaterials: () => void;
   onUseSuggestion: () => void;
+  onApplyNote: (fill: NoteFill) => void;
 }) {
   const roomsOnly = draft.service === "whole-home" || draft.service === "move-in";
   const fixedVisit = draft.service === "dorm";
   const canSave = priced.ok && draft.clientName.trim() !== "" && !saving;
   const labor = priced.ok ? priced.quote.laborCents : 0;
+  const [note, setNote] = useState("");
+  const [reading, setReading] = useState(false);
+  const [understood, setUnderstood] = useState("");
+  const [noteSource, setNoteSource] = useState<"note" | "model" | "">("");
 
   function setService(service: ServiceId) {
     setDraft((current) => ({ ...current, service, spaceIds: defaultSpaces(service) }));
@@ -242,6 +287,36 @@ function QuotePanel({
     await navigator.clipboard.writeText(priced.quote.spoken.join("\n"));
   }
 
+  async function readTheNote() {
+    const trimmed = note.trim();
+    if (trimmed === "") {
+      setUnderstood("Paste a note first.");
+      setNoteSource("");
+      return;
+    }
+    setReading(true);
+    try {
+      let fill: NoteFill;
+      let source: "note" | "model" = "note";
+      try {
+        const result = await sendJson<{ fill: NoteFill; source: "note" | "model" }>("/api/read", { note: trimmed });
+        fill = result.fill;
+        source = result.source;
+      } catch (error) {
+        if (!(error instanceof TypeError)) throw error;
+        fill = readNote(trimmed, towns);
+      }
+      onApplyNote(fill);
+      setUnderstood(fill.understood);
+      setNoteSource(source);
+    } catch (error) {
+      setUnderstood(error instanceof Error ? error.message : "That note didn't read.");
+      setNoteSource("");
+    } finally {
+      setReading(false);
+    }
+  }
+
   return (
     <div className="quote-layout">
       <form
@@ -251,6 +326,28 @@ function QuotePanel({
           if (canSave) onSave();
         }}
       >
+        <section className="section">
+          <h2>From a note</h2>
+          <p className="empty">
+            Paste what you saw, or a text from them. Daybook fills the quote. A connected model can read a messier note.
+            Without one, it uses the words it already knows, and the note stays here.
+          </p>
+          <textarea
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="Sarah in Franklin. Pantry is packed. She already owns about $20 of bins."
+            aria-label="Walkthrough note"
+          />
+          <div className="row-actions">
+            <button className="secondary" type="button" disabled={reading} onClick={() => void readTheNote()}>
+              {reading ? "Reading…" : "Read the note"}
+            </button>
+          </div>
+          {understood ? <p className="note">{understood}</p> : null}
+          {noteSource === "model" ? <p className="empty">Read by the model.</p> : null}
+          {noteSource === "note" ? <p className="empty">Read from the note. Nothing was sent out.</p> : null}
+        </section>
+
         <section className="section">
           <h2>Who</h2>
           <div className="grid two">
@@ -542,6 +639,18 @@ function QuotePanel({
                 Copy what to say
               </button>
             </div>
+            <ToolLinks
+              handoff={{
+                clientName: draft.clientName.trim(),
+                email: draft.email,
+                phone: draft.phone,
+                town: draft.town,
+                serviceName: SERVICES.find((service) => service.id === draft.service)?.name ?? "The job",
+                scheduledOn: draft.scheduledOn,
+                spoken: priced.quote.spoken,
+                totalCents: priced.quote.totalCents,
+              }}
+            />
           </>
         ) : (
           <p className="warn">{priced.error}</p>
@@ -672,12 +781,61 @@ function JobsPanel({ jobs, setJobs }: { jobs: Job[]; setJobs: Dispatch<SetStateA
                     Remove
                   </button>
                 </div>
+                <ToolLinks
+                  handoff={{
+                    clientName: job.clientName,
+                    email: job.email,
+                    phone: job.phone,
+                    town: job.town,
+                    serviceName: job.serviceName,
+                    scheduledOn: job.scheduledOn ?? "",
+                    spoken: job.spoken,
+                    totalCents: job.totalCents,
+                  }}
+                />
               </div>
             ) : null}
           </article>
         );
       })}
     </section>
+  );
+}
+
+function ToolLinks({ handoff }: { handoff: Handoff }) {
+  const [message, setMessage] = useState("");
+  const file = icsForQuote(handoff);
+
+  function downloadCalendar() {
+    if (!file) {
+      setMessage("Add a date first. Then the visit can go on the calendar.");
+      return;
+    }
+    const blob = new Blob([file.body], { type: "text/calendar" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = file.filename;
+    link.click();
+    URL.revokeObjectURL(url);
+    setMessage("Calendar file downloaded. Open it to add the visit.");
+  }
+
+  return (
+    <div className="tools">
+      <div className="row-actions">
+        <a className="secondary" href={mailtoQuote(handoff)}>
+          Email
+        </a>
+        <a className="secondary" href={smsQuote(handoff)}>
+          Text
+        </a>
+        <button className="secondary" type="button" onClick={downloadCalendar}>
+          Add to calendar
+        </button>
+      </div>
+      {message ? <p className="empty">{message}</p> : null}
+    </div>
   );
 }
 

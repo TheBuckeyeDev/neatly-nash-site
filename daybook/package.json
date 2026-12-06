@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build && node scripts/migrate.mjs",
     "start": "next start",
-    "test": "node --experimental-strip-types --test src/lib/pricing.test.ts"
+    "test": "node --experimental-strip-types --import ./scripts/resolve-ts.mjs --test src/lib/pricing.test.ts src/lib/note.test.ts src/lib/handoff.test.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.3.14",

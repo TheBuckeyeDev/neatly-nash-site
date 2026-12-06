@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { icsForQuote, mailtoQuote, smsQuote, type Handoff } from "./handoff.ts";
+
+const handoff: Handoff = {
+  clientName: "Sarah Chen",
+  email: "sarah@example.com",
+  phone: "(615) 555-0100",
+  town: "Franklin",
+  serviceName: "The Reset",
+  scheduledOn: "2026-12-15",
+  spoken: ["The job is $600.", "Materials are about $90, at cost."],
+  totalCents: 69000,
+};
+
+test("mail and a text carry the words and the total", () => {
+  const mail = mailtoQuote(handoff);
+  assert.match(mail, /^mailto:sarah%40example.com\?/);
+  assert.match(decodeURIComponent(mail), /Client pays \$690/);
+  const sms = smsQuote(handoff);
+  assert.match(sms, /^sms:6155550100\?/);
+  assert.match(decodeURIComponent(sms), /The job is \$600/);
+});
+
+test("the calendar file is one all-day visit and escapes commas", () => {
+  const file = icsForQuote(handoff);
+  assert.ok(file);
+  assert.equal(file?.filename, "neatly-nash-sarah-chen.ics");
+  assert.match(file?.body ?? "", /DTSTART;VALUE=DATE:20261215/);
+  assert.match(file?.body ?? "", /DTEND;VALUE=DATE:20261216/);
+  assert.match(file?.body ?? "", /SUMMARY:The Reset\\, Sarah Chen/);
+  assert.match(file?.body ?? "", /LOCATION:Franklin/);
+  assert.equal(icsForQuote({ ...handoff, scheduledOn: "" }), null);
+});
