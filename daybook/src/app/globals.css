@@ -1,16 +1,53 @@
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(/fonts/cormorant-garamond-600.woff2) format("woff2");
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+  src: url(/fonts/cormorant-garamond-500-italic.woff2) format("woff2");
+}
+@font-face {
+  font-family: "Jost";
+  font-style: normal;
+  font-weight: 300 600;
+  font-display: swap;
+  src: url(/fonts/jost-variable.woff2) format("woff2");
+}
+@font-face {
+  font-family: "Outfit";
+  font-style: normal;
+  font-weight: 200;
+  font-display: swap;
+  src: url(/fonts/outfit-200.woff2) format("woff2");
+}
+
 :root {
-  --paper: #f3efe6;
-  --card: #fffdf8;
-  --ink: #221c16;
-  --muted: #6d645a;
-  --line: #e3d8c8;
-  --green: #1d4a38;
-  --green-soft: #e6f2eb;
-  --bark: #8a4b24;
+  --paper: #fbf7ee;
+  --card: #fdfaf5;
+  --ink: #3a2a18;
+  --muted: #6b6053;
+  --line: #e7d9c3;
+  --bark: #63421f;
+  --sage: #a9c0b4;
+  --sage-deep: #7e9184;
+  --melon: #f2c9a0;
+  --tan: #c68a50;
+  --tan-eyebrow: #7b654d;
+  --green: var(--bark);
+  --green-soft: #f3ebde;
   --danger: #8d3428;
-  --shadow: 0 16px 40px rgba(48, 32, 14, 0.08);
+  --shadow: 0 18px 44px -22px rgba(90, 60, 25, 0.2);
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-body: "Jost", sans-serif;
+  --font-label: "Outfit", sans-serif;
   color-scheme: light;
-  font-family: "Avenir Next", "Segoe UI", sans-serif;
+  font-family: var(--font-body);
 }
 
 * { box-sizing: border-box; }
@@ -18,13 +55,17 @@
 html, body { margin: 0; min-height: 100%; }
 
 body {
-  background:
-    radial-gradient(circle at top left, rgba(255, 255, 255, 0.7), transparent 32%),
-    var(--paper);
+  background: var(--paper);
   color: var(--ink);
+  border-top: 6px solid var(--melon);
+  -webkit-font-smoothing: antialiased;
 }
 
 button, input, select, textarea { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--tan);
+  outline-offset: 2px;
+}
 
 button { cursor: pointer; }
 
@@ -42,21 +83,29 @@ button { cursor: pointer; }
   margin-bottom: 22px;
 }
 
-.eyebrow {
-  margin: 0 0 4px;
-  color: var(--bark);
-  font-size: 0.78rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-h1 {
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 0;
-  font-family: Georgia, "Iowan Old Style", serif;
-  font-size: clamp(2.4rem, 5vw, 3.6rem);
+}
+.brand span {
+  font-family: var(--font-label);
+  font-weight: 200;
+  font-size: 32px;
+  line-height: 1.05;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+}
+.brand .neatly { color: var(--bark); }
+.brand .nash { color: var(--sage-deep); }
+.brand-mark {
+  margin: 10px 0 0;
+  color: var(--tan-eyebrow);
+  font-size: 12px;
   font-weight: 500;
-  letter-spacing: -0.03em;
-  line-height: 0.95;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
 }
 
 .lede { margin: 8px 0 0; color: var(--muted); max-width: 36rem; }
@@ -78,7 +127,7 @@ h1 {
 }
 
 .tabs button[aria-selected="true"] {
-  background: var(--ink);
+  background: var(--bark);
   color: var(--paper);
 }
 
@@ -102,11 +151,11 @@ h1 {
 
 .section h2, .result h2, .jobs h2, .rates h2 {
   margin: 0 0 10px;
-  font-size: 0.78rem;
-  letter-spacing: 0.12em;
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--muted);
-  font-weight: 600;
+  color: var(--tan-eyebrow);
+  font-weight: 500;
 }
 
 .grid { display: grid; gap: 12px; }
@@ -121,6 +170,7 @@ input, select, textarea {
   background: #fff;
   border-radius: 12px;
   padding: 11px 12px;
+  accent-color: var(--bark);
 }
 
 textarea { min-height: 96px; resize: vertical; }
@@ -135,9 +185,9 @@ textarea { min-height: 96px; resize: vertical; }
 }
 
 .chips button[aria-pressed="true"], .choices input:checked + span {
-  background: var(--green);
-  border-color: var(--green);
-  color: white;
+  background: var(--bark);
+  border-color: var(--bark);
+  color: var(--paper);
 }
 
 .choices label { display: flex; gap: 0; padding: 0; overflow: hidden; }
@@ -178,14 +228,14 @@ textarea { min-height: 96px; resize: vertical; }
   margin: 0;
   opacity: 0;
 }
-.condition input:focus-visible + strong { outline: 2px solid var(--green); }
+.condition input:focus-visible + strong { outline: 2px solid var(--tan); }
 .condition input:checked ~ strong,
 .condition label:has(input:checked) {
   background: var(--green-soft);
-  border-color: var(--green);
+  border-color: var(--bark);
 }
 
-.condition label:has(input:checked) { background: var(--green-soft); border-color: var(--green); }
+.condition label:has(input:checked) { background: var(--green-soft); border-color: var(--bark); }
 
 .condition strong { display: block; }
 .condition small { color: var(--muted); }
@@ -198,7 +248,7 @@ textarea { min-height: 96px; resize: vertical; }
   border: 1px solid var(--line);
   background: #fff;
 }
-.stepper strong { font-family: Georgia, serif; font-size: 1.8rem; min-width: 1.4em; text-align: center; }
+.stepper strong { font-family: var(--font-display); font-weight: 600; font-size: 1.8rem; min-width: 1.4em; text-align: center; }
 
 .bin-line, .bin-head {
   display: grid;
@@ -248,9 +298,10 @@ textarea { min-height: 96px; resize: vertical; }
 
 .price {
   margin: 0;
-  font-family: Georgia, "Iowan Old Style", serif;
+  font-family: var(--font-display);
+  font-weight: 600;
   font-size: 4rem;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
   line-height: 0.9;
 }
 
@@ -281,9 +332,15 @@ textarea { min-height: 96px; resize: vertical; }
   padding: 12px 16px;
 }
 
-.primary { background: var(--green); color: white; }
+.primary { background: var(--bark); color: var(--paper); }
+.primary:hover { background: #4f3419; }
 .secondary { background: transparent; border: 1px solid var(--line); }
-.primary:disabled { opacity: 0.45; cursor: not-allowed; }
+.primary:disabled {
+  opacity: 1;
+  background: var(--line);
+  color: var(--bark);
+  cursor: not-allowed;
+}
 
 .row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 
@@ -335,7 +392,7 @@ textarea { min-height: 96px; resize: vertical; }
   z-index: 5;
 }
 
-.savebar strong { font-family: Georgia, serif; font-size: 1.6rem; }
+.savebar strong { font-family: var(--font-display); font-weight: 600; font-size: 1.6rem; }
 
 @media (max-width: 800px) {
   .quote-layout, .two, .space-list, .condition { grid-template-columns: 1fr; }
@@ -346,6 +403,7 @@ textarea { min-height: 96px; resize: vertical; }
   .savebar { display: flex; }
   .app { padding-bottom: 120px; }
   .price { font-size: 3.2rem; }
+  .brand span { font-size: 26px; }
   .bin-line, .bin-head { grid-template-columns: 1fr 64px 88px 32px; }
   .material {
     grid-template-columns: auto minmax(72px, 1fr) auto auto;

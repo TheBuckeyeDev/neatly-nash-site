@@ -142,8 +142,11 @@ export function Daybook() {
     <main className="app">
       <header className="top">
         <div>
-          <p className="eyebrow">{rates.businessName}</p>
-          <h1>Daybook</h1>
+          <h1 className="brand">
+            <span className="neatly">neatly</span>
+            <span className="nash">nash</span>
+          </h1>
+          <p className="brand-mark">Daybook</p>
           <p className="lede">A flat price for the work, materials kept separate, and every job in one book.</p>
         </div>
         <nav className="tabs" aria-label="Sections">
@@ -715,14 +718,9 @@ function RatesPanel({
     <form className="panel rates" onSubmit={(event) => void save(event)}>
       <h2>Your rates</h2>
       <p className="lede">
-        The starter day rate is $600 so a quote has a number before you've set one. It is not what organizers charge in
-        Nashville. Change it.
+        The starter day rate is $600 so a quote has a number before you've set yours.
       </p>
       <div className="grid two" style={{ marginTop: 16 }}>
-        <label>
-          Business name
-          <input value={draft.businessName} onChange={(event) => setDraft({ ...draft, businessName: event.target.value })} />
-        </label>
         <label>
           Day rate
           <input
