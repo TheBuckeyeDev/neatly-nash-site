@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { openBook } from "../lib/book";
 import { icsForQuote, mailtoQuote, smsQuote, type Handoff } from "../lib/handoff";
+import { isNativeApp } from "../lib/native";
 import { applyMaterialAdjust, readNote, type NoteFill } from "../lib/note";
 import {
   CONDITIONS,
@@ -80,19 +82,17 @@ export function Daybook() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [draft, setDraft] = useState<Draft>(starter);
   const [banner, setBanner] = useState("");
-  const [loadError, setLoadError] = useState("");
+  const [nativeApp, setNativeApp] = useState(false);
   const [saving, setSaving] = useState(false);
   const [materialsCustom, setMaterialsCustom] = useState(false);
   const holdSuggestion = useRef(false);
   const spaceKey = `${draft.service}|${draft.spaceIds.join(",")}|${draft.rooms}`;
 
   useEffect(() => {
-    void Promise.all([getJson<Settings>("/api/settings"), getJson<{ jobs: Job[] }>("/api/jobs")])
-      .then(([nextSettings, nextJobs]) => {
-        setSettings(nextSettings);
-        setJobs(nextJobs.jobs);
-      })
-      .catch((error: Error) => setLoadError(error.message));
+    const shelf = openBook().load();
+    setSettings(shelf.settings);
+    setJobs(shelf.jobs);
+    setNativeApp(isNativeApp());
   }, []);
 
   const rates = settings ?? { ...DEFAULT_SETTINGS, materialCosts: { ...DEFAULT_SETTINGS.materialCosts } };
@@ -127,7 +127,7 @@ export function Daybook() {
     setSaving(true);
     setBanner("");
     try {
-      const saved = await sendJson<{ job: Job }>("/api/jobs", {
+      const saved = openBook().saveJob({
         clientName: draft.clientName,
         phone: draft.phone,
         email: draft.email,
@@ -135,6 +135,7 @@ export function Daybook() {
         scheduledOn: draft.scheduledOn,
         input,
       });
+      if ("error" in saved) throw new Error(saved.error);
       setJobs((current) => [saved.job, ...current.filter((job) => job.id !== saved.job.id)]);
       setTab("jobs");
       setBanner(`Saved ${saved.job.clientName} at ${formatMoney(saved.job.laborCents)} for the job.`);
@@ -186,7 +187,9 @@ export function Daybook() {
           </h1>
           <p className="brand-mark">Daybook</p>
           <p className="lede">A flat price for the work, materials kept separate, and every job in one book.</p>
-          <p className="install-hint">Add Daybook to your home screen to open it like an app.</p>
+          <p className="install-hint">
+            {nativeApp ? "Daybook is on this phone. The book stays here." : "Add Daybook to your home screen to open it like an app."}
+          </p>
         </div>
         <nav className="tabs" aria-label="Sections">
           {(
@@ -204,7 +207,6 @@ export function Daybook() {
         </nav>
       </header>
 
-      {loadError ? <p className="banner error">{loadError}</p> : null}
       {banner ? <p className="banner">{banner}</p> : null}
 
       {tab === "quote" ? (
@@ -300,6 +302,7 @@ function QuotePanel({
   }
 
   useEffect(() => {
+    if (isNativeApp()) return;
     void getJson<{ model: boolean }>("/api/read")
       .then((body) => setModelReady(body.model))
       .catch(() => setModelReady(false));
@@ -327,10 +330,30 @@ function QuotePanel({
       setNoteSource("");
       return;
     }
-    if (photos.length > 0 && !modelReady) {
-      setUnderstood("A photo needs the model connected. A written note can still be priced on this phone.");
-      setNoteSource("");
-      return;
+    if (isNativeApp() || (photos.length > 0 && !modelReady)) {
+      if (photos.length > 0 && trimmed === "") {
+        setUnderstood(
+          isNativeApp()
+            ? "This phone prices from what you type. The photo stays here."
+            : "A photo needs the model connected. A written note can still be priced on this phone.",
+        );
+        setNoteSource("");
+        return;
+      }
+      if (photos.length > 0 && !modelReady) {
+        const fill = readNote(trimmed, towns);
+        onApplyNote(fill);
+        setUnderstood(`${fill.understood} The photo stays on this phone.`);
+        setNoteSource("note");
+        return;
+      }
+      if (isNativeApp()) {
+        const fill = readNote(trimmed, towns);
+        onApplyNote(fill);
+        setUnderstood(fill.understood);
+        setNoteSource("note");
+        return;
+      }
     }
     setReading(true);
     try {
@@ -767,7 +790,9 @@ function JobsPanel({ jobs, setJobs }: { jobs: Job[]; setJobs: Dispatch<SetStateA
   async function patch(id: string, body: Record<string, unknown>) {
     setMessage("");
     try {
-      const saved = await sendJson<{ job: Job }>(`/api/jobs/${id}`, body, "PATCH");
+      const saved = openBook().updateJob(id, body);
+      if (!saved) throw new Error("That job isn't in the book.");
+      if ("error" in saved) throw new Error(saved.error);
       setJobs((current) => current.map((job) => (job.id === id ? saved.job : job)));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "That change didn't save.");
@@ -776,8 +801,7 @@ function JobsPanel({ jobs, setJobs }: { jobs: Job[]; setJobs: Dispatch<SetStateA
 
   async function remove(job: Job) {
     if (!window.confirm(`Remove ${job.clientName} from the book? The price stays gone.`)) return;
-    const response = await fetch(`/api/jobs/${job.id}`, { method: "DELETE" });
-    if (!response.ok) {
+    if (!openBook().deleteJob(job.id)) {
       setMessage("That job didn't delete.");
       return;
     }
@@ -945,7 +969,8 @@ function RatesPanel({
       serviceTowns: towns.split("\n"),
     };
     try {
-      const saved = await sendJson<Settings>("/api/settings", next, "PUT");
+      const saved = openBook().saveSettings(next);
+      if ("error" in saved) throw new Error(saved.error);
       setSettings(saved);
       setDraft(saved);
       setTowns(saved.serviceTowns.join("\n"));

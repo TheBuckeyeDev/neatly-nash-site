@@ -2,3 +2,12 @@ node_modules
 .next
 .data
 *.tsbuildinfo
+mobile/www
+ios/App/Pods
+ios/App/build
+ios/DerivedData
+android/.gradle
+android/build
+android/app/build
+android/local.properties
+*.xcuserstate
