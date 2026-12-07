@@ -4,6 +4,7 @@ import {
   DEFAULT_SETTINGS,
   defaultSpaces,
   paceFromJobs,
+  parseQuoteInput,
   priceQuote,
   suggestMaterials,
   townInServiceArea,
@@ -154,6 +155,35 @@ test("finished jobs can lengthen the next quote", () => {
   assert.equal(priced.laborDays, 1.25);
   assert.equal(priced.laborCents, 75000);
   assert.ok(priced.lines.some((line) => line.label === "From finished jobs"));
+});
+
+test("Donate adds a quarter day as its own line, and leaves with it", () => {
+  const kept = quote({ condition: "no-system", donate: true });
+  assert.equal(kept.laborDays, 1.75);
+  assert.equal(kept.laborCents, 105000);
+  assert.ok(kept.lines.some((line) => line.label === "Donate" && line.detail === "+0.25 day for what leaves."));
+
+  const dropped = quote({ condition: "no-system", donate: false });
+  assert.equal(dropped.laborDays, 1.5);
+  assert.equal(dropped.laborCents, 90000);
+  assert.equal(dropped.lines.some((line) => line.label === "Donate"), false);
+  assert.deepEqual(dropped, quote({ condition: "no-system" }));
+});
+
+test("Donate is part of the days that finished jobs scale", () => {
+  const priced = quote({ donate: true }, { measuredFactor: 1.2 });
+  assert.equal(priced.laborDays, 1.5);
+});
+
+test("a saved quote keeps Donate when it is read back", () => {
+  const parsed = parseQuoteInput({ ...input(), donate: true });
+  assert.ok(!("error" in parsed));
+  if ("error" in parsed) return;
+  assert.equal(parsed.donate, true);
+  const plain = parseQuoteInput({ ...input(), donate: "yes" });
+  assert.ok(!("error" in plain));
+  if ("error" in plain) return;
+  assert.equal("donate" in plain, false);
 });
 
 test("the pace of finished jobs is actual days over quoted days", () => {
