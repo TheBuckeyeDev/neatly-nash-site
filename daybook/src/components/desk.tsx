@@ -108,7 +108,7 @@ export function ThreadScreen({
   onSend,
   onCall,
   onLeave,
-  businessName = "Daybook",
+  businessName = "Sortlight",
   calling = false,
   callNote = "",
   onCallNote,

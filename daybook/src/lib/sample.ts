@@ -112,7 +112,7 @@ function job(
 export function demoShelf(today: string): DemoShelf {
   const settings: Settings = {
     ...DEFAULT_SETTINGS,
-    businessName: "Daybook",
+    businessName: "Sortlight",
     serviceTowns: [...DEFAULT_SETTINGS.serviceTowns],
     materialCosts: { ...DEFAULT_SETTINGS.materialCosts },
   };

@@ -175,7 +175,7 @@ export async function updateJob(owner: string, id: string, body: unknown): Promi
   if (!existing[0]) return null;
 
   const status = typeof record.status === "string" ? record.status : existing[0].status;
-  if (!isJobStatus(status)) return { error: "That status isn't one Daybook uses." };
+  if (!isJobStatus(status)) return { error: "That status isn't one Sortlight uses." };
   const clientName = record.clientName === undefined ? existing[0].client_name : cleanPerson(record.clientName, 120);
   if (clientName === "") return { error: "The client still needs a name." };
   const phone = record.phone === undefined ? existing[0].phone : cleanPerson(record.phone, 40);

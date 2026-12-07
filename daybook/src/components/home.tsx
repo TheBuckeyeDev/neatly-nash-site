@@ -59,7 +59,7 @@ export function HomeScreen({
       ) : null}
       {desk.next ? (
         <article className="home-next">
-          <p className="step-label">Daybook picked this</p>
+          <p className="step-label">Sortlight picked this</p>
           <p className="say">{desk.next.line}</p>
           <p className="note-line">{desk.next.why}</p>
           {desk.next.href ? (

@@ -18,7 +18,7 @@ export type Handoff = {
 };
 
 function businessOf(handoff: Handoff): string {
-  return handoff.businessName?.trim() || "Daybook";
+  return handoff.businessName?.trim() || "Sortlight";
 }
 
 export function mailtoQuote(handoff: Handoff): string {
@@ -34,7 +34,7 @@ export function smsQuote(handoff: Handoff): string {
   return `sms:${encodeURIComponent(phone)}?body=${encodeURIComponent(body)}`;
 }
 
-export function smsHello(name: string, phone: string, business = "Daybook"): string {
+export function smsHello(name: string, phone: string, business = "Sortlight"): string {
   const digits = phone.replace(/[^\d+]/g, "");
   const first = name.trim().split(/\s+/)[0] || "there";
   return `sms:${encodeURIComponent(digits)}?body=${encodeURIComponent(`Hi ${first}, this is ${business}.`)}`;
@@ -62,7 +62,7 @@ export function icsForQuote(handoff: Handoff): { filename: string; body: string 
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Daybook//EN",
+    "PRODID:-//Sortlight//EN",
     "BEGIN:VEVENT",
     `UID:${uid}`,
     `DTSTAMP:${stamp()}`,
@@ -74,7 +74,7 @@ export function icsForQuote(handoff: Handoff): { filename: string; body: string 
     "END:VEVENT",
     "END:VCALENDAR",
   ].filter(Boolean);
-  const filename = `daybook-${slug(handoff.clientName) || "quote"}.ics`;
+  const filename = `sortlight-${slug(handoff.clientName) || "quote"}.ics`;
   return { filename, body: `${lines.join("\r\n")}\r\n` };
 }
 

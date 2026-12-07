@@ -95,7 +95,6 @@ button.brand {
   color: var(--tan-eyebrow);
   font-size: 12px;
   font-weight: 500;
-  text-transform: uppercase;
 }
 .back-row {
   display: flex;
