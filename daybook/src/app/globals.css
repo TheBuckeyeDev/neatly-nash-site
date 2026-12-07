@@ -61,9 +61,6 @@ button { cursor: pointer; }
 
 .brand {
   display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
   margin: 0;
 }
 button.brand {
@@ -71,6 +68,34 @@ button.brand {
   background: transparent;
   padding: 0;
   text-align: left;
+}
+.brand-lockup {
+  display: flex;
+  flex-direction: column;
+  width: 6.6em;
+  font-size: 32px;
+  gap: 2px;
+}
+.brand .word {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin: 0;
+  color: var(--bark);
+  font-family: var(--font-label);
+  font-weight: 200;
+  font-size: 1em;
+  line-height: 1.05;
+  letter-spacing: 0;
+  text-indent: 0;
+}
+.brand .nash { color: var(--sage-deep); }
+.brand .word.daybook {
+  margin-top: 0.45em;
+  color: var(--tan-eyebrow);
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
 }
 .back-row {
   display: flex;
@@ -108,30 +133,6 @@ button.brand {
 .invoice-lines { list-style: none; padding: 0; margin: 12px 0; }
 .invoice-lines li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
 .post-list { display: flex; flex-direction: column; gap: 14px; }
-.brand .mark {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
-  border: 1.5px solid var(--bark);
-  border-radius: 10px;
-  background: var(--card);
-  color: var(--bark);
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 14px;
-  letter-spacing: 0.04em;
-  line-height: 1;
-}
-.brand .word {
-  color: var(--bark);
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: 32px;
-  line-height: 1;
-  letter-spacing: 0.02em;
-}
 
 .lede { margin: 8px 0 0; color: var(--muted); max-width: 36rem; }
 .install-hint { display: none; }
@@ -797,8 +798,7 @@ button.client-row p { margin: 4px 0 0; color: var(--muted); }
   .fullness button { padding: 12px 10px; }
   input, select, textarea { font-size: 16px; }
   .price { font-size: 3.2rem; }
-  .brand .word { font-size: 28px; }
-  .brand .mark { width: 36px; height: 36px; flex-basis: 36px; font-size: 13px; }
+  .brand-lockup { font-size: 26px; }
   .bin-line, .bin-head { grid-template-columns: 1fr 64px 88px 32px; }
   .material {
     grid-template-columns: auto minmax(72px, 1fr) auto auto;
