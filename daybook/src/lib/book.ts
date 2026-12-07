@@ -1,12 +1,20 @@
 // The book Krista carries. Rates and jobs stay in this app, on this phone.
 
 import {
+  CONDITIONS,
+  SPACES,
   parseQuoteInput,
   priceQuote,
   serviceName,
+  isConditionId,
+  isServiceId,
+  isSpaceId,
   DEFAULT_SETTINGS,
+  type ConditionId,
   type QuoteLine,
+  type ServiceId,
   type Settings,
+  type SpaceId,
 } from "./pricing";
 import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } from "./records";
 
@@ -31,6 +39,14 @@ export type SavedJob = {
   notes: string;
   laborDays?: number;
   actualDays?: number | null;
+  visit?: Visit;
+};
+
+export type Visit = {
+  service: ServiceId;
+  spaceIds: SpaceId[];
+  rooms: number;
+  condition: ConditionId;
 };
 
 type Shelf = { settings: Settings; jobs: SavedJob[] };
@@ -94,6 +110,12 @@ export function openBook(memory: Memory = browserMemory()) {
         notes,
         laborDays: quote.laborDays,
         actualDays: previous?.actualDays ?? null,
+        visit: {
+          service: input.service,
+          spaceIds: input.spaceIds,
+          rooms: input.rooms,
+          condition: input.condition,
+        },
       };
       shelf.jobs = [job, ...shelf.jobs.filter((item) => item.id !== job.id)].slice(0, 200);
       write(memory, shelf);
@@ -190,7 +212,7 @@ function read(memory: Memory): Shelf {
   try {
     const parsed = JSON.parse(raw) as { settings?: unknown; jobs?: unknown };
     const settings = parseSettings(parsed.settings);
-    const jobs = Array.isArray(parsed.jobs) ? parsed.jobs.filter(isSavedJob) : [];
+    const jobs = Array.isArray(parsed.jobs) ? parsed.jobs.filter(isSavedJob).map(normalizeJob) : [];
     return { settings: "error" in settings ? freshSettings() : settings, jobs };
   } catch {
     return { settings: freshSettings(), jobs: [] };
@@ -208,6 +230,49 @@ function cleanQuarterDays(value: unknown): number | null | { error: string } {
     return { error: "Enter how long it took, from a quarter day up to 20 days." };
   }
   return Math.round(number * 4) / 4;
+}
+
+export function matchesJob(job: SavedJob, query: string): boolean {
+  const words = query.toLowerCase().split(/\s+/).filter((word) => word.length > 0);
+  if (words.length === 0) return true;
+  const spaces = (job.visit?.spaceIds ?? []).map((id) => SPACES.find((space) => space.id === id)?.name ?? id);
+  const fullness = CONDITIONS.find((condition) => condition.id === job.visit?.condition)?.name ?? "";
+  const hay = [job.clientName, job.town, job.serviceName, job.notes, fullness, ...spaces, ...job.spoken]
+    .join(" ")
+    .toLowerCase();
+  return words.every((word) => hay.includes(word));
+}
+
+export function latestVisit(jobs: readonly SavedJob[], name: string, exceptId?: string | null): SavedJob | null {
+  const wanted = name.trim().toLowerCase();
+  if (wanted.length < 2) return null;
+  return (
+    jobs.find((job) => job.id !== exceptId && job.visit && job.clientName.trim().toLowerCase() === wanted) ?? null
+  );
+}
+
+function normalizeJob(job: SavedJob): SavedJob {
+  const visit = cleanVisit(job.visit);
+  if (!visit) {
+    const rest = { ...job };
+    delete rest.visit;
+    return rest;
+  }
+  return { ...job, visit };
+}
+
+function cleanVisit(value: unknown): Visit | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const body = value as Record<string, unknown>;
+  const service = typeof body.service === "string" ? body.service : "";
+  const condition = typeof body.condition === "string" ? body.condition : "";
+  if (!isServiceId(service) || !isConditionId(condition)) return undefined;
+  const rooms = Number(body.rooms);
+  if (!Number.isInteger(rooms) || rooms < 1 || rooms > 20) return undefined;
+  if (!Array.isArray(body.spaceIds) || !body.spaceIds.every((id) => typeof id === "string" && isSpaceId(id))) {
+    return undefined;
+  }
+  return { service, condition, rooms, spaceIds: body.spaceIds };
 }
 
 function isSavedJob(value: unknown): value is SavedJob {
