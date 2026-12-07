@@ -195,6 +195,21 @@ test("an older book with only jobs still opens the client", () => {
   assert.equal(shelf.clients[0]?.phone, "6155550144");
 });
 
+test("a text, a call, and a review stay on the book", () => {
+  const book = openBook(memory());
+  const text = book.remember({ kind: "text", name: "Nina Cole", line: "Text to Nina Cole.", clientId: "nina" });
+  assert.equal("item" in text, true);
+  const call = book.remember({ kind: "call", name: "Luis Ortega", line: "Call with Luis Ortega." });
+  assert.equal("item" in call, true);
+  const review = book.remember({ kind: "review", name: "Ruth Nguyen", line: "The closet is easy to use." });
+  assert.equal("item" in review, true);
+  const feed = book.load().feed;
+  assert.equal(feed[0]?.line, "The closet is easy to use.");
+  assert.equal(feed.some((item) => item.kind === "text" && item.name === "Nina Cole"), true);
+  assert.equal(feed.some((item) => item.kind === "call"), true);
+  assert.equal(book.remember({ kind: "other", name: "Nina", line: "No." }).error, "That isn't something Home tracks.");
+});
+
 test("a broken book opens with the starter rates", () => {
   const store = memory();
   store.setItem("neatly-nash-daybook", "{");

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { latestVisit, matchesJob, openBook, type Visit } from "../lib/book";
+import { latestVisit, matchesJob, openBook, type FeedItem, type FeedKind, type Visit } from "../lib/book";
 import { LEAD_SOURCES, accounts, sourceLabel, type Person } from "../lib/clients";
 import {
   BIN_AMAZON,
@@ -146,6 +146,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   const [connections, setConnections] = useState<Connections>(seed.connections);
   const [jobs, setJobs] = useState<Job[]>(seed.jobs);
   const [clients, setClients] = useState<Person[]>(seed.clients);
+  const [feed, setFeed] = useState<FeedItem[]>([]);
   const [openPerson, setOpenPerson] = useState<string | null>(null);
   const [addingClient, setAddingClient] = useState(false);
   const [draft, setDraft] = useState<Draft>(starter);
@@ -168,6 +169,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     setConnections(shelf.connections);
     setJobs(shelf.jobs);
     setClients(shelf.clients);
+    setFeed(shelf.feed);
   }, []);
 
   useEffect(() => {
@@ -214,6 +216,11 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     setConnections(shelf.connections);
     setJobs(shelf.jobs);
     setClients(shelf.clients);
+    setFeed(shelf.feed);
+  }
+
+  function remember(kind: FeedKind, name: string, line: string, clientId = "", jobId = "") {
+    openBook().remember({ kind, name, line, clientId, jobId });
   }
 
   function showClients() {
@@ -304,6 +311,9 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
       setBanner(!saved ? "That job isn't in the book." : saved.error);
       return;
     }
+    if (action === "book") remember("booking", job.clientName, `Booked for ${spokenDate(saved.job.scheduledOn ?? when)}.`, job.clientId ?? "", job.id);
+    else if (action === "done") remember("invoice", job.clientName, `Invoice open for ${formatMoney(job.totalCents)}.`, job.clientId ?? "", job.id);
+    else if (action === "pay") remember("invoice", job.clientName, `Paid ${formatMoney(job.totalCents)}.`, job.clientId ?? "", job.id);
     refreshBook();
     if (action === "done") setBanner(`${job.clientName} is done.`);
     else if (action === "pay") setBanner(`${job.clientName} paid.`);
@@ -349,6 +359,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
       setBanner(saved.error);
       return;
     }
+    remember("text", person.name, `Text to ${person.name}.`, person.id);
     refreshBook();
     const phone = person.phone.replace(/[^\d+]/g, "");
     setBanner(`The text to ${person.name} is ready.`);
@@ -377,6 +388,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
       setBanner(saved.error);
       return;
     }
+    remember("call", person.name, `Call with ${person.name}.`, person.id);
     refreshBook();
     setBanner(`Calling ${person.name}.`);
     window.location.href = href;
@@ -420,7 +432,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     });
   }, [materialsCustom, suggestion]);
 
-  async function saveQuote() {
+  async function saveQuote(notes?: string) {
     if (!priced.ok) return;
     setSaving(true);
     setBanner("");
@@ -430,13 +442,20 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           clientName: draft.clientName,
           phone: draft.phone,
           email: draft.email,
-          notes: draft.notes,
+          notes: notes ?? draft.notes,
           scheduledOn: draft.scheduledOn,
           input,
         },
         openQuote && openQuote.name.toLowerCase() === draft.clientName.trim().toLowerCase() ? openQuote.id : null,
       );
       if ("error" in saved) throw new Error(saved.error);
+      remember(
+        "estimate",
+        saved.job.clientName,
+        `${formatMoney(saved.job.totalCents)} for ${saved.job.serviceName}.`,
+        saved.job.clientId ?? "",
+        saved.job.id,
+      );
       refreshBook();
       setOpenQuote({ id: saved.job.id, name: saved.job.clientName });
       setSavedMark(quoteMark(draft));
@@ -553,10 +572,10 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   return (
     <main className="app">
       <header className="top">
-        <h1 className="brand">
+        <button className="brand" type="button" onClick={showHome} aria-label="Home">
           <span className="mark" aria-hidden="true">DB</span>
           <span className="word">Daybook</span>
-        </h1>
+        </button>
         <nav className="tabs" aria-label="Sections">
           {sections.map(([id, label]) => (
             <a
@@ -592,6 +611,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           }}
           onEstimate={() => priceARoom(undefined, true)}
           onCopy={(line) => void copyLine(line)}
+          feed={feed}
         />
       ) : null}
 
@@ -604,11 +624,13 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           onSentence={(note) => void takeLead(note)}
           onRefresh={refreshBook}
           onResult={setBanner}
+          onRemember={remember}
         />
       ) : null}
       {tab === "flat" && face === "quote" ? (
         <QuotePanel
           onToday={fromPhoto ? showHome : showToday}
+          onHome={showHome}
           backLabel={fromPhoto ? "Home" : "Today"}
           modelOn={modelOn}
           draft={draft}
@@ -617,7 +639,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           priced={priced}
           saving={saving}
           suggestion={suggestion}
-          onSave={() => void saveQuote()}
+          onSave={(notes) => void saveQuote(notes)}
           materialCosts={rates.materialCosts}
           onEditMaterials={() => setMaterialsCustom(true)}
           onUseSuggestion={() => {
@@ -645,15 +667,22 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           onQuote={priceARoom}
           onRefresh={refreshBook}
           onResult={setBanner}
+          onHome={showHome}
+          onRemember={remember}
           connections={connections}
         />
       ) : null}
       {tab === "desk" ? (
         <div className="desk">
           {desk !== "hub" ? (
-            <button className="text-btn" type="button" onClick={() => setDesk("hub")}>
-              The business
-            </button>
+            <div className="back-row">
+              <button className="text-btn" type="button" onClick={() => setDesk("hub")}>
+                The business
+              </button>
+              <button className="text-btn" type="button" onClick={showHome}>
+                Home
+              </button>
+            </div>
           ) : null}
           {desk === "hub" ? (
             <BusinessHub
@@ -666,6 +695,14 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
               onEstimate={priceARoom}
               onSaved={setConnections}
               onResult={setBanner}
+              onText={(job) => {
+                const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
+                if (person) textClient(person.id, `Hi ${person.name.split(" ")[0]}, I can help with that. What day works?`);
+              }}
+              onCall={(job) => {
+                const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
+                if (person) callClient(person.id);
+              }}
             />
           ) : null}
           {desk === "book" ? (
@@ -719,6 +756,7 @@ function Today({
   onSentence,
   onRefresh,
   onResult,
+  onRemember,
 }: {
   jobs: Job[];
   clients: Person[];
@@ -727,6 +765,7 @@ function Today({
   onSentence: (note: string) => void;
   onRefresh: () => void;
   onResult: (message: string) => void;
+  onRemember: (kind: FeedKind, name: string, line: string, clientId?: string, jobId?: string) => void;
 }) {
   const today = localToday();
   const [dates, setDates] = useState<Record<string, string>>({});
@@ -756,6 +795,8 @@ function Today({
   function act(job: Job, action: DayAction) {
     const when = job.scheduledOn || dates[job.id] || dayAfter(today);
     if (action === "text") {
+      onRemember("text", job.clientName, `Text to ${job.clientName}.`, job.clientId, job.id);
+      onRefresh();
       onResult(`The text to ${job.clientName} is ready.`);
       window.location.href = smsQuote(handoffOf(job));
       return;
@@ -777,6 +818,9 @@ function Today({
       onResult(!saved ? "That job isn't in the book." : saved.error);
       return;
     }
+    if (action === "book") onRemember("booking", job.clientName, `Booked for ${spokenDate(saved.job.scheduledOn ?? when)}.`, job.clientId, job.id);
+    else if (action === "done") onRemember("invoice", job.clientName, `Invoice open for ${formatMoney(job.totalCents)}.`, job.clientId, job.id);
+    else if (action === "pay") onRemember("invoice", job.clientName, `Paid ${formatMoney(job.totalCents)}.`, job.clientId, job.id);
     onRefresh();
     if (action === "done") onResult(`${job.clientName} is done.`);
     else if (action === "pay") onResult(`${job.clientName} paid.`);
@@ -795,12 +839,13 @@ function Today({
       onResult(!saved ? "That job isn't in the book." : saved.error);
       return;
     }
+    onRemember("text", job.clientName, `Text to ${job.clientName}.`, job.clientId, job.id);
     onRefresh();
     onResult(`The text to ${job.clientName} is ready.`);
     window.location.href = smsQuote(handoffOf(saved.job));
   }
 
-  function reach(person: Person) {
+  function reach(person: Person, kind: "text" | "call") {
     const saved = openBook().saveClient({
       id: person.id,
       name: person.name,
@@ -815,6 +860,7 @@ function Today({
       onResult(saved.error);
       return;
     }
+    onRemember(kind, person.name, kind === "text" ? `Text to ${person.name}.` : `Call with ${person.name}.`, person.id);
     onRefresh();
   }
 
@@ -851,7 +897,7 @@ function Today({
           card={card}
           person={person}
           featured={featured}
-          onCall={reach}
+          onReach={reach}
           onQuote={onQuote}
           onPhone={saveLeadPhone}
         />
@@ -1056,14 +1102,14 @@ function LeadRow({
   card,
   person,
   featured,
-  onCall,
+  onReach,
   onQuote,
   onPhone,
 }: {
   card: DayCard;
   person: Person;
   featured: boolean;
-  onCall: (person: Person) => void;
+  onReach: (person: Person, kind: "text" | "call") => void;
   onQuote: (person: Person) => void;
   onPhone: (person: Person, phone: string) => void;
 }) {
@@ -1083,10 +1129,10 @@ function LeadRow({
         </div>
       ) : href ? (
         <div className="day-act">
-          <a className="secondary" href={smsHello(person.name, person.phone)} onClick={() => onCall(person)}>
+          <a className="secondary" href={smsHello(person.name, person.phone)} onClick={() => onReach(person, "text")}>
             Text
           </a>
-          <a className="primary" href={href} onClick={() => onCall(person)}>
+          <a className="primary" href={href} onClick={() => onReach(person, "call")}>
             Call them
           </a>
         </div>
@@ -1147,6 +1193,7 @@ function dayAfter(iso: string): string {
 
 function QuotePanel({
   onToday,
+  onHome,
   backLabel = "Today",
   modelOn,
   draft,
@@ -1166,6 +1213,7 @@ function QuotePanel({
   onUsePrior,
 }: {
   onToday: () => void;
+  onHome: () => void;
   backLabel?: string;
   modelOn: boolean;
   draft: Draft;
@@ -1175,7 +1223,7 @@ function QuotePanel({
   saving: boolean;
   suggestion: MaterialLine[];
   materialCosts: Record<string, number>;
-  onSave: () => void;
+  onSave: (notes?: string) => void;
   onEditMaterials: () => void;
   onUseSuggestion: () => void;
   onApplyNote: (fill: NoteFill) => void;
@@ -1204,6 +1252,13 @@ function QuotePanel({
     allSpaces || draft.spaceIds.some((id) => !FIRST_SPACES.includes(id))
       ? SPACES
       : SPACES.filter((space) => FIRST_SPACES.includes(space.id));
+
+  function noteForSave(): string {
+    if (shots.length === 0) return draft.notes;
+    const prefix = fromVideo ? "Estimated from the video." : "Estimated from the photo.";
+    if (/photo|video/i.test(draft.notes)) return draft.notes;
+    return draft.notes.trim() ? `${prefix} ${draft.notes.trim()}` : prefix;
+  }
 
   function setService(service: ServiceId) {
     setDraft((current) => ({ ...current, service, spaceIds: defaultSpaces(service) }));
@@ -1364,12 +1419,19 @@ function QuotePanel({
           setNameHint("Add a name first.");
           return;
         }
-        if (canSave) onSave();
+        if (canSave) onSave(noteForSave());
       }}
     >
-      <button className="text-btn today-back" type="button" onClick={onToday}>
-        {backLabel}
-      </button>
+      <div className="back-row">
+        <button className="text-btn today-back" type="button" onClick={onToday}>
+          {backLabel}
+        </button>
+        {backLabel === "Home" ? null : (
+          <button className="text-btn" type="button" onClick={onHome}>
+            Home
+          </button>
+        )}
+      </div>
       <p className="figure" aria-live="polite">
         {priced.ok ? formatMoney(priced.quote.laborCents) : "—"}
       </p>
@@ -1782,6 +1844,8 @@ function Clients({
   onQuote,
   onRefresh,
   onResult,
+  onHome,
+  onRemember,
   connections,
 }: {
   clients: Person[];
@@ -1794,11 +1858,14 @@ function Clients({
   onQuote: (person: Person) => void;
   onRefresh: () => void;
   onResult: (message: string) => void;
+  onHome: () => void;
+  onRemember: (kind: FeedKind, name: string, line: string, clientId?: string, jobId?: string) => void;
   connections: Connections;
 }) {
   const today = localToday();
   const [query, setQuery] = useState("");
   const [when, setWhen] = useState(dayAfter(today));
+  const [said, setSaid] = useState("");
   const rows = useMemo(() => accounts(clients, jobs, today), [clients, jobs, today]);
   const shown = rows.filter((row) => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -1810,6 +1877,8 @@ function Clients({
 
   function act(job: Job, action: DayAction) {
     if (action === "text") {
+      onRemember("text", job.clientName, `Text to ${job.clientName}.`, job.clientId, job.id);
+      onRefresh();
       onResult(`The text to ${job.clientName} is ready.`);
       window.location.href = smsQuote(handoffOf(job));
       return;
@@ -1831,6 +1900,9 @@ function Clients({
       onResult(!saved ? "That job isn't in the book." : saved.error);
       return;
     }
+    if (action === "book") onRemember("booking", job.clientName, `Booked for ${spokenDate(saved.job.scheduledOn ?? dayAfter(today))}.`, job.clientId, job.id);
+    else if (action === "done") onRemember("invoice", job.clientName, `Invoice open for ${formatMoney(job.totalCents)}.`, job.clientId, job.id);
+    else if (action === "pay") onRemember("invoice", job.clientName, `Paid ${formatMoney(job.totalCents)}.`, job.clientId, job.id);
     onRefresh();
     if (action === "done") onResult(`${job.clientName} is done.`);
     else if (action === "pay") onResult(`${job.clientName} paid.`);
@@ -1849,6 +1921,7 @@ function Clients({
       onResult(!saved ? "That job isn't in the book." : saved.error);
       return;
     }
+    onRemember("text", job.clientName, `Text to ${job.clientName}.`, job.clientId, job.id);
     onRefresh();
     onResult(`The text to ${job.clientName} is ready.`);
     window.location.href = smsQuote(handoffOf(saved.job));
@@ -1865,6 +1938,7 @@ function Clients({
           onResult(`Saved ${person.name}.`);
         }}
         onResult={onResult}
+        onHome={onHome}
       />
     );
   }
@@ -1875,14 +1949,19 @@ function Clients({
     const phone = callUrl(open.person.phone);
     return (
       <section className="today">
-        <button className="text-btn" type="button" onClick={onBack}>
-          Clients
-        </button>
+        <div className="back-row">
+          <button className="text-btn" type="button" onClick={onBack}>
+            Clients
+          </button>
+          <button className="text-btn" type="button" onClick={onHome}>
+            Home
+          </button>
+        </div>
         <h2>{open.person.name}</h2>
         <p className="say">{[sourceLabel(open.person.source), open.person.town, open.next].filter(Boolean).join(" · ")}</p>
         <div className="row-actions">
           {phone ? (
-            <a className="secondary" href={phone} onClick={() => reachPerson(open.person, onRefresh)}>
+            <a className="secondary" href={phone} onClick={() => reachPerson(open.person, "call", onRemember, onRefresh)}>
               Call
             </a>
           ) : null}
@@ -1890,7 +1969,7 @@ function Clients({
             <a
               className="secondary"
               href={lead ? smsQuote(handoffOf(lead)) : smsHello(open.person.name, open.person.phone)}
-              onClick={() => reachPerson(open.person, onRefresh)}
+              onClick={() => reachPerson(open.person, "text", onRemember, onRefresh)}
             >
               Text
             </a>
@@ -1913,6 +1992,48 @@ function Clients({
         ) : (
           <p className="empty">No job yet. Price a room, and it lands here.</p>
         )}
+        <form
+          className="intake"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const line = said.trim();
+            if (line === "") {
+              onResult("Write what they said.");
+              return;
+            }
+            const saved = openBook().saveClient({
+              id: open.person.id,
+              name: open.person.name,
+              phone: open.person.phone,
+              email: open.person.email,
+              town: open.person.town,
+              notes: line,
+              source: open.person.source,
+              reached: open.person.reached,
+            });
+            if ("error" in saved) {
+              onResult(saved.error);
+              return;
+            }
+            onRemember("review", open.person.name, line, open.person.id);
+            onRefresh();
+            setSaid("");
+            onResult(`Saved what ${open.person.name} said.`);
+          }}
+        >
+          <label>
+            What they said
+            <input
+              value={said}
+              onChange={(event) => setSaid(event.target.value)}
+              placeholder="The pantry finally makes sense."
+              aria-label="What they said"
+            />
+          </label>
+          <button className="secondary" type="submit">
+            Save the review
+          </button>
+        </form>
         {open.jobs.filter((job) => job.id !== lead?.id).map((job) => (
           <article className="job" key={job.id}>
             <h3>{job.serviceName}</h3>
@@ -1958,10 +2079,12 @@ function ClientForm({
   onCancel,
   onSaved,
   onResult,
+  onHome,
 }: {
   onCancel: () => void;
   onSaved: (person: Person) => void;
   onResult: (message: string) => void;
+  onHome: () => void;
 }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -1980,9 +2103,14 @@ function ClientForm({
         onSaved(saved.person);
       }}
     >
-      <button className="text-btn" type="button" onClick={onCancel}>
-        Clients
-      </button>
+      <div className="back-row">
+        <button className="text-btn" type="button" onClick={onCancel}>
+          Clients
+        </button>
+        <button className="text-btn" type="button" onClick={onHome}>
+          Home
+        </button>
+      </div>
       <h2>Add a client</h2>
       <label>
         Name
@@ -2011,18 +2139,25 @@ function ClientForm({
   );
 }
 
-function reachPerson(person: Person, onRefresh: () => void) {
-  if (person.reached) return;
-  openBook().saveClient({
-    id: person.id,
-    name: person.name,
-    phone: person.phone,
-    email: person.email,
-    town: person.town,
-    notes: person.notes,
-    source: person.source,
-    reached: true,
-  });
+function reachPerson(
+  person: Person,
+  kind: "text" | "call",
+  onRemember: (kind: FeedKind, name: string, line: string, clientId?: string, jobId?: string) => void,
+  onRefresh: () => void,
+) {
+  if (!person.reached) {
+    openBook().saveClient({
+      id: person.id,
+      name: person.name,
+      phone: person.phone,
+      email: person.email,
+      town: person.town,
+      notes: person.notes,
+      source: person.source,
+      reached: true,
+    });
+  }
+  onRemember(kind, person.name, kind === "text" ? `Text to ${person.name}.` : `Call with ${person.name}.`, person.id);
   onRefresh();
 }
 
@@ -2036,6 +2171,8 @@ function BusinessHub({
   onEstimate,
   onSaved,
   onResult,
+  onText,
+  onCall,
 }: {
   jobs: Job[];
   connections: Connections;
@@ -2046,6 +2183,8 @@ function BusinessHub({
   onEstimate: () => void;
   onSaved: (connections: Connections) => void;
   onResult: (message: string) => void;
+  onText: (job: Job) => void;
+  onCall: (job: Job) => void;
 }) {
   const [google, setGoogle] = useState(connections.googleBusiness);
   const [instagram, setInstagram] = useState(connections.instagram);
@@ -2107,10 +2246,24 @@ function BusinessHub({
             <>
               <p>{next.clientName}</p>
               <div className="row-actions">
-                <a className="secondary" href={phone}>
+                <a
+                  className="secondary"
+                  href={phone}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    onCall(next);
+                  }}
+                >
                   Call
                 </a>
-                <a className="secondary" href={smsQuote(handoffOf(next))}>
+                <a
+                  className="secondary"
+                  href={smsQuote(handoffOf(next))}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    onText(next);
+                  }}
+                >
                   Text
                 </a>
               </div>
