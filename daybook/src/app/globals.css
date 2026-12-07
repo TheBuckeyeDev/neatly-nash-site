@@ -360,6 +360,23 @@ button.brand {
 }
 .home-next .say { font-size: 1.2rem; }
 .home-next .primary { margin-top: 8px; }
+.tune-up {
+  margin: 12px 0;
+  padding: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  scroll-margin-top: 12px;
+}
+.tune-up .today-wait { margin: 0; }
+.tune-up h3 { margin: 4px 0 0; font-size: 1.2rem; font-weight: 500; }
+.tune-up-price { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 8px; }
+.tune-up-price .money { font-family: var(--font-display); font-weight: 600; font-size: 2.4rem; }
+.tune-up-day { display: flex; flex-direction: column; gap: 4px; margin-top: 14px; font-size: 0.85rem; }
+.tune-up-text { margin: 8px 0 0; padding: 0 0 0 12px; border-left: 1px solid var(--tan); }
+.tune-up-text p { margin: 0 0 6px; }
+.tune-up .day-act { margin-top: 14px; }
+.tune-up > .text-btn { margin-top: 6px; }
 .home-board { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .home-tile {
   min-height: 88px;
