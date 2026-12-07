@@ -1,6 +1,6 @@
 "use client";
 
-import type { FeedItem } from "../lib/book";
+import type { BookMessage, FeedItem } from "../lib/book";
 import { commandCenter, type HomeCommand, type HomeJob, type HomeNext } from "../lib/home";
 import type { Person } from "../lib/clients";
 
@@ -14,7 +14,9 @@ export function HomeScreen({
   onPaid,
   onEstimate,
   onCopy,
+  onOpen,
   feed = [],
+  messages = [],
 }: {
   jobs: HomeJob[];
   clients: Person[];
@@ -25,9 +27,11 @@ export function HomeScreen({
   onPaid: (jobId: string) => void;
   onEstimate: () => void;
   onCopy: (line: string) => void;
+  onOpen: (place: "calendar" | "thread" | "invoice" | "reviews", id?: string) => void;
   feed?: FeedItem[];
+  messages?: BookMessage[];
 }) {
-  const desk: HomeCommand = commandCenter(jobs, clients, today, feed);
+  const desk: HomeCommand = commandCenter(jobs, clients, today, feed, messages);
   return (
     <section className="home">
       <h2>Home</h2>
@@ -63,6 +67,9 @@ export function HomeScreen({
         <article>
           <h3>Calendar</h3>
           {desk.calendar.length === 0 ? <p className="empty">No visit on the books.</p> : null}
+          <button className="text-btn" type="button" onClick={() => onOpen("calendar")}>
+            Open the month
+          </button>
           {desk.calendar.map((row) => (
             <div className="home-row" key={row.id}>
               <div>
@@ -83,13 +90,9 @@ export function HomeScreen({
                 <h4>{row.name}</h4>
                 <p>{row.line}</p>
               </div>
-              {row.kind === "text" && row.clientId ? (
-                <button className="secondary" type="button" onClick={() => onText(row.clientId, row.reply)}>
-                  Reply
-                </button>
-              ) : row.kind === "call" && row.clientId ? (
-                <button className="secondary" type="button" onClick={() => onCall(row.clientId)}>
-                  Call
+              {row.clientId ? (
+                <button className="secondary" type="button" onClick={() => onOpen("thread", row.clientId)}>
+                  {row.kind === "call" ? "Open" : "Reply"}
                 </button>
               ) : null}
             </div>
@@ -140,17 +143,15 @@ export function HomeScreen({
           <h3>Invoicing</h3>
           {desk.invoices.map((row) => (
             <div className="home-row" key={row.id}>
-              <div>
+              <button className="job-open" type="button" onClick={() => onOpen("invoice", row.id)}>
                 <h4>{row.name}</h4>
                 <p>{row.detail}</p>
-              </div>
+              </button>
               <div className="home-money">
                 <strong>{row.amount}</strong>
-                {row.paid ? null : (
-                  <button className="secondary" type="button" onClick={() => onText(clientIdFor(jobs, row.id), row.text)}>
-                    Send
-                  </button>
-                )}
+                <button className="secondary" type="button" onClick={() => onOpen("invoice", row.id)}>
+                  {row.paid ? "Open" : "Invoice"}
+                </button>
               </div>
             </div>
           ))}
@@ -190,10 +191,17 @@ export function HomeScreen({
 
         <article>
           <h3>Marketing</h3>
-          <p className="say">{desk.marketing}</p>
-          <button className="secondary" type="button" onClick={() => onCopy(desk.marketing)}>
-            Copy
-          </button>
+          <div className="post-list">
+            {desk.posts.map((post) => (
+              <div key={post.title}>
+                <h4>{post.title}</h4>
+                <p className="say">{post.body}</p>
+                <button className="secondary" type="button" onClick={() => onCopy(post.body)}>
+                  Copy
+                </button>
+              </div>
+            ))}
+          </div>
         </article>
 
         <article>
@@ -213,7 +221,7 @@ export function HomeScreen({
                 type="button"
                 onClick={() => {
                   const person = clients.find((item) => item.name === desk.social?.name);
-                  if (person) onText(person.id, `Hi ${person.name.split(" ")[0]}, I saw your message.`);
+                  if (person) onOpen("thread", person.id);
                 }}
               >
                 Reply
@@ -235,16 +243,8 @@ export function HomeScreen({
                 </div>
               </div>
               {desk.review.ask ? <p className="note-line">{desk.review.ask}</p> : null}
-              <button
-                className="secondary"
-                type="button"
-                onClick={() => {
-                  const ask = jobs.find((job) => job.status === "booked" && job.scheduledOn);
-                  if (!ask?.clientId) return;
-                  onText(ask.clientId, `Hi ${ask.clientName.split(" ")[0]}, if the visit helps, a short review helps the next person find me.`);
-                }}
-              >
-                Ask after the visit
+              <button className="secondary" type="button" onClick={() => onOpen("reviews")}>
+                See reviews
               </button>
             </>
           ) : (

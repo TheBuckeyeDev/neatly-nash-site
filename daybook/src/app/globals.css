@@ -73,6 +73,29 @@ button.brand {
   text-align: left;
 }
 .back-row { display: flex; gap: 18px; align-items: center; }
+.month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 8px; }
+.month-dow { text-align: center; color: var(--muted); font-size: 0.75rem; }
+.month-grid button {
+  min-height: 52px;
+  border: 0;
+  background: transparent;
+  padding: 4px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.month-grid button[aria-pressed="true"] { background: var(--card); border-radius: 8px; }
+.month-grid button.muted { color: var(--muted); }
+.day-name { font-size: 0.62rem; line-height: 1.1; color: var(--bark); }
+.thread { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.bubble { max-width: 85%; margin: 0; padding: 10px 12px; border-radius: 14px; line-height: 1.35; }
+.bubble.them { background: var(--card); border: 1px solid var(--line); }
+.bubble.her { background: var(--bark); color: var(--paper); margin-left: auto; }
+.invoice-sheet { background: var(--card); border: 1px solid var(--line); padding: 16px; margin: 8px 0 16px; }
+.invoice-lines { list-style: none; padding: 0; margin: 12px 0; }
+.invoice-lines li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+.post-list { display: flex; flex-direction: column; gap: 14px; }
 .brand .mark {
   display: grid;
   place-items: center;
