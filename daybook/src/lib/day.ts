@@ -61,7 +61,7 @@ function toCard(job: DayJob, today: string): DayCard {
 function actionFor(job: DayJob, today: string): { action: DayAction; label: string } | null {
   if (OPEN.has(job.status)) return { action: "book", label: "Book" };
   if (ON_CALENDAR.has(job.status) && job.scheduledOn && job.scheduledOn <= today) return { action: "done", label: "It's done" };
-  if (job.phone.trim()) return { action: "text", label: "Text her" };
-  if (job.email.trim()) return { action: "mail", label: "Email her" };
+  if (job.phone.trim()) return { action: "text", label: "Send a text" };
+  if (job.email.trim()) return { action: "mail", label: "Send an email" };
   return null;
 }

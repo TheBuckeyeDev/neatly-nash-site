@@ -219,6 +219,14 @@ button { cursor: pointer; }
   border: 0;
 }
 .desk { display: grid; gap: 14px; }
+.step-label { margin: 14px 0 0; font-size: 0.95rem; font-weight: 500; }
+.day-act.one { grid-template-columns: 1fr; }
+.biz { list-style: none; margin: 12px 0 0; padding: 0; }
+.biz li { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); }
+.biz h3 { margin: 0; font-size: 1.2rem; font-weight: 500; }
+.biz p { margin: 0; color: var(--muted); }
+.link-row { display: grid; gap: 8px; }
+.link-row input { width: 100%; }
 .today { display: grid; gap: 8px; }
 .today h2 {
   margin: 0;
@@ -641,9 +649,9 @@ label.file-btn input { display: none; }
     padding: 8px 12px 10px;
   }
   .commit .name-line input { font-size: 1.45rem; padding: 6px 0; }
-  .stage > .fold:first-of-type { margin-top: 188px; }
-  .space-picks { margin-top: 10px; gap: 6px; }
-  .space-picks button, .fullness button { min-height: 40px; padding: 8px 10px; }
+  .step-label { margin: 4px 0 0; }
+  .space-picks { margin-top: 4px; gap: 4px; }
+  .space-picks button, .fullness button { min-height: 32px; padding: 4px 8px; line-height: 1.1; }
   .text-btn { padding: 4px 0; }
   .today-back { padding: 0; }
   .intake { margin-top: 8px; }
@@ -654,9 +662,9 @@ label.file-btn input { display: none; }
     line-height: 0.9;
     margin: 0 0 4px;
     padding: 0;
-    font-size: 3.5rem;
+    font-size: 3rem;
   }
-  .fullness { grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+  .fullness { grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
   .fullness button { padding: 12px 10px; }
   input, select, textarea { font-size: 16px; }
   .price { font-size: 3.2rem; }

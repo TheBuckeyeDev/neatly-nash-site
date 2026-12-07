@@ -35,6 +35,7 @@ test("the soonest visit leads, and a quote waits behind it", () => {
   );
   assert.equal(plan.next?.clientName, "Sarah");
   assert.equal(plan.next?.action, "text");
+  assert.equal(plan.next?.label, "Send a text");
   assert.deepEqual(
     plan.waiting.map((card) => card.clientName),
     ["Maya", "Ann"],

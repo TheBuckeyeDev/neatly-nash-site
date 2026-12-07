@@ -3,11 +3,15 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { latestVisit, matchesJob, openBook, type Visit } from "../lib/book";
 import {
+  BIN_AMAZON,
+  BIN_STORE,
   CLIENT_TOOLS,
   DEFAULT_CONNECTIONS,
   PAY_TOOLS,
   booksCsv,
   booksMailto,
+  calendarHome,
+  callUrl,
   clientBrief,
   clientHome,
   deskPicture,
@@ -47,7 +51,7 @@ import { JOB_STATUSES } from "../lib/records";
 
 type Tab = "flat" | "desk";
 type Face = "today" | "quote";
-type Desk = "book" | "connections" | "rates";
+type Desk = "hub" | "book" | "connections" | "rates";
 
 type Job = {
   id: string;
@@ -88,6 +92,22 @@ type Draft = {
 
 const FIRST_SPACES: SpaceId[] = ["pantry", "closet", "kids-closet", "playroom", "kitchen", "garage"];
 
+const MESSY: Record<ConditionId, string> = {
+  "kept-up": "Pretty neat",
+  typical: "Normal",
+  "no-system": "Messy",
+  packed: "Stuffed",
+};
+
+const PLAIN_SERVICE: Record<ServiceId, string> = {
+  reset: "A few rooms",
+  "weekday-fix": "Before school",
+  "whole-home": "The whole house",
+  "move-in": "Moving in",
+  dorm: "A dorm",
+  "tune-up": "A short visit",
+};
+
 type SpeechListener = {
   lang: string;
   start: () => void;
@@ -116,7 +136,7 @@ export function Daybook() {
   const [face, setFace] = useState<Face>("today");
   const [ready, setReady] = useState(false);
   const [modelOn, setModelOn] = useState(false);
-  const [desk, setDesk] = useState<Desk>("book");
+  const [desk, setDesk] = useState<Desk>("hub");
   const [settings, setSettings] = useState<Settings | null>(null);
   const [connections, setConnections] = useState<Connections>(DEFAULT_CONNECTIONS);
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -248,7 +268,7 @@ export function Daybook() {
       setOpenQuote({ id: saved.job.id, name: saved.job.clientName });
       setSavedMark(quoteMark(draft));
       setFace("today");
-      setBanner(`Saved. ${saved.job.clientName}, ${formatMoney(saved.job.laborCents)}.`);
+      setBanner(`Saved. Pick a day for ${saved.job.clientName}.`);
     } catch (error) {
       setBanner(error instanceof Error ? error.message : "The quote didn't save.");
     } finally {
@@ -305,7 +325,7 @@ export function Daybook() {
           {(
             [
               ["flat", "Today"],
-              ["desk", "Jobs"],
+              ["desk", "Business"],
             ] as const
           ).map(([id, label]) => (
             <button key={id} type="button" aria-selected={tab === id && (id === "desk" || face === "today")} onClick={() => (id === "desk" ? setTab(id) : showToday())}>
@@ -354,17 +374,24 @@ export function Daybook() {
       ) : null}
       {tab === "desk" ? (
         <div className="desk">
-          <div className="chips" role="tablist" aria-label="Desk">
-            <button type="button" aria-pressed={desk === "book"} onClick={() => setDesk("book")}>
-              The book
+          {desk !== "hub" ? (
+            <button className="text-btn" type="button" onClick={() => setDesk("hub")}>
+              The business
             </button>
-            <button type="button" aria-pressed={desk === "connections"} onClick={() => setDesk("connections")}>
-              Connections
-            </button>
-            <button type="button" aria-pressed={desk === "rates"} onClick={() => setDesk("rates")}>
-              Rates
-            </button>
-          </div>
+          ) : null}
+          {desk === "hub" ? (
+            <BusinessHub
+              jobs={jobs}
+              connections={connections}
+              modelOn={modelOn}
+              onBookings={() => setDesk("book")}
+              onSetup={() => setDesk("connections")}
+              onPrices={() => setDesk("rates")}
+              onEstimate={priceARoom}
+              onSaved={setConnections}
+              onResult={setBanner}
+            />
+          ) : null}
           {desk === "book" ? (
             <JobsPanel
               jobs={jobs}
@@ -406,7 +433,7 @@ export function Daybook() {
         {(
           [
             ["flat", "Today"],
-            ["desk", "Jobs"],
+            ["desk", "Business"],
           ] as const
         ).map(([id, label]) => (
           <button key={id} type="button" aria-selected={tab === id && (id === "desk" || face === "today")} onClick={() => (id === "desk" ? setTab(id) : showToday())}>
@@ -437,8 +464,8 @@ function Today({
     plan.next && plan.next.when !== "No date"
       ? `Next is ${plan.next.clientName}.`
       : plan.next
-        ? "Waiting on a yes."
-        : "Nothing is waiting.";
+        ? "No day picked yet."
+        : "No jobs yet.";
 
   function act(job: Job, action: DayAction) {
     if (action === "text") {
@@ -474,7 +501,7 @@ function Today({
   function savePhone(job: Job, phone: string) {
     const trimmed = phone.trim();
     if (trimmed === "") {
-      onResult("Add her number first.");
+      onResult("Add a phone number first.");
       return;
     }
     const saved = openBook().updateJob(job.id, { phone: trimmed });
@@ -483,7 +510,8 @@ function Today({
       return;
     }
     setJobs((current) => current.map((item) => (item.id === job.id ? saved.job : item)));
-    onResult(`Saved. You can text ${job.clientName}.`);
+    onResult(`The text to ${job.clientName} is ready.`);
+    window.location.href = smsQuote(handoffOf(saved.job));
   }
 
   return (
@@ -501,7 +529,7 @@ function Today({
           lead
         />
       ) : null}
-      {plan.waiting.length > 0 ? <h3 className="today-wait">Waiting</h3> : null}
+      {plan.waiting.length > 0 ? <h3 className="today-wait">Also</h3> : null}
       {plan.waiting.map((card) => (
         <DayRow
           key={card.id}
@@ -538,6 +566,7 @@ function DayRow({
   lead?: boolean;
 }) {
   const [phone, setPhone] = useState("");
+  const [pickDay, setPickDay] = useState(false);
   if (!job) return null;
   const needsNumber = !card.action && !job.phone.trim() && (job.status === "booked" || job.status === "in_progress");
   return (
@@ -548,7 +577,7 @@ function DayRow({
           {card.detail}
           {card.when === "No date" ? "" : ` · ${card.when}`}
         </p>
-        {job.totalCents !== job.laborCents ? <p>She pays {formatMoney(job.totalCents)}.</p> : null}
+        {job.totalCents !== job.laborCents ? <p>The total is {formatMoney(job.totalCents)}.</p> : null}
       </div>
       <strong className="money">{formatMoney(job.laborCents)}</strong>
       {card.action === "book" && !job.scheduledOn ? (
@@ -559,16 +588,22 @@ function DayRow({
             onAct(job, "book");
           }}
         >
-          <label>
-            What day?
-            <input type="date" value={date} aria-label={`Date for ${card.clientName}`} onChange={(event) => onDate(event.target.value)} required />
-          </label>
+          {pickDay ? (
+            <label>
+              What day?
+              <input type="date" value={date} aria-label={`Date for ${card.clientName}`} onChange={(event) => onDate(event.target.value)} required />
+            </label>
+          ) : (
+            <button className="text-btn" type="button" onClick={() => setPickDay(true)}>
+              A different day
+            </button>
+          )}
           <button className="primary" type="submit">
             Book {spokenDate(date)}
           </button>
         </form>
       ) : card.action ? (
-        <div className="day-act">
+        <div className="day-act one">
           <button className="primary" type="button" onClick={() => onAct(job, card.action as DayAction)}>
             {card.label}
           </button>
@@ -582,7 +617,7 @@ function DayRow({
           }}
         >
           <label>
-            Her number
+            Phone
             <input
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
@@ -593,7 +628,38 @@ function DayRow({
             />
           </label>
           <button className="primary" type="submit">
-            Save number
+            Send a text
+          </button>
+        </form>
+      ) : null}
+      {card.action === "book" && job.phone.trim() ? (
+        <div className="day-act one">
+          <button className="secondary" type="button" onClick={() => onAct(job, "text")}>
+            Send a text
+          </button>
+        </div>
+      ) : null}
+      {card.action === "book" && !job.phone.trim() ? (
+        <form
+          className="day-act"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onPhone(job, phone);
+          }}
+        >
+          <label>
+            Phone
+            <input
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="615-555-0100"
+              aria-label={`Phone for ${card.clientName}`}
+            />
+          </label>
+          <button className="secondary" type="submit">
+            Send a text
           </button>
         </form>
       ) : null}
@@ -677,6 +743,7 @@ function QuotePanel({
   const [understood, setUnderstood] = useState("");
   const [noteSource, setNoteSource] = useState<"note" | "model" | "">("");
   const [allSpaces, setAllSpaces] = useState(false);
+  const [more, setMore] = useState(false);
   const [canTalk, setCanTalk] = useState(false);
   const [listening, setListening] = useState(false);
   const listener = useRef<{ stop: () => void } | null>(null);
@@ -720,7 +787,7 @@ function QuotePanel({
   async function addPhotos(list: FileList | null) {
     if (!list || list.length === 0) return;
     if (!modelOn) {
-      setUnderstood("I can't read a photo yet. Type what you saw, or tap the room.");
+      setUnderstood("I can't see pictures yet. Tap a room.");
       setNoteSource("");
       return;
     }
@@ -742,7 +809,7 @@ function QuotePanel({
     const file = list?.[0];
     if (!file) return;
     if (!modelOn) {
-      setUnderstood("I can't read a video yet. Type what you saw, or tap the room.");
+      setUnderstood("I can't see videos yet. Tap a room.");
       setNoteSource("");
       return;
     }
@@ -841,7 +908,7 @@ function QuotePanel({
       onSubmit={(event) => {
         event.preventDefault();
         if (draft.clientName.trim() === "") {
-          setNameHint("Add her name first.");
+          setNameHint("Add a name first.");
           return;
         }
         if (canSave) onSave();
@@ -861,9 +928,10 @@ function QuotePanel({
         <p className="warn">{priced.error}</p>
       )}
 
+      <p className="step-label">Or tell me</p>
       <div className="intake">
         <label className="secondary file-btn">
-          Camera
+          Picture
           <input
             type="file"
             accept="image/*"
@@ -876,23 +944,25 @@ function QuotePanel({
         </label>
         {canTalk ? (
           <button className="secondary" type="button" onClick={talk}>
-            {listening ? "Listening" : "Talk"}
+            {listening ? "Listening" : "Say it"}
           </button>
         ) : null}
         <input
           value={note}
           onChange={(event) => setNote(event.target.value)}
-          placeholder="Pantry, packed. Sarah in Franklin."
+          placeholder="Type the room"
           aria-label="What you saw"
           enterKeyHint="done"
         />
       </div>
       {reading ? <p className="empty">Reading the room.</p> : null}
       {understood && !reading ? <p className="empty">{understood}</p> : null}
-      {noteSource === "model" && !reading ? <p className="empty">I read the room. The price is from your rates.</p> : null}
+      {noteSource === "model" && !reading ? <p className="empty">Got it. The price uses your rates.</p> : null}
 
       {fixedVisit ? null : (
-        <div className="space-picks" role="group" aria-label="Space">
+        <>
+        <p className="step-label">Tap the rooms</p>
+        <div className="space-picks" role="group" aria-label="Rooms">
           <button className="house" type="button" aria-pressed={draft.service === "whole-home"} onClick={toggleHouse}>
             Whole house
           </button>
@@ -906,15 +976,14 @@ function QuotePanel({
               {space.id === "kitchen" ? "Kitchen" : space.name}
             </button>
           ))}
+          {shownSpaces.length < SPACES.length ? (
+            <button className="house" type="button" onClick={() => setAllSpaces(true)}>
+              More rooms
+            </button>
+          ) : null}
         </div>
+        </>
       )}
-      {!fixedVisit && shownSpaces.length < SPACES.length ? (
-        <div className="text-row">
-          <button className="text-btn" type="button" onClick={() => setAllSpaces(true)}>
-            More rooms
-          </button>
-        </div>
-      ) : null}
 
       {roomsOnly ? (
         <div className="stepper visit-step">
@@ -930,7 +999,8 @@ function QuotePanel({
       ) : null}
       {fixedVisit ? <p className="promise">Closet, desk, and storage.</p> : null}
 
-      <div className="fullness" role="group" aria-label="How full it is">
+      <p className="step-label">How messy?</p>
+      <div className="fullness" role="group" aria-label="How messy">
         {CONDITIONS.map((condition) => (
           <button
             key={condition.id}
@@ -938,7 +1008,7 @@ function QuotePanel({
             aria-pressed={draft.condition === condition.id}
             onClick={() => setDraft({ ...draft, condition: condition.id })}
           >
-            {condition.name}
+            {MESSY[condition.id]}
           </button>
         ))}
       </div>
@@ -962,15 +1032,16 @@ function QuotePanel({
       <div className="commit">
         {nameHint ? <p className="warn name-hint">{nameHint}</p> : null}
         <label className="name-line">
-          <span className="sr">Her name</span>
+          <span className="sr">Name</span>
           <input
             value={draft.clientName}
             onChange={(event) => {
               setNameHint("");
               setDraft({ ...draft, clientName: event.target.value });
             }}
-            placeholder="Her name"
+            placeholder="Name"
             autoComplete="name"
+            aria-label="Name"
           />
         </label>
         <button className="primary save-figure" type="submit" disabled={!canSave}>
@@ -978,9 +1049,14 @@ function QuotePanel({
         </button>
       </div>
 
+      <button className="text-btn more-toggle" type="button" onClick={() => setMore((open) => !open)}>
+        {more ? "Hide the extra stuff" : "Something else"}
+      </button>
+      {more ? (
+      <div className="more-block">
       {priced.ok || promise ? (
         <details className="fold">
-          <summary>What I'll tell her</summary>
+          <summary>What to say</summary>
           {priced.ok ? <p className="say">{priced.quote.spoken[1]}</p> : null}
           {promise ? <p className="promise">{promise}</p> : null}
           {priced.ok && priced.quote.calendarNote ? <p className="note-line">{priced.quote.calendarNote}</p> : null}
@@ -997,7 +1073,7 @@ function QuotePanel({
               aria-pressed={draft.service === service.id}
               onClick={() => setService(service.id)}
             >
-              {service.name}
+              {PLAIN_SERVICE[service.id]}
             </button>
           ))}
         </div>
@@ -1165,7 +1241,7 @@ function QuotePanel({
       </details>
 
       <details className="fold">
-        <summary>After she says yes</summary>
+        <summary>If they say yes</summary>
         <div className="grid two">
           <label>
             Town
@@ -1216,7 +1292,236 @@ function QuotePanel({
             </p>
           ))
         : null}
+      </div>
+      ) : null}
     </form>
+  );
+}
+
+function BusinessHub({
+  jobs,
+  connections,
+  modelOn,
+  onBookings,
+  onSetup,
+  onPrices,
+  onEstimate,
+  onSaved,
+  onResult,
+}: {
+  jobs: Job[];
+  connections: Connections;
+  modelOn: boolean;
+  onBookings: () => void;
+  onSetup: () => void;
+  onPrices: () => void;
+  onEstimate: () => void;
+  onSaved: (connections: Connections) => void;
+  onResult: (message: string) => void;
+}) {
+  const [google, setGoogle] = useState(connections.googleBusiness);
+  const [instagram, setInstagram] = useState(connections.instagram);
+  const [facebook, setFacebook] = useState(connections.facebook);
+  useEffect(() => {
+    setGoogle(connections.googleBusiness);
+    setInstagram(connections.instagram);
+    setFacebook(connections.facebook);
+  }, [connections]);
+  const next = [...jobs].sort((a, b) => (a.scheduledOn ?? "9999").localeCompare(b.scheduledOn ?? "9999")).find((job) => job.phone.trim() || job.scheduledOn) ?? jobs[0] ?? null;
+  const calendar = (next && googleCalendarUrl(handoffOf(next))) || calendarHome();
+  const phone = next ? callUrl(next.phone) : null;
+  const bins = next ? suppliesFromLines(next.lines) : [];
+  const booked = jobs.filter((job) => job.status === "booked" || job.status === "in_progress").length;
+
+  function saveLinks(patch: Partial<Connections>) {
+    const saved = openBook().saveConnections({ ...connections, ...patch });
+    if ("error" in saved) {
+      onResult(saved.error);
+      return;
+    }
+    onSaved(saved);
+    onResult("Saved.");
+  }
+
+  function downloadBooks() {
+    const blob = new Blob([booksCsv(jobs)], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "daybook-books.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+    onResult(jobs.length === 0 ? "Downloaded. The file is ready for the books." : "Downloaded. QuickBooks or Wave can open it.");
+  }
+
+  return (
+    <section className="panel">
+      <h2>The business</h2>
+      <p className="say">These open the tools you already use. Nothing signs in.</p>
+      <ul className="biz">
+        <li>
+          <h3>Calendar</h3>
+          <p>{next?.scheduledOn ? `${next.clientName}, ${spokenDate(next.scheduledOn)}.` : "Your Google Calendar."}</p>
+          <a className="secondary" href={calendar} target="_blank" rel="noopener noreferrer">
+            Open the calendar
+          </a>
+        </li>
+        <li>
+          <h3>Bookings</h3>
+          <p>{booked === 0 ? "No bookings yet." : `${booked} booked.`}</p>
+          <button className="secondary" type="button" onClick={onBookings}>
+            See the bookings
+          </button>
+        </li>
+        <li>
+          <h3>Calls and texts</h3>
+          {next && phone ? (
+            <>
+              <p>{next.clientName}</p>
+              <div className="row-actions">
+                <a className="secondary" href={phone}>
+                  Call
+                </a>
+                <a className="secondary" href={smsQuote(handoffOf(next))}>
+                  Text
+                </a>
+              </div>
+            </>
+          ) : (
+            <p>Add a phone number on a booking first.</p>
+          )}
+        </li>
+        <li>
+          <h3>Accounting</h3>
+          <p>A file QuickBooks or Wave can open.</p>
+          <div className="row-actions">
+            <button className="secondary" type="button" onClick={downloadBooks}>
+              Download the books
+            </button>
+            <button className="secondary" type="button" onClick={onSetup}>
+              Bookkeeper
+            </button>
+          </div>
+        </li>
+        <li>
+          <h3>Order bins</h3>
+          {bins.length > 0 ? (
+            <ul className="shops">
+              {bins.map((item) => (
+                <li key={item.name}>
+                  <span>
+                    {item.name}
+                    {item.qty > 1 ? `, ${item.qty}` : ""}
+                  </span>
+                  <a href={item.containerStore} target="_blank" rel="noopener noreferrer">
+                    Container Store
+                  </a>
+                  <a href={item.amazon} target="_blank" rel="noopener noreferrer">
+                    Amazon
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="row-actions">
+              <a className="secondary" href={BIN_STORE} target="_blank" rel="noopener noreferrer">
+                Container Store
+              </a>
+              <a className="secondary" href={BIN_AMAZON} target="_blank" rel="noopener noreferrer">
+                Amazon
+              </a>
+            </div>
+          )}
+        </li>
+        <li>
+          <h3>Google Business</h3>
+          <form
+            className="link-row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              saveLinks({ googleBusiness: google });
+            }}
+          >
+            <input
+              value={google}
+              onChange={(event) => setGoogle(event.target.value)}
+              placeholder="Paste your Google Business link"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              aria-label="Google Business link"
+            />
+            <button className="secondary" type="submit">
+              Save
+            </button>
+          </form>
+          {connections.googleBusiness ? (
+            <a href={connections.googleBusiness} target="_blank" rel="noopener noreferrer">
+              Open Google Business
+            </a>
+          ) : null}
+        </li>
+        <li>
+          <h3>Marketing</h3>
+          <form
+            className="link-row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              saveLinks({ instagram, facebook });
+            }}
+          >
+            <input
+              value={instagram}
+              onChange={(event) => setInstagram(event.target.value)}
+              placeholder="Instagram link"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              aria-label="Instagram link"
+            />
+            <input
+              value={facebook}
+              onChange={(event) => setFacebook(event.target.value)}
+              placeholder="Facebook link"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              aria-label="Facebook link"
+            />
+            <button className="secondary" type="submit">
+              Save
+            </button>
+          </form>
+          <div className="row-actions">
+            {connections.instagram ? (
+              <a className="secondary" href={connections.instagram} target="_blank" rel="noopener noreferrer">
+                Open Instagram
+              </a>
+            ) : null}
+            {connections.facebook ? (
+              <a className="secondary" href={connections.facebook} target="_blank" rel="noopener noreferrer">
+                Open Facebook
+              </a>
+            ) : null}
+          </div>
+        </li>
+        <li>
+          <h3>Estimates</h3>
+          <p>{modelOn ? "A photo or a sentence. The price uses your rates." : "Tap the rooms, or type them. A photo works once the account is connected."}</p>
+          <button className="primary" type="button" onClick={onEstimate}>
+            Price a room
+          </button>
+        </li>
+      </ul>
+      <div className="row-actions">
+        <button className="text-btn" type="button" onClick={onSetup}>
+          Pay and the other links
+        </button>
+        <button className="text-btn" type="button" onClick={onPrices}>
+          My prices
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -1276,7 +1581,7 @@ function JobsPanel({
 
   return (
     <section className="panel jobs">
-      <h2>The book</h2>
+      <h2>Bookings</h2>
       <BookPicture jobs={jobs} />
       <Pace jobs={jobs} onUsePace={onUsePace} />
       <div className="row-actions">
@@ -1321,7 +1626,7 @@ function JobsPanel({
         />
       </label>
       {message ? <p className="warn">{message}</p> : null}
-      {jobs.length === 0 ? <p className="empty">No jobs yet. A quote you save lands here, with the price frozen.</p> : null}
+      {jobs.length === 0 ? <p className="empty">No jobs yet. Go to Today and tap Price a room.</p> : null}
       {shown.length === 0 && jobs.length > 0 ? <p className="empty">Nothing in the book matches that.</p> : null}
       {shown.map((job) => {
         const expanded = open === job.id;
@@ -1430,7 +1735,7 @@ function JobsPanel({
                   </button>
                   {job.visit ? (
                     <button className="secondary" type="button" onClick={() => onQuoteAgain(job)}>
-                      Quote her again
+                      Price this again
                     </button>
                   ) : null}
                 </div>
@@ -1511,10 +1816,10 @@ function ToolLinks({
     <div className="tools">
       <div className="row-actions">
         <a className="secondary" href={mailtoQuote(handoff)}>
-          Email
+          Send an email
         </a>
         <a className="secondary" href={smsQuote(handoff)}>
-          Text
+          Send a text
         </a>
         {google ? (
           <a className="secondary" href={google} target="_blank" rel="noopener noreferrer">
@@ -1530,11 +1835,11 @@ function ToolLinks({
         </button>
         {pay ? (
           <a className="secondary" href={pay} target="_blank" rel="noopener noreferrer">
-            Request {formatMoney(handoff.totalCents)}
+            Ask them to pay {formatMoney(handoff.totalCents)}
           </a>
         ) : (
           <button className="secondary" type="button" onClick={onOpenConnections}>
-            Connect pay
+            Set up pay
           </button>
         )}
         {books ? (
@@ -1675,7 +1980,7 @@ function ConnectionsPanel({
       <section className="connect">
         <h3>Pay</h3>
         <p>Venmo and Cash App request the exact total. Stripe and Square open the payment link you already use.</p>
-        <div className="chips" role="group" aria-label="How she pays">
+        <div className="chips" role="group" aria-label="How they pay">
           {PAY_TOOLS.map((tool) => (
             <button
               key={tool.id}

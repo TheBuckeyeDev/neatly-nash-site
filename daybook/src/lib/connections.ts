@@ -28,6 +28,9 @@ export type Connections = {
   bookkeeperEmail: string;
   clientTool: ClientTool;
   clientUrl: string;
+  googleBusiness: string;
+  instagram: string;
+  facebook: string;
 };
 
 export const DEFAULT_CONNECTIONS: Connections = {
@@ -39,6 +42,9 @@ export const DEFAULT_CONNECTIONS: Connections = {
   bookkeeperEmail: "",
   clientTool: "honeybook",
   clientUrl: "",
+  googleBusiness: "",
+  instagram: "",
+  facebook: "",
 };
 
 const CLIENT_HOME: Record<ClientTool, string> = {
@@ -99,6 +105,9 @@ export function cleanConnections(value: unknown): Connections {
     bookkeeperEmail: cleanEmail(body.bookkeeperEmail),
     clientTool,
     clientUrl: httpsOn(body.clientUrl, CLIENT_HOSTS[clientTool]),
+    googleBusiness: businessLink(body.googleBusiness),
+    instagram: httpsOn(body.instagram, ["instagram.com"]),
+    facebook: httpsOn(body.facebook, ["facebook.com", "fb.com"]),
   };
 }
 
@@ -119,6 +128,15 @@ export function connectionProblem(value: unknown): string | null {
   }
   if (filled(body.bookkeeperEmail) && !cleanEmail(body.bookkeeperEmail)) {
     return "The bookkeeper email should look like a real address.";
+  }
+  if (filled(body.googleBusiness) && !businessLink(body.googleBusiness)) {
+    return "Paste the https link from your Google Business profile.";
+  }
+  if (filled(body.instagram) && !httpsOn(body.instagram, ["instagram.com"])) {
+    return "That Instagram link has to be on instagram.com.";
+  }
+  if (filled(body.facebook) && !httpsOn(body.facebook, ["facebook.com", "fb.com"])) {
+    return "That Facebook link has to be on facebook.com.";
   }
   const clientTool = body.clientTool === "dubsado" ? "dubsado" : "honeybook";
   if (filled(body.clientUrl) && !httpsOn(body.clientUrl, CLIENT_HOSTS[clientTool])) {
@@ -222,6 +240,36 @@ export function clientBrief(handoff: Handoff): string {
     ...handoff.spoken,
   ].filter((line) => line !== "");
   return lines.join("\n");
+}
+
+export function callUrl(phone: string): string | null {
+  const digits = phone.replace(/[^\d+]/g, "");
+  const count = digits.replace(/\D/g, "").length;
+  if (count < 10 || count > 15) return null;
+  return `tel:${digits}`;
+}
+
+export function calendarHome(): string {
+  return "https://calendar.google.com/calendar/r";
+}
+
+export const BIN_STORE = "https://www.containerstore.com/";
+export const BIN_AMAZON = "https://www.amazon.com/s?k=storage+bins";
+
+export function businessLink(value: unknown): string {
+  if (typeof value !== "string" || value.trim() === "") return "";
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return "";
+  }
+  if (url.protocol !== "https:" || url.username || url.password) return "";
+  const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  if (host === "g.page" || host.endsWith(".g.page")) return url.toString();
+  if (host === "business.google.com" || host === "maps.app.goo.gl") return url.toString();
+  if ((host === "google.com" || host === "maps.google.com") && url.pathname.startsWith("/maps")) return url.toString();
+  return "";
 }
 
 export function supplyLinks(items: readonly { name: string; qty: number }[]): SupplyLink[] {
