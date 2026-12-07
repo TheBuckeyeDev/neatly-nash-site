@@ -1,5 +1,6 @@
 // The home screen is the business, read from the book. The next step is chosen here.
 
+import type { FeedItem } from "./book";
 import { sourceLabel, type Person } from "./clients";
 import { googleCalendarUrl, spokenDate } from "./connections";
 import { planDay, type DayAction } from "./day";
@@ -38,7 +39,7 @@ export type HomeNext = {
 export type HomeCommand = {
   next: HomeNext | null;
   calendar: { id: string; name: string; when: string; detail: string }[];
-  inbox: { id: string; name: string; kind: "text" | "call"; line: string; reply: string }[];
+  inbox: { id: string; name: string; kind: "text" | "call"; line: string; reply: string; clientId: string }[];
   history: { id: string; name: string; when: string; detail: string; state: string }[];
   invoices: { id: string; name: string; amount: string; detail: string; paid: boolean; text: string }[];
   financing: { id: string; name: string; amount: string; plan: string; text: string } | null;
@@ -76,7 +77,12 @@ function whyFor(action: DayAction, name: string, when: string): string {
   return `${name} is next.`;
 }
 
-export function commandCenter(jobs: readonly HomeJob[], clients: readonly Person[], today: string): HomeCommand {
+export function commandCenter(
+  jobs: readonly HomeJob[],
+  clients: readonly Person[],
+  today: string,
+  feed: readonly FeedItem[] = [],
+): HomeCommand {
   const leads = clients.map((person) => ({
     id: person.id,
     name: person.name,
@@ -133,18 +139,37 @@ export function commandCenter(jobs: readonly HomeJob[], clients: readonly Person
       detail: [room(job), job.town].filter(Boolean).join(" · "),
     }));
 
-  const inbox = clients
-    .filter((person) => !person.reached && person.phone.trim() !== "")
-    .map((person) => {
-      const kind = WRITTEN.has(person.source) ? "text" : "call";
-      return {
-        id: person.id,
-        name: person.name,
-        kind: kind as "text" | "call",
-        line: person.notes.trim() || sourceLabel(person.source) || "New",
-        reply: `Hi ${firstName(person.name)}, I can help with that. What day works?`,
-      };
-    });
+  const logged = feed.flatMap((item) => {
+    if (item.kind !== "text" && item.kind !== "call") return [];
+    const kind = item.kind;
+    return [
+      {
+        id: item.id,
+        clientId: item.clientId,
+        name: item.name,
+        kind,
+        line: item.line,
+        reply: `Hi ${firstName(item.name)}, I can help with that. What day works?`,
+      },
+    ];
+  });
+  const seen = new Set(logged.map((item) => item.clientId).filter((id) => id !== ""));
+  const inbox = [
+    ...logged,
+    ...clients
+      .filter((person) => !person.reached && person.phone.trim() !== "" && !seen.has(person.id))
+      .map((person) => {
+        const kind = WRITTEN.has(person.source) ? "text" : "call";
+        return {
+          id: person.id,
+          clientId: person.id,
+          name: person.name,
+          kind: kind as "text" | "call",
+          line: person.notes.trim() || sourceLabel(person.source) || "New",
+          reply: `Hi ${firstName(person.name)}, I can help with that. What day works?`,
+        };
+      }),
+  ];
 
   const history = jobs
     .slice()
@@ -158,7 +183,7 @@ export function commandCenter(jobs: readonly HomeJob[], clients: readonly Person
     }));
 
   const invoices = jobs
-    .filter((job) => (job.status === "done" && job.paidOn) || ((job.status === "booked" || job.status === "in_progress") && !job.paidOn))
+    .filter((job) => job.status === "done" || ((job.status === "booked" || job.status === "in_progress") && !job.paidOn))
     .map((job) => {
       const paid = Boolean(job.paidOn);
       const when = job.scheduledOn ? spokenDate(job.scheduledOn) : "the visit";
@@ -193,13 +218,14 @@ export function commandCenter(jobs: readonly HomeJob[], clients: readonly Person
       })()
     : null;
 
-  const pictured = jobs.find((job) => /photo|video/i.test(job.notes)) ?? quoted ?? null;
+  const newestQuote = jobs.find((job) => job.status === "quoted" || job.status === "walkthrough");
+  const pictured = newestQuote ?? jobs.find((job) => /photo|video/i.test(job.notes)) ?? null;
   const estimate = pictured
     ? {
         id: pictured.id,
         name: pictured.clientName,
         amount: formatMoney(pictured.totalCents),
-        from: /video/i.test(pictured.notes) ? "From the video" : "From the photo",
+        from: /video/i.test(pictured.notes) ? "From the video" : /photo/i.test(pictured.notes) ? "From the photo" : "From the rooms",
         detail: pictured.notes.trim() || [room(pictured), pictured.town].filter(Boolean).join(" · "),
       }
     : null;
@@ -214,15 +240,14 @@ export function commandCenter(jobs: readonly HomeJob[], clients: readonly Person
     ? { name: posted.name, where: sourceLabel(posted.source) || "Social", line: posted.notes.trim() || "A new message." }
     : null;
 
+  const loggedReview = feed.find((item) => item.kind === "review");
   const paidJob = jobs.find((job) => job.status === "done" && job.paidOn);
   const reviewer = paidJob ? clients.find((person) => person.id === paidJob.clientId || person.name === paidJob.clientName) : undefined;
-  const review =
-    reviewer && reviewer.notes.trim()
-      ? {
-          name: reviewer.name,
-          line: reviewer.notes.trim(),
-          ask: visit ? `Ask ${visit.clientName} after ${spokenDate(visit.scheduledOn ?? "")}.` : "",
-        }
+  const ask = visit ? `Ask ${visit.clientName} after ${spokenDate(visit.scheduledOn ?? "")}.` : "";
+  const review = loggedReview
+    ? { name: loggedReview.name, line: loggedReview.line, ask }
+    : reviewer && reviewer.notes.trim()
+      ? { name: reviewer.name, line: reviewer.notes.trim(), ask }
       : null;
 
   return { next, calendar, inbox, history, invoices, financing, estimate, marketing, social, review };

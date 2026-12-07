@@ -66,6 +66,13 @@ button { cursor: pointer; }
   gap: 10px;
   margin: 0;
 }
+button.brand {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+}
+.back-row { display: flex; gap: 18px; align-items: center; }
 .brand .mark {
   display: grid;
   place-items: center;

@@ -55,7 +55,21 @@ export type Visit = {
   condition: ConditionId;
 };
 
-type Shelf = { settings: Settings; jobs: SavedJob[]; connections: Connections; clients: Person[] };
+export type FeedKind = "booking" | "text" | "call" | "estimate" | "invoice" | "review";
+
+export type FeedItem = {
+  id: string;
+  kind: FeedKind;
+  name: string;
+  line: string;
+  at: string;
+  clientId: string;
+  jobId: string;
+};
+
+const FEED_KINDS = new Set<FeedKind>(["booking", "text", "call", "estimate", "invoice", "review"]);
+
+type Shelf = { settings: Settings; jobs: SavedJob[]; connections: Connections; clients: Person[]; feed: FeedItem[] };
 
 type Memory = {
   getItem(key: string): string | null;
@@ -69,13 +83,13 @@ export function openBook(memory: Memory = browserMemory()) {
     },
     plantDemo(today: string): Shelf {
       if (!memory.getItem(STORAGE_KEY)) {
-        write(memory, demoShelf(today));
+        write(memory, { ...demoShelf(today), feed: [] });
         return read(memory);
       }
       const shelf = read(memory);
       if (untouchedDemo(shelf)) {
         const next = demoShelf(today);
-        write(memory, { ...next, settings: shelf.settings, connections: shelf.connections });
+        write(memory, { ...next, settings: shelf.settings, connections: shelf.connections, feed: shelf.feed });
       }
       return read(memory);
     },
@@ -126,6 +140,28 @@ export function openBook(memory: Memory = browserMemory()) {
       );
       write(memory, shelf);
       return { person: saved.person };
+    },
+    remember(value: unknown): { item: FeedItem } | { error: string } {
+      if (!value || typeof value !== "object") return { error: "Nothing to keep." };
+      const record = value as Record<string, unknown>;
+      const kind = record.kind;
+      if (typeof kind !== "string" || !FEED_KINDS.has(kind as FeedKind)) return { error: "That isn't something Home tracks." };
+      const name = cleanPerson(record.name, 120);
+      const line = cleanPerson(record.line, 280);
+      if (name === "" || line === "") return { error: "Add a name first." };
+      const shelf = read(memory);
+      const item: FeedItem = {
+        id: crypto.randomUUID(),
+        kind: kind as FeedKind,
+        name,
+        line,
+        at: new Date().toISOString(),
+        clientId: typeof record.clientId === "string" ? record.clientId : "",
+        jobId: typeof record.jobId === "string" ? record.jobId : "",
+      };
+      shelf.feed = [item, ...shelf.feed].slice(0, 40);
+      write(memory, shelf);
+      return { item };
     },
     saveJob(body: unknown, replaceId?: string | null): { job: SavedJob } | { error: string } {
       if (!body || typeof body !== "object") return { error: "The job was empty." };
@@ -259,7 +295,8 @@ export function openBook(memory: Memory = browserMemory()) {
       const existing = read(memory);
       const connections = body.connections === undefined ? existing.connections : cleanConnections(body.connections);
       const clients = ensurePeople(cleanPeople(body.clients), jobs);
-      write(memory, { settings, jobs, connections, clients });
+      const feed = cleanFeed((body as { feed?: unknown }).feed);
+      write(memory, { settings, jobs, connections, clients, feed });
       return { jobs: jobs.length };
     },
     deleteJob(id: string): boolean {
@@ -297,9 +334,9 @@ function freshSettings(): Settings {
 
 function read(memory: Memory): Shelf {
   const raw = memory.getItem(STORAGE_KEY);
-  if (!raw) return { settings: freshSettings(), jobs: [], connections: { ...DEFAULT_CONNECTIONS }, clients: [] };
+  if (!raw) return { settings: freshSettings(), jobs: [], connections: { ...DEFAULT_CONNECTIONS }, clients: [], feed: [] };
   try {
-    const parsed = JSON.parse(raw) as { settings?: unknown; jobs?: unknown; connections?: unknown; clients?: unknown };
+    const parsed = JSON.parse(raw) as { settings?: unknown; jobs?: unknown; connections?: unknown; clients?: unknown; feed?: unknown };
     const settings = parseSettings(parsed.settings);
     const jobs = Array.isArray(parsed.jobs) ? parsed.jobs.filter(isSavedJob).map(normalizeJob) : [];
     return {
@@ -307,9 +344,10 @@ function read(memory: Memory): Shelf {
       jobs,
       connections: cleanConnections(parsed.connections),
       clients: ensurePeople(cleanPeople(parsed.clients), jobs),
+      feed: cleanFeed(parsed.feed),
     };
   } catch {
-    return { settings: freshSettings(), jobs: [], connections: { ...DEFAULT_CONNECTIONS }, clients: [] };
+    return { settings: freshSettings(), jobs: [], connections: { ...DEFAULT_CONNECTIONS }, clients: [], feed: [] };
   }
 }
 
@@ -371,6 +409,30 @@ function cleanVisit(value: unknown): Visit | undefined {
     return undefined;
   }
   return { service, condition, rooms, spaceIds: body.spaceIds };
+}
+
+function cleanFeed(value: unknown): FeedItem[] {
+  if (!Array.isArray(value)) return [];
+  const items: FeedItem[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const body = item as Record<string, unknown>;
+    const kind = body.kind;
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const line = typeof body.line === "string" ? body.line.trim() : "";
+    const id = typeof body.id === "string" && /^[0-9a-f-]{36}$/i.test(body.id) ? body.id : "";
+    if (!id || typeof kind !== "string" || !FEED_KINDS.has(kind as FeedKind) || name === "" || line === "") continue;
+    items.push({
+      id,
+      kind: kind as FeedKind,
+      name: name.slice(0, 120),
+      line: line.slice(0, 280),
+      at: typeof body.at === "string" ? body.at : "",
+      clientId: typeof body.clientId === "string" ? body.clientId : "",
+      jobId: typeof body.jobId === "string" ? body.jobId : "",
+    });
+  }
+  return items.slice(0, 40);
 }
 
 function isSavedJob(value: unknown): value is SavedJob {

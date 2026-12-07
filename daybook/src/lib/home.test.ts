@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { FeedItem } from "./book.ts";
 import { commandCenter } from "./home.ts";
 import { demoShelf } from "./sample.ts";
 
@@ -25,4 +26,75 @@ test("home is the business, and the next step is still Maya", () => {
   assert.equal(desk.review?.name, "Avery Quinn");
   assert.match(desk.review?.line ?? "", /pantry finally makes sense/);
   assert.match(desk.review?.ask ?? "", /Maya Ellis/);
+});
+
+test("a new booking, text, call, estimate, invoice, and review show on home", () => {
+  const jobs = [
+    {
+      id: "job-book",
+      clientName: "Nina Cole",
+      clientId: "nina",
+      phone: "615-555-0101",
+      email: "",
+      town: "Franklin",
+      serviceName: "A few rooms",
+      status: "booked",
+      totalCents: 40000,
+      scheduledOn: "2026-12-12",
+      notes: "",
+      spoken: [],
+      visit: { spaceIds: ["pantry"] },
+    },
+    {
+      id: "job-quote",
+      clientName: "Luis Ortega",
+      clientId: "luis",
+      phone: "615-555-0102",
+      email: "",
+      town: "Nashville",
+      serviceName: "A few rooms",
+      status: "quoted",
+      totalCents: 25000,
+      scheduledOn: null,
+      notes: "Kitchen.",
+      spoken: [],
+      visit: { spaceIds: ["kitchen"] },
+    },
+    {
+      id: "job-bill",
+      clientName: "Ruth Nguyen",
+      clientId: "ruth",
+      phone: "615-555-0103",
+      email: "",
+      town: "Brentwood",
+      serviceName: "A few rooms",
+      status: "done",
+      totalCents: 18000,
+      scheduledOn: "2026-12-01",
+      notes: "",
+      spoken: [],
+      paidOn: null,
+      visit: { spaceIds: ["closet"] },
+    },
+  ];
+  const clients = [
+    { id: "nina", name: "Nina Cole", phone: "615-555-0101", email: "", town: "Franklin", notes: "", source: "" as const, reached: true },
+    { id: "luis", name: "Luis Ortega", phone: "615-555-0102", email: "", town: "Nashville", notes: "", source: "" as const, reached: true },
+    { id: "ruth", name: "Ruth Nguyen", phone: "615-555-0103", email: "", town: "Brentwood", notes: "", source: "" as const, reached: true },
+  ];
+  const feed: FeedItem[] = [
+    { id: "11111111-1111-4111-8111-111111111111", kind: "review", name: "Ruth Nguyen", line: "The closet is easy to use.", at: "2026-12-07T16:00:00.000Z", clientId: "ruth", jobId: "job-bill" },
+    { id: "22222222-2222-4222-8222-222222222222", kind: "call", name: "Luis Ortega", line: "Call with Luis Ortega.", at: "2026-12-07T15:30:00.000Z", clientId: "luis", jobId: "" },
+    { id: "33333333-3333-4333-8333-333333333333", kind: "text", name: "Nina Cole", line: "Text to Nina Cole.", at: "2026-12-07T15:00:00.000Z", clientId: "nina", jobId: "job-book" },
+  ];
+  const desk = commandCenter(jobs, clients, "2026-12-07", feed);
+  assert.equal(desk.calendar.some((row) => row.name === "Nina Cole" && row.when === "Dec 12"), true);
+  assert.equal(desk.history.some((row) => row.name === "Nina Cole" && row.state === "Booked"), true);
+  assert.equal(desk.inbox.some((row) => row.kind === "text" && row.line === "Text to Nina Cole."), true);
+  assert.equal(desk.inbox.some((row) => row.kind === "call" && row.name === "Luis Ortega"), true);
+  assert.equal(desk.estimate?.name, "Luis Ortega");
+  assert.equal(desk.estimate?.from, "From the rooms");
+  assert.equal(desk.invoices.some((row) => row.name === "Ruth Nguyen" && row.paid === false), true);
+  assert.equal(desk.review?.name, "Ruth Nguyen");
+  assert.match(desk.review?.line ?? "", /closet is easy/);
 });

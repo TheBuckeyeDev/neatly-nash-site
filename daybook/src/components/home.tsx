@@ -1,5 +1,6 @@
 "use client";
 
+import type { FeedItem } from "../lib/book";
 import { commandCenter, type HomeCommand, type HomeJob, type HomeNext } from "../lib/home";
 import type { Person } from "../lib/clients";
 
@@ -13,6 +14,7 @@ export function HomeScreen({
   onPaid,
   onEstimate,
   onCopy,
+  feed = [],
 }: {
   jobs: HomeJob[];
   clients: Person[];
@@ -23,8 +25,9 @@ export function HomeScreen({
   onPaid: (jobId: string) => void;
   onEstimate: () => void;
   onCopy: (line: string) => void;
+  feed?: FeedItem[];
 }) {
-  const desk: HomeCommand = commandCenter(jobs, clients, today);
+  const desk: HomeCommand = commandCenter(jobs, clients, today, feed);
   return (
     <section className="home">
       <h2>Home</h2>
@@ -80,15 +83,15 @@ export function HomeScreen({
                 <h4>{row.name}</h4>
                 <p>{row.line}</p>
               </div>
-              {row.kind === "text" ? (
-                <button className="secondary" type="button" onClick={() => onText(row.id, row.reply)}>
+              {row.kind === "text" && row.clientId ? (
+                <button className="secondary" type="button" onClick={() => onText(row.clientId, row.reply)}>
                   Reply
                 </button>
-              ) : (
-                <button className="secondary" type="button" onClick={() => onCall(row.id)}>
+              ) : row.kind === "call" && row.clientId ? (
+                <button className="secondary" type="button" onClick={() => onCall(row.clientId)}>
                   Call
                 </button>
-              )}
+              ) : null}
             </div>
           ))}
         </article>
