@@ -101,6 +101,8 @@ export type Tab = "home" | "flat" | "people" | "desk";
 type Face = "today" | "quote";
 type Desk = "hub" | "book" | "connections" | "rates";
 type Tool = "calendar" | "thread" | "invoice" | "reviews" | "posts" | "team" | "ledger" | "estimate" | "capture";
+/** The cards after a job is done: how long it took, then the tune-up offer. They stay on the screen she marked it from. */
+type AfterDone = { jobId: string; tab: Tab; desk: Desk; offer: boolean; naming: boolean };
 
 type Job = {
   id: string;
@@ -236,7 +238,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   const [fromPhoto, setFromPhoto] = useState(false);
   const [savedMark, setSavedMark] = useState("");
   const [openQuote, setOpenQuote] = useState<{ id: string; name: string } | null>(null);
-  const [tuneUpFor, setTuneUpFor] = useState<string | null>(null);
+  const [afterDone, setAfterDone] = useState<AfterDone | null>(null);
   const [materialsCustom, setMaterialsCustom] = useState(false);
   const [estimateFor, setEstimateFor] = useState<string | null>(null);
   const [photosFor, setPhotosFor] = useState<Record<string, string[]>>({});
@@ -313,6 +315,14 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [tab, face, tool, desk]);
+
+  useEffect(() => {
+    if (!afterDone) return;
+    if (tab === afterDone.tab && (tab !== "desk" || desk === afterDone.desk)) return;
+    if (afterDone.naming && tab === "desk" && desk === "rates") return;
+    setAfterDone(null);
+    setHowLong(null);
+  }, [tab, desk, afterDone]);
 
   function openConnections() {
     setDeskFrom(desk);
@@ -646,7 +656,25 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
 
   function jobFinished(job: Job) {
     askHowLong(job);
-    setTuneUpFor(job.id);
+    setAfterDone({ jobId: job.id, tab, desk, offer: false, naming: false });
+  }
+
+  function offerTuneUp() {
+    setHowLong(null);
+    setAfterDone((current) => (current ? { ...current, offer: true } : null));
+  }
+
+  function nameForTuneUp() {
+    setAfterDone((current) => (current ? { ...current, naming: true } : null));
+    openRates();
+  }
+
+  function ratesSaved(saved: Settings) {
+    setSettings(saved);
+    if (!afterDone?.naming || clientBusinessName(saved.businessName) === "") return;
+    setAfterDone({ ...afterDone, naming: false });
+    setTab(afterDone.tab);
+    setDesk(afterDone.desk);
   }
 
   function askHowLong(job: Job) {
@@ -656,7 +684,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   function saveHowLong() {
     if (!howLong) return;
     const saved = openBook().updateJob(howLong.job.id, { actualDays: howLong.days });
-    setHowLong(null);
+    offerTuneUp();
     if (!saved || "error" in saved) {
       setBanner(!saved ? "That job isn't in the book." : saved.error);
       return;
@@ -1002,15 +1030,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     setFace("quote");
   }
 
-  const tuneUpJob = tuneUpFor ? jobs.find((job) => job.id === tuneUpFor) ?? null : null;
-
-  function saveBusinessName(name: string): string | null {
-    if (clientBusinessName(name) === "") return "Use your business's name. Clients see it.";
-    const saved = openBook().saveSettings({ ...rates, businessName: name.trim() });
-    if ("error" in saved) return saved.error;
-    setSettings(saved);
-    return null;
-  }
+  const tuneUpJob = afterDone?.offer ? jobs.find((job) => job.id === afterDone.jobId) ?? null : null;
 
   function sendTuneUp(job: Job, kind: "text" | "mail", body: string, on: string, cents: number) {
     const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
@@ -1062,25 +1082,25 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
       </header>
 
       {banner ? <p className="banner">{banner}</p> : null}
-      {howLong ? (
+      {howLong && afterDone && !afterDone.naming ? (
         <HowLong
           job={howLong.job}
           days={howLong.days}
           onDays={(days) => setHowLong({ ...howLong, days })}
           onSave={saveHowLong}
-          onSkip={() => setHowLong(null)}
+          onSkip={offerTuneUp}
         />
       ) : null}
-      {tuneUpJob ? (
+      {tuneUpJob && !howLong && !afterDone?.naming ? (
         <TuneUpCard
           key={tuneUpJob.id}
           job={tuneUpJob}
           settings={rates}
           today={localToday()}
           taken={jobs.filter((job) => (job.status === "booked" || job.status === "in_progress") && job.scheduledOn).map((job) => job.scheduledOn ?? "")}
-          onSaveName={saveBusinessName}
+          onAddName={nameForTuneUp}
           onSent={(kind, body, on, cents) => sendTuneUp(tuneUpJob, kind, body, on, cents)}
-          onClose={() => setTuneUpFor(null)}
+          onClose={() => setAfterDone(null)}
         />
       ) : null}
 
@@ -1458,7 +1478,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
               setJobs={setJobs}
               onQuoteAgain={startFrom}
               onResult={setBanner}
-              onDone={(job) => setTuneUpFor(job.id)}
+              onDone={(job) => setAfterDone({ jobId: job.id, tab, desk, offer: true, naming: false })}
               connections={connections}
               settings={rates}
               onRunSaved={refreshBook}
@@ -1491,7 +1511,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
               onSaved={setConnections}
             />
           ) : null}
-          {desk === "rates" && settings ? <RatesPanel settings={settings} setSettings={setSettings} /> : null}
+          {desk === "rates" && settings ? <RatesPanel settings={settings} setSettings={ratesSaved} /> : null}
         </div>
       ) : null}
     </main>
