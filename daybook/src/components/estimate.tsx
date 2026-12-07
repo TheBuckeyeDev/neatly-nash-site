@@ -154,27 +154,27 @@ export function EstimateScreen({
           <input type="checkbox" checked={offerAddOn} onChange={(event) => setOfferAddOn(event.target.checked)} />
           <span>Offer one add-on</span>
         </label>
-        <div className="row-actions">
-          <button className="primary" type="button" onClick={() => void sendPicture()} disabled={drawing}>
-            {drawing ? "Drawing…" : "Send the picture"}
-          </button>
+        <button className="primary wide" type="button" onClick={() => void sendPicture()} disabled={drawing}>
+          {drawing ? "Getting it ready…" : `Send it to ${first}`}
+        </button>
+        <div className="day-quiet">
           {text ? (
-            <a className="secondary" href={text} onClick={() => onSent("text")}>
-              Send a text
+            <a className="text-btn" href={text} onClick={() => onSent("text")}>
+              Send as a text
             </a>
           ) : null}
           {mail ? (
-            <a className="secondary" href={mail} onClick={() => onSent("email")}>
-              Send an email
+            <a className="text-btn" href={mail} onClick={() => onSent("email")}>
+              Send as an email
             </a>
           ) : null}
           {payUrl ? null : (
-            <button className="secondary" type="button" onClick={onOpenConnections}>
+            <button className="text-btn" type="button" onClick={onOpenConnections}>
               Add a pay link
             </button>
           )}
         </div>
-        {message ? <p className="note-line">{message}</p> : <p className="note-line">The price comes from your rates.</p>}
+        {message ? <p className="note-line">{message}</p> : null}
       </div>
     </section>
   );
