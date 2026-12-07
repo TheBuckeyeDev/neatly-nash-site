@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { Tabs, type Section } from "./tabs";
 import { latestVisit, matchesJob, openBook, type BookMessage, type FeedItem, type FeedKind, type Visit } from "../lib/book";
 import { LEAD_SOURCES, accounts, sourceLabel, type Person } from "../lib/clients";
 import {
@@ -284,6 +285,12 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
       .catch(() => setModelOn(false));
   }, []);
 
+  useEffect(() => {
+    if (banner === "") return;
+    const timer = window.setTimeout(() => setBanner(""), 6000);
+    return () => window.clearTimeout(timer);
+  }, [banner]);
+
   function openConnections() {
     setDeskFrom(desk);
     setTab("desk");
@@ -386,33 +393,19 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     setFace("quote");
   }
 
-  const sections = [
-    ["home", "Home"],
-    ["flat", "Today"],
-    ["people", "Clients"],
-    ["desk", "Business"],
-  ] as const;
-
-  function sectionOn(id: (typeof sections)[number][0]) {
-    if (id === "home") return tab === "home";
-    if (id === "people") return tab === "people";
-    if (id === "desk") return tab === "desk";
-    return tab === "flat" && face === "today";
+  function sectionOn(id: Section) {
+    return tab === id;
   }
 
-  function pickSection(id: (typeof sections)[number][0]) {
+  function pickSection(id: Section) {
     setTool(null);
+    setBanner("");
     if (id === "home") showHome();
-    else if (id === "desk") setTab("desk");
-    else if (id === "people") showClients();
+    else if (id === "desk") {
+      setTab("desk");
+      setDesk("hub");
+    } else if (id === "people") showClients();
     else showToday();
-  }
-
-  function sectionHref(id: (typeof sections)[number][0]) {
-    if (id === "people") return "/?tab=clients";
-    if (id === "desk") return "/?tab=business";
-    if (id === "flat") return "/?tab=today";
-    return "/";
   }
 
   function showHome() {
@@ -893,7 +886,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           <SignIn
             crew={crew}
             onSignIn={signAs}
-            onBack={() => signAs(returnTo ?? crew.find((member) => member.role === "owner")?.id ?? null)}
+            onBack={returnTo ? () => signAs(returnTo) : undefined}
           />
         ) : (
           <div className="gate-screen">
@@ -911,23 +904,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
         <button className="brand" type="button" onClick={showHome} aria-label="Sortlight, Neatly Nash, home">
           <Mark />
         </button>
-        <nav className="tabs" aria-label="Sections">
-          {sections.map(([id, label]) => (
-            <a
-              key={id}
-              href={sectionHref(id)}
-              aria-selected={sectionOn(id)}
-              onClick={(event) => {
-                event.preventDefault();
-                pickSection(id);
-              }}
-            >
-              {label}
-              {id === "people" && clients.length > 0 ? ` ${clients.length}` : ""}
-              {id === "desk" && jobs.length > 0 ? ` ${jobs.length}` : ""}
-            </a>
-          ))}
-        </nav>
+        <Tabs on={sectionOn} onPick={pickSection} />
       </header>
 
       {banner ? <p className="banner">{banner}</p> : null}
@@ -1491,11 +1468,6 @@ function Today({
 
   return (
     <section className="today">
-      <div className="back-row">
-        <button className="text-btn" type="button" onClick={onBack}>
-          Back
-        </button>
-      </div>
       <h2>Today</h2>
       <p className="say">{glance}</p>
       {plan.owedCents > 0 && plan.next?.action !== "pay" ? <p className="say say-next">Still owed {formatMoney(plan.owedCents)}.</p> : null}
@@ -1556,6 +1528,7 @@ function DayRow({
 }) {
   const [phone, setPhone] = useState("");
   const [pickDay, setPickDay] = useState(false);
+  const [addPhone, setAddPhone] = useState(false);
   if (!job) return null;
   const needsNumber = !card.action && !job.phone.trim() && (job.status === "booked" || job.status === "in_progress");
   const calendarHref = googleCalendarUrl(handoffOf(job));
@@ -1568,9 +1541,8 @@ function DayRow({
           {card.detail}
           {card.when === "No date" ? "" : ` · ${card.when}`}
         </p>
-        {card.action !== "pay" && job.totalCents !== job.laborCents ? <p>The total is {formatMoney(job.totalCents)}.</p> : null}
       </div>
-      <strong className="money">{formatMoney(card.action === "pay" ? job.totalCents : job.laborCents)}</strong>
+      <strong className="money">{formatMoney(job.totalCents)}</strong>
       {card.action === "calendar" && calendarHref ? (
         <div className="day-act one">
           <a className="primary" href={calendarHref} target="_blank" rel="noopener noreferrer" onClick={() => onAct(job, "calendar")}>
@@ -1589,16 +1561,19 @@ function DayRow({
           </button>
         </div>
       ) : card.action === "book" && !job.depositOn ? (
-        <div className={onEstimate ? "day-act" : "day-act one"}>
-          {onEstimate ? (
-            <button className="secondary" type="button" onClick={() => onEstimate(job)}>
+        onEstimate ? (
+          <div className="day-act one">
+            <button className="primary" type="button" onClick={() => onEstimate(job)}>
               Send the estimate
             </button>
-          ) : null}
-          <button className="primary" type="button" onClick={() => onAct(job, "book")}>
-            Deposit in
-          </button>
-        </div>
+          </div>
+        ) : (
+          <div className="day-act one">
+            <button className="primary" type="button" onClick={() => onAct(job, "book")}>
+              The deposit is in
+            </button>
+          </div>
+        )
       ) : card.action === "book" && !job.scheduledOn ? (
         <form
           className="day-act"
@@ -1651,14 +1626,25 @@ function DayRow({
           </button>
         </form>
       ) : null}
-      {card.action === "book" && job.phone.trim() ? (
-        <div className="day-act one">
-          <button className="secondary" type="button" onClick={() => onAct(job, "text")}>
-            Send a text
-          </button>
+      {card.action === "book" && !(addPhone && !job.phone.trim()) ? (
+        <div className="day-quiet">
+          {!job.depositOn && onEstimate ? (
+            <button className="text-btn" type="button" onClick={() => onAct(job, "book")}>
+              The deposit is in
+            </button>
+          ) : null}
+          {job.phone.trim() ? (
+            <button className="text-btn" type="button" onClick={() => onAct(job, "text")}>
+              Send a text
+            </button>
+          ) : (
+            <button className="text-btn" type="button" onClick={() => setAddPhone(true)}>
+              Add their number
+            </button>
+          )}
         </div>
       ) : null}
-      {card.action === "book" && !job.phone.trim() ? (
+      {card.action === "book" && addPhone && !job.phone.trim() ? (
         <form
           className="day-act"
           onSubmit={(event) => {
@@ -1805,14 +1791,16 @@ function Mark({ large = false }: { large?: boolean }) {
   );
 }
 
-function SignIn({ crew, onSignIn, onBack }: { crew: CrewMember[]; onSignIn: (id: string) => void; onBack: () => void }) {
+function SignIn({ crew, onSignIn, onBack }: { crew: CrewMember[]; onSignIn: (id: string) => void; onBack?: () => void }) {
   return (
     <section className="gate-screen">
-      <div className="back-row">
-        <button className="text-btn" type="button" onClick={onBack}>
-          Back
-        </button>
-      </div>
+      {onBack ? (
+        <div className="back-row">
+          <button className="text-btn" type="button" onClick={onBack}>
+            Back
+          </button>
+        </div>
+      ) : null}
       <Mark large />
       <h2>Who&apos;s working?</h2>
       <p className="say">Sign in to see your own work.</p>
@@ -2309,7 +2297,7 @@ function QuotePanel({
       </div>
 
       <button className="text-btn more-toggle" type="button" onClick={() => setMore((open) => !open)}>
-        {more ? "Hide the extra stuff" : "Something else"}
+        {more ? "Fewer details" : "More details"}
       </button>
       {more ? (
       <div className="more-block">
@@ -2807,11 +2795,6 @@ function Clients({
 
   return (
     <section className="today">
-      <div className="back-row">
-        <button className="text-btn" type="button" onClick={onHome}>
-          Back
-        </button>
-      </div>
       <h2>Clients</h2>
       <p className="say">{book.count === 0 ? "No one is in the book yet." : `${book.count} in the book. ${formatMoney(book.openCents)} open.`}</p>
       <div className="door-row" role="group" aria-label="Stages">
@@ -2947,13 +2930,7 @@ function BusinessHub({
 }) {
   return (
     <section className="today">
-      <div className="back-row">
-        <button className="text-btn" type="button" onClick={onBack}>
-          Back
-        </button>
-      </div>
       <h2>The business</h2>
-      <p className="say">The tools are here.</p>
       <div className="home-board">
         <button className="home-tile" type="button" onClick={() => onOpen("calendar")}>
           <h3>Calendar</h3>
@@ -2988,13 +2965,10 @@ function BusinessHub({
           <p>Money in and out</p>
         </button>
         <button className="home-tile" type="button" onClick={onRates}>
-          <h3>Rates</h3>
-          <p>What a day costs</p>
+          <h3>Rates and settings</h3>
+          <p>Your day rate, materials, towns</p>
         </button>
       </div>
-      <button className="text-btn" type="button" onClick={onHome}>
-        Home
-      </button>
     </section>
   );
 }
@@ -3061,31 +3035,6 @@ function JobsPanel({
       <h2>Bookings</h2>
       <BookPicture jobs={jobs} />
       <Pace jobs={jobs} onUsePace={onUsePace} />
-      <div className="row-actions">
-        <button className="secondary" type="button" onClick={downloadBook}>
-          Keep a copy
-        </button>
-        <label className="secondary file-btn">
-          Bring a copy back
-          <input
-            type="file"
-            accept="application/json"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (!file) return;
-              void file.text().then((raw) => {
-                const brought = openBook().importJson(raw);
-                if ("error" in brought) {
-                  setMessage(brought.error);
-                  return;
-                }
-                onImported();
-              });
-            }}
-          />
-        </label>
-      </div>
       <div className="pipeline">
         {JOB_STATUSES.filter((status) => jobs.some((job) => job.status === status.id)).map((status) => (
           <span key={status.id}>
@@ -3251,6 +3200,34 @@ function JobsPanel({
           </article>
         );
       })}
+      <details className="fold backup">
+        <summary>Back up the book</summary>
+        <div className="row-actions">
+          <button className="secondary" type="button" onClick={downloadBook}>
+            Keep a copy
+          </button>
+          <label className="secondary file-btn">
+            Bring a copy back
+            <input
+              type="file"
+              accept="application/json"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (!file) return;
+                void file.text().then((raw) => {
+                  const brought = openBook().importJson(raw);
+                  if ("error" in brought) {
+                    setMessage(brought.error);
+                    return;
+                  }
+                  onImported();
+                });
+              }}
+            />
+          </label>
+        </div>
+      </details>
     </section>
   );
 }
@@ -3655,7 +3632,7 @@ function RatesPanel({
           />
         </label>
         <label>
-          Day rate
+          Day rate, $
           <input
             inputMode="decimal"
             value={draft.dayRateCents / 100}
@@ -3666,7 +3643,7 @@ function RatesPanel({
           />
         </label>
         <label>
-          Hourly
+          Hourly, $
           <input
             inputMode="decimal"
             value={hourlyText ?? String(hourlyCents(draft, hours) / 100)}
@@ -3705,7 +3682,7 @@ function RatesPanel({
           </select>
         </label>
         <label>
-          Material markup, percent
+          Material markup, %
           <input
             inputMode="decimal"
             value={draft.binMarkupBps / 100}
@@ -3713,7 +3690,7 @@ function RatesPanel({
           />
         </label>
         <label>
-          Travel fee outside your towns
+          Travel fee outside your towns, $
           <input
             inputMode="decimal"
             value={draft.travelFeeCents / 100}
@@ -3778,7 +3755,7 @@ function RatesPanel({
         </label>
       </div>
       {message ? <p className="note">{message}</p> : null}
-      <div className="row-actions">
+      <div className="row-actions rates-save">
         <button className="primary" type="submit" disabled={saving}>
           {saving ? "Saving…" : "Save rates"}
         </button>

@@ -48,29 +48,25 @@ export function HomeScreen({
       <div className="back-row">
         <h2>Home</h2>
         {who ? (
-          <button className="text-btn" type="button" onClick={onSwitch}>
+          <button className="text-btn" type="button" onClick={onSwitch} aria-label={`Signed in as ${who}. Switch`}>
             Switch
           </button>
         ) : null}
       </div>
-      {who ? <p className="say">Signed in as {who}.</p> : null}
       {onName ? (
-        <article className="home-next">
-          <p className="say">Clients see your business name on quotes and invoices. It isn't set yet.</p>
-          <button className="secondary" type="button" onClick={onName}>
-            Add your business name
-          </button>
-        </article>
+        <button className="text-btn home-nudge" type="button" onClick={onName}>
+          Add your business name. Clients see it on quotes.
+        </button>
       ) : null}
       {report ? (
         <div className="report" aria-label="Open dollars">
           <p className="book-due">Open {report.open}</p>
-          <p className="say">{report.lines.join(" · ")}</p>
+          <p className="note-line">{report.lines.join(" · ")}</p>
         </div>
       ) : null}
       {desk.next ? (
         <article className="home-next">
-          <p className="step-label">Sortlight picked this</p>
+          <p className="step-label">Next</p>
           <p className="say">{desk.next.line}</p>
           <p className="note-line">{desk.next.why}</p>
           {desk.next.href ? (
