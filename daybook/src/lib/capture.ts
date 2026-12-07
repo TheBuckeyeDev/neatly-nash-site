@@ -16,6 +16,7 @@ import {
   type Settings,
   type SpaceId,
 } from "./pricing";
+import { startTasks, tasksFromModel, tasksFromNote, type KeptTask, type TaskId } from "./scope";
 
 export const RANGE_LABEL = "From their photos. Confirm at the walkthrough.";
 
@@ -163,6 +164,21 @@ export function estimateFill(request: Pick<Request, "fill" | "draft">): NoteFill
   }
   fill.understood = RANGE_LABEL;
   return fill;
+}
+
+/**
+ * The scope card's starting work for an estimate begun from their photos. Contain and Label start on.
+ * Donate is only offered, from a full room, their words, or the read, and goes on when she taps it.
+ */
+export function requestScope(request: Pick<Request, "body" | "draft" | "fill">): { tasks: KeptTask[]; offer: TaskId[] } {
+  const said = tasksFromNote(request.body);
+  const seen = tasksFromModel(request.fill?.tasks);
+  const named = [...said.filter((task) => task !== "donate"), ...seen.named];
+  const full = request.draft?.condition === "packed" || request.draft?.condition === "no-system";
+  return {
+    tasks: startTasks(undefined, [...new Set(named)], new Set()),
+    offer: full || said.includes("donate") || seen.offer.length > 0 ? ["donate"] : [],
+  };
 }
 
 type TiePerson = { id: string; name: string; phone: string };
