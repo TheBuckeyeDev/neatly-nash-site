@@ -126,6 +126,57 @@ test("connections stay with the book, and an older copy does not wipe them", () 
   assert.equal(other.load().connections.payWith, "cash");
 });
 
+test("a quote creates the client, and a second quote for that name stays one person", () => {
+  const book = openBook(memory());
+  const first = book.saveJob({ clientName: "Sarah Chen", phone: "6155550100", input });
+  assert.equal("job" in first, true);
+  if (!("job" in first)) return;
+  book.saveJob({ clientName: "sarah chen", input: { ...input, spaceIds: ["closet"] } });
+  const shelf = book.load();
+  assert.equal(shelf.clients.length, 1);
+  assert.equal(shelf.clients[0]?.phone, "6155550100");
+  assert.equal(shelf.jobs.every((job) => job.clientId === shelf.clients[0]?.id), true);
+
+  const added = book.saveClient({ name: "Alex", town: "Brentwood" });
+  assert.equal("person" in added, true);
+  assert.equal(book.load().clients.length, 2);
+  assert.equal(book.saveClient({ name: " " }).error, "Add a name first.");
+});
+
+test("an older book with only jobs still opens the client", () => {
+  const store = memory();
+  store.setItem(
+    "neatly-nash-daybook",
+    JSON.stringify({
+      settings: { ...DEFAULT_SETTINGS, businessName: "Neatly Nash" },
+      jobs: [
+        {
+          id: "11111111-1111-4111-8111-111111111111",
+          clientName: "Jordan",
+          phone: "6155550144",
+          email: "",
+          town: "Franklin",
+          serviceName: "The Reset",
+          status: "quoted",
+          laborCents: 60000,
+          materialsCents: 0,
+          travelCents: 0,
+          totalCents: 60000,
+          spoken: ["The job is $600."],
+          lines: [],
+          calendarNote: null,
+          scheduledOn: null,
+          notes: "",
+        },
+      ],
+    }),
+  );
+  const shelf = openBook(store).load();
+  assert.equal(shelf.clients.length, 1);
+  assert.equal(shelf.clients[0]?.name, "Jordan");
+  assert.equal(shelf.clients[0]?.phone, "6155550144");
+});
+
 test("a broken book opens with the starter rates", () => {
   const store = memory();
   store.setItem("neatly-nash-daybook", "{");
