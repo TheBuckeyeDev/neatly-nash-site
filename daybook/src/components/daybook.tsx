@@ -86,6 +86,14 @@ type Draft = {
 
 const FIRST_SPACES: SpaceId[] = ["pantry", "closet", "kids-closet", "playroom", "kitchen", "garage"];
 
+type SpeechListener = {
+  lang: string;
+  start: () => void;
+  stop: () => void;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onend: (() => void) | null;
+};
+
 const starter: Draft = {
   clientName: "",
   phone: "",
@@ -300,8 +308,6 @@ export function Daybook() {
           onUsePrior={() => {
             if (offerPrior) startFrom(offerPrior);
           }}
-          connections={connections}
-          onOpenConnections={openConnections}
         />
       ) : null}
       {tab === "desk" ? (
@@ -387,8 +393,6 @@ function QuotePanel({
   savedMark,
   prior,
   onUsePrior,
-  connections,
-  onOpenConnections,
 }: {
   draft: Draft;
   setDraft: Dispatch<SetStateAction<Draft>>;
@@ -405,8 +409,6 @@ function QuotePanel({
   savedMark: string;
   prior: Job | null;
   onUsePrior: () => void;
-  connections: Connections;
-  onOpenConnections: () => void;
 }) {
   const roomsOnly = draft.service === "whole-home" || draft.service === "move-in";
   const fixedVisit = draft.service === "dorm";
@@ -419,6 +421,9 @@ function QuotePanel({
   const [understood, setUnderstood] = useState("");
   const [noteSource, setNoteSource] = useState<"note" | "model" | "">("");
   const [allSpaces, setAllSpaces] = useState(false);
+  const [canTalk, setCanTalk] = useState(false);
+  const [listening, setListening] = useState(false);
+  const listener = useRef<{ stop: () => void } | null>(null);
   const shownSpaces =
     allSpaces || draft.spaceIds.some((id) => !FIRST_SPACES.includes(id))
       ? SPACES
@@ -457,12 +462,6 @@ function QuotePanel({
     });
   }
 
-  async function copyQuote() {
-    if (!priced.ok) return;
-    const lines = promise ? [...priced.quote.spoken, promise] : priced.quote.spoken;
-    await navigator.clipboard.writeText(lines.join("\n"));
-  }
-
   async function addPhotos(list: FileList | null) {
     if (!list || list.length === 0) return;
     setUnderstood("");
@@ -498,12 +497,13 @@ function QuotePanel({
   async function readTheNote() {
     const trimmed = note.trim();
     if (trimmed === "" && shots.length === 0) {
-      setUnderstood("Add a photo, a short video, or paste what she sent.");
+      setUnderstood("");
       setNoteSource("");
       return;
     }
-    if (shots.length === 0 && isNativeApp()) {
+    if (shots.length === 0) {
       const fill = readNote(trimmed, towns);
+      if (fill.spaceIds?.some((id) => !FIRST_SPACES.includes(id))) setAllSpaces(true);
       onApplyNote(fill);
       setUnderstood(fill.understood);
       setNoteSource("note");
@@ -537,6 +537,38 @@ function QuotePanel({
     }
   }
 
+  useEffect(() => {
+    const speech = window as Window & { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
+    setCanTalk(Boolean(speech.SpeechRecognition || speech.webkitSpeechRecognition));
+    return () => listener.current?.stop();
+  }, []);
+
+  useEffect(() => {
+    if (note.trim() === "" && shots.length === 0) return;
+    const timer = setTimeout(() => void readTheNote(), shots.length > 0 ? 0 : 700);
+    return () => clearTimeout(timer);
+  }, [note, shots, fromVideo]);
+
+  function talk() {
+    const speech = window as Window & {
+      SpeechRecognition?: new () => SpeechListener;
+      webkitSpeechRecognition?: new () => SpeechListener;
+    };
+    const Ctor = speech.SpeechRecognition || speech.webkitSpeechRecognition;
+    if (!Ctor) return;
+    listener.current?.stop();
+    const rec = new Ctor();
+    rec.lang = "en-US";
+    rec.onresult = (event) => {
+      const said = event.results[0]?.[0]?.transcript?.trim() ?? "";
+      if (said) setNote((current) => (current.trim() ? `${current.trim()} ${said}` : said));
+    };
+    rec.onend = () => setListening(false);
+    listener.current = rec;
+    setListening(true);
+    rec.start();
+  }
+
   return (
     <form
       className="stage"
@@ -554,13 +586,39 @@ function QuotePanel({
           <p className="say say-next">{priced.quote.spoken[1]}</p>
           {promise ? <p className="promise">{promise}</p> : null}
           {priced.quote.calendarNote ? <p className="promise">{priced.quote.calendarNote}</p> : null}
-          <button className="text-btn" type="button" onClick={() => void copyQuote()}>
-            Copy what to say
-          </button>
         </div>
       ) : (
         <p className="warn">{priced.error}</p>
       )}
+
+      <div className="intake">
+        <label className="secondary file-btn">
+          Camera
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={(event) => {
+              void addPhotos(event.target.files);
+              event.target.value = "";
+            }}
+          />
+        </label>
+        {canTalk ? (
+          <button className="secondary" type="button" onClick={talk}>
+            {listening ? "Listening" : "Talk"}
+          </button>
+        ) : null}
+        <input
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          placeholder="Pantry, packed. Sarah in Franklin."
+          aria-label="What you saw"
+          enterKeyHint="done"
+        />
+      </div>
+      {reading ? <p className="empty">Reading the room.</p> : null}
+      {understood && !reading ? <p className="empty">{understood}</p> : null}
 
       {pickingSpaces ? (
         <div className="space-picks" role="group" aria-label="Space">
@@ -584,7 +642,7 @@ function QuotePanel({
             </button>
           ) : null}
           <button className="text-btn" type="button" onClick={() => setMany(draft.service !== "weekday-fix")}>
-            {draft.service === "weekday-fix" ? "One space" : "More than one space"}
+            {draft.service === "weekday-fix" ? "One room" : "A few rooms"}
           </button>
         </div>
       ) : null}
@@ -664,10 +722,8 @@ function QuotePanel({
       </details>
 
       <details className="fold">
-        <summary>A photo, a video, or a note</summary>
-        <p className="empty">
-          A photo or a video under two minutes names the room and how full it is. The price still uses your rates.
-        </p>
+        <summary>A video, or more photos</summary>
+        <p className="empty">A video under two minutes, or a few photos. The price still uses your rates.</p>
         <div className="row-actions">
           <label className="secondary file-btn">
             Take a photo
@@ -722,18 +778,6 @@ function QuotePanel({
             ))}
           </div>
         ) : null}
-        <textarea
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          placeholder="Sarah in Franklin. Pantry is packed."
-          aria-label="Walkthrough note"
-        />
-        <div className="row-actions">
-          <button className="secondary" type="button" disabled={reading} onClick={() => void readTheNote()}>
-            {reading ? "Reading…" : shots.length > 0 ? "Estimate" : "Read it"}
-          </button>
-        </div>
-        {understood ? <p className="note">{understood}</p> : null}
         {noteSource === "model" ? (
           <p className="empty">
             {fromVideo ? "Estimated from the video." : shots.length > 0 ? "Estimated from the photo." : "Read by the model."} The
@@ -882,23 +926,6 @@ function QuotePanel({
             />
           </label>
         </div>
-        {priced.ok ? (
-          <ToolLinks
-            connections={connections}
-            supplies={draft.materials.filter((item) => item.qty > 0).map((item) => ({ name: item.label, qty: item.qty }))}
-            onOpenConnections={onOpenConnections}
-            handoff={{
-              clientName: draft.clientName.trim(),
-              email: draft.email,
-              phone: draft.phone,
-              town: draft.town,
-              serviceName: SERVICES.find((service) => service.id === draft.service)?.name ?? "The job",
-              scheduledOn: draft.scheduledOn,
-              spoken: promise ? [...priced.quote.spoken, promise] : priced.quote.spoken,
-              totalCents: priced.quote.totalCents,
-            }}
-          />
-        ) : null}
       </details>
 
       {draft.town.trim() === "" ? null : priced.ok

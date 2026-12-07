@@ -127,6 +127,16 @@ button { cursor: pointer; }
   color: var(--bark);
 }
 .say { margin: 0; max-width: 34rem; font-size: 1.2rem; line-height: 1.45; }
+.intake { display: flex; gap: 8px; align-items: center; margin-top: 18px; }
+.intake input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  padding: 10px 0;
+}
 .say-next { margin-top: 8px; }
 .prior { margin: 14px 0 0; color: var(--ink); }
 .prior .text-btn { padding: 0 0 0 6px; }
@@ -568,13 +578,10 @@ label.file-btn input { display: none; }
   .space-picks { margin-top: 16px; }
   .say { font-size: 1.05rem; }
   .figure {
-    position: sticky;
-    top: 0;
-    z-index: 4;
+    position: static;
     line-height: 1;
-    margin: 0 0 12px;
-    padding: 2px 0 8px;
-    background: var(--paper);
+    margin: 0 0 14px;
+    padding: 0;
   }
   .fullness { grid-template-columns: 1fr 1fr; }
   input, select, textarea { font-size: 16px; }
