@@ -1,0 +1,60 @@
+// On-device read of a photo or of the frames taken from a video.
+// It only judges how full the room looks. The dollar price still comes from her rates.
+
+import type { ConditionId } from "./pricing";
+
+export type SightSample = { edges: number; spread: number };
+
+/** Edge density and brightness spread of one frame. A flat frame scores near zero. */
+export function samplePixels(rgba: Uint8ClampedArray, width: number, height: number): SightSample {
+  if (width < 2 || height < 2 || rgba.length < width * height * 4) return { edges: 0, spread: 0 };
+  const step = Math.max(1, Math.floor(Math.min(width, height) / 48));
+  let count = 0;
+  let edgeSum = 0;
+  let mean = 0;
+  let meanSq = 0;
+  for (let y = 0; y < height - step; y += step) {
+    for (let x = 0; x < width - step; x += step) {
+      const here = lum(rgba, (y * width + x) * 4);
+      const right = lum(rgba, (y * width + x + step) * 4);
+      const down = lum(rgba, ((y + step) * width + x) * 4);
+      edgeSum += Math.abs(here - right) + Math.abs(here - down);
+      mean += here;
+      meanSq += here * here;
+      count += 1;
+    }
+  }
+  if (count === 0) return { edges: 0, spread: 0 };
+  const avg = mean / count;
+  return { edges: edgeSum / count, spread: Math.sqrt(Math.max(0, meanSq / count - avg * avg)) };
+}
+
+/** How full the room looks, from one photo or from several moments of one video. */
+export function readSight(samples: readonly SightSample[], fromVideo: boolean): { condition: ConditionId; understood: string } {
+  const usable = samples.filter((sample) => sample.edges > 0 || sample.spread > 0);
+  const list = usable.length > 0 ? usable : samples;
+  const edges = average(list.map((sample) => sample.edges));
+  const spread = average(list.map((sample) => sample.spread));
+  const busy = edges * 0.65 + spread * 0.35;
+  const condition: ConditionId = busy < 8 ? "kept-up" : busy < 20 ? "typical" : busy < 36 ? "no-system" : "packed";
+  const look = {
+    "kept-up": "pretty neat",
+    typical: "a normal amount of stuff",
+    "no-system": "messy",
+    packed: "stuffed",
+  }[condition];
+  const source = fromVideo ? "From the video" : "From the photo";
+  return {
+    condition,
+    understood: `${source}. The room looks ${look}. The price uses your rates.`,
+  };
+}
+
+function lum(rgba: Uint8ClampedArray, index: number): number {
+  return (rgba[index] + rgba[index + 1] + rgba[index + 2]) / 3;
+}
+
+function average(values: number[]): number {
+  if (values.length === 0) return 0;
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
