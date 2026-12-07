@@ -16,7 +16,7 @@ const handoff: Handoff = {
 test("mail and a text carry the words and the total", () => {
   const mail = mailtoQuote(handoff);
   assert.match(mail, /^mailto:sarah%40example.com\?/);
-  assert.match(decodeURIComponent(mail), /Client pays \$690/);
+  assert.match(decodeURIComponent(mail), /The total is \$690/);
   const sms = smsQuote(handoff);
   assert.match(sms, /^sms:6155550100\?/);
   assert.match(decodeURIComponent(sms), /The job is \$600/);

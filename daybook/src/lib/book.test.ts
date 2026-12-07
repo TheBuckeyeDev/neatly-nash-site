@@ -137,9 +137,27 @@ test("a quote creates the client, and a second quote for that name stays one per
   assert.equal(shelf.clients[0]?.phone, "6155550100");
   assert.equal(shelf.jobs.every((job) => job.clientId === shelf.clients[0]?.id), true);
 
-  const added = book.saveClient({ name: "Alex", town: "Brentwood" });
+  const added = book.saveClient({ name: "Alex", town: "Brentwood", source: "instagram" });
   assert.equal("person" in added, true);
+  if (!("person" in added)) return;
+  assert.equal(added.person.source, "instagram");
+  assert.equal(added.person.reached, false);
+  const called = book.saveClient({ id: added.person.id, name: "Alex", reached: true });
+  assert.equal("person" in called, true);
+  if (!("person" in called)) return;
+  assert.equal(called.person.reached, true);
+  assert.equal(called.person.source, "instagram");
   assert.equal(book.load().clients.length, 2);
+
+  const booked = book.updateJob(first.job.id, { status: "booked", scheduledOn: "2026-12-08", onCalendar: true });
+  assert.equal("job" in (booked ?? {}), true);
+  if (!booked || !("job" in booked)) return;
+  assert.equal(booked.job.onCalendar, true);
+  const paid = book.updateJob(first.job.id, { status: "done", paidOn: "2026-12-09" });
+  assert.equal("job" in (paid ?? {}), true);
+  if (!paid || !("job" in paid)) return;
+  assert.equal(paid.job.paidOn, "2026-12-09");
+  assert.equal(paid.job.onCalendar, true);
   assert.equal(book.saveClient({ name: " " }).error, "Add a name first.");
 });
 

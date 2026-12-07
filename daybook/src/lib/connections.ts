@@ -67,6 +67,7 @@ export type DeskJob = {
   travelCents: number;
   town: string;
   scheduledOn: string | null;
+  paidOn?: string | null;
 };
 
 export type DeskPicture = {
@@ -208,7 +209,7 @@ export function booksMailto(connections: Connections, handoff: Handoff): string 
 }
 
 export function booksCsv(jobs: readonly DeskJob[]): string {
-  const header = ["Date", "Client", "Service", "Town", "Status", "Labor", "Materials", "Travel", "Client pays"];
+  const header = ["Date", "Client", "Service", "Town", "Status", "Labor", "Materials", "Travel", "Client pays", "Paid"];
   const rows = jobs.map((job) =>
     [
       job.scheduledOn ?? "",
@@ -220,6 +221,7 @@ export function booksCsv(jobs: readonly DeskJob[]): string {
       dollars(job.materialsCents),
       dollars(job.travelCents),
       dollars(job.totalCents),
+      job.paidOn ?? "",
     ].map(csvCell),
   );
   return [header.join(","), ...rows.map((row) => row.join(","))].join("\r\n") + "\r\n";

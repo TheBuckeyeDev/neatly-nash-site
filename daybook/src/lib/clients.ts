@@ -2,6 +2,16 @@
 
 import { planDay } from "./day";
 
+export const LEAD_SOURCES = [
+  { id: "text", name: "A text" },
+  { id: "instagram", name: "Instagram" },
+  { id: "facebook", name: "Facebook" },
+  { id: "google", name: "Google" },
+  { id: "friend", name: "A friend" },
+] as const;
+
+export type LeadSource = (typeof LEAD_SOURCES)[number]["id"];
+
 export type Person = {
   id: string;
   name: string;
@@ -9,6 +19,8 @@ export type Person = {
   email: string;
   town: string;
   notes: string;
+  source: LeadSource | "";
+  reached: boolean;
 };
 
 export type ClientJob = {
@@ -22,12 +34,15 @@ export type ClientJob = {
   scheduledOn: string | null;
   phone: string;
   email: string;
+  onCalendar?: boolean;
+  paidOn?: string | null;
 };
 
 export type Account = {
   person: Person;
   jobs: ClientJob[];
   openCents: number;
+  owedCents: number;
   next: string;
 };
 
@@ -53,6 +68,8 @@ export function cleanPeople(value: unknown): Person[] {
       email: text(body.email, 120),
       town: text(body.town, 80),
       notes: text(body.notes, 4000),
+      source: cleanSource(body.source),
+      reached: body.reached === true,
     });
   }
   return people.slice(0, 200);
@@ -79,6 +96,8 @@ export function ensurePeople(people: readonly Person[], jobs: readonly ClientJob
         email: job.email.trim(),
         town: job.town.trim(),
         notes: "",
+        source: "",
+        reached: false,
       };
       byId.set(person.id, person);
       byName.set(key, person);
@@ -91,9 +110,27 @@ export function ensurePeople(people: readonly Person[], jobs: readonly ClientJob
   return [...byId.values()].slice(0, 200);
 }
 
+export function sourceLabel(source: string): string {
+  if (source === "text") return "From a text";
+  if (source === "instagram") return "From Instagram";
+  if (source === "facebook") return "From Facebook";
+  if (source === "google") return "From Google";
+  if (source === "friend") return "From a friend";
+  return "";
+}
+
 export function upsertPerson(
   people: readonly Person[],
-  fields: { id?: string; name: string; phone?: string; email?: string; town?: string; notes?: string },
+  fields: {
+    id?: string;
+    name: string;
+    phone?: string;
+    email?: string;
+    town?: string;
+    notes?: string;
+    source?: string;
+    reached?: boolean;
+  },
 ): { people: Person[]; person: Person } | { error: string } {
   const name = fields.name.trim();
   if (name === "") return { error: "Add a name first." };
@@ -112,6 +149,8 @@ export function upsertPerson(
       email: fields.email === undefined ? current.email : fields.email.trim(),
       town: fields.town === undefined ? current.town : fields.town.trim(),
       notes: fields.notes === undefined ? current.notes : fields.notes.trim(),
+      source: fields.source === undefined ? current.source : cleanSource(fields.source),
+      reached: fields.reached === undefined ? current.reached : fields.reached,
     };
     next[index] = person;
     return { people: next, person };
@@ -123,6 +162,8 @@ export function upsertPerson(
     email: fields.email?.trim() ?? "",
     town: fields.town?.trim() ?? "",
     notes: fields.notes?.trim() ?? "",
+    source: cleanSource(fields.source),
+    reached: fields.reached === true,
   };
   return { people: [person, ...next].slice(0, 200), person };
 }
@@ -132,20 +173,31 @@ export function accounts(people: readonly Person[], jobs: readonly ClientJob[], 
     .map((person) => {
       const own = jobs.filter((job) => job.clientId === person.id || (!job.clientId && personKey(job.clientName) === personKey(person.name)));
       const openCents = own.filter((job) => OPEN.has(job.status)).reduce((sum, job) => sum + job.totalCents, 0);
-      return { person, jobs: own, openCents, next: nextLine(own, today) };
+      const owedCents = own.filter((job) => job.status === "done" && !job.paidOn).reduce((sum, job) => sum + job.totalCents, 0);
+      return { person, jobs: own, openCents, owedCents, next: nextLine(person, own, today) };
     })
     .sort((a, b) => a.person.name.localeCompare(b.person.name));
 }
 
-function nextLine(jobs: readonly ClientJob[], today: string): string {
-  if (jobs.length === 0) return "No job yet";
+function nextLine(person: Person, jobs: readonly ClientJob[], today: string): string {
+  if (jobs.length === 0) {
+    if (!person.phone.trim()) return "Add a phone";
+    if (!person.reached) return "Call them";
+    return "Price a room";
+  }
   const plan = planDay(jobs, today);
   if (!plan.next) return "Finished";
   if (plan.next.action === "book") return "Pick a day";
+  if (plan.next.action === "calendar") return "Put it on the calendar";
+  if (plan.next.action === "pay") return "Ask them to pay";
   if (plan.next.action === "text") return "Send a text";
   if (plan.next.action === "mail") return "Send an email";
   if (plan.next.action === "done") return "Mark it done";
   return plan.next.when;
+}
+
+function cleanSource(value: unknown): LeadSource | "" {
+  return value === "text" || value === "instagram" || value === "facebook" || value === "google" || value === "friend" ? value : "";
 }
 
 function text(value: unknown, max: number): string {

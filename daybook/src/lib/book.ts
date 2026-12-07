@@ -43,6 +43,8 @@ export type SavedJob = {
   actualDays?: number | null;
   visit?: Visit;
   clientId?: string;
+  onCalendar?: boolean;
+  paidOn?: string | null;
 };
 
 export type Visit = {
@@ -92,6 +94,8 @@ export function openBook(memory: Memory = browserMemory()) {
         email: record.email === undefined ? undefined : cleanPerson(record.email, 120),
         town: record.town === undefined ? undefined : cleanPerson(record.town, 80),
         notes: record.notes === undefined ? undefined : cleanPerson(record.notes, 4000),
+        source: record.source === undefined ? undefined : cleanPerson(record.source, 20),
+        reached: record.reached === undefined ? undefined : record.reached === true,
       });
       if ("error" in saved) return saved;
       shelf.clients = saved.people;
@@ -151,6 +155,8 @@ export function openBook(memory: Memory = browserMemory()) {
         notes,
         laborDays: quote.laborDays,
         actualDays: previous?.actualDays ?? null,
+        onCalendar: previous?.onCalendar === true,
+        paidOn: previous?.paidOn ?? null,
         visit: {
           service: input.service,
           spaceIds: input.spaceIds,
@@ -191,6 +197,8 @@ export function openBook(memory: Memory = browserMemory()) {
       if (scheduled && typeof scheduled === "object") return scheduled;
       const actual = record.actualDays === undefined ? existing.actualDays ?? null : cleanQuarterDays(record.actualDays);
       if (actual && typeof actual === "object") return actual;
+      const paid = record.paidOn === undefined ? existing.paidOn ?? null : cleanDate(record.paidOn);
+      if (paid && typeof paid === "object") return paid;
       const job: SavedJob = {
         ...existing,
         clientName,
@@ -200,6 +208,8 @@ export function openBook(memory: Memory = browserMemory()) {
         status: status satisfies JobStatus,
         scheduledOn: scheduled,
         actualDays: actual,
+        onCalendar: record.onCalendar === undefined ? existing.onCalendar === true : record.onCalendar === true,
+        paidOn: paid,
       };
       shelf.jobs[index] = job;
       const linked = upsertPerson(shelf.clients, {
@@ -325,13 +335,15 @@ export function latestVisit(jobs: readonly SavedJob[], name: string, exceptId?: 
 function normalizeJob(job: SavedJob): SavedJob {
   const visit = cleanVisit(job.visit);
   const clientId = typeof job.clientId === "string" && /^[0-9a-f-]{36}$/i.test(job.clientId) ? job.clientId : undefined;
+  const onCalendar = job.onCalendar === true;
+  const paidOn = typeof job.paidOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(job.paidOn) ? job.paidOn : null;
   if (!visit) {
-    const rest = { ...job, clientId };
+    const rest = { ...job, clientId, onCalendar, paidOn };
     delete rest.visit;
     if (!clientId) delete rest.clientId;
     return rest;
   }
-  return { ...job, visit, clientId };
+  return { ...job, visit, clientId, onCalendar, paidOn };
 }
 
 function cleanVisit(value: unknown): Visit | undefined {
