@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { latestVisit, matchesJob, openBook, type Visit } from "../lib/book";
+import { accounts, type Person } from "../lib/clients";
 import {
   BIN_AMAZON,
   BIN_STORE,
@@ -49,7 +50,7 @@ import {
 } from "../lib/pricing";
 import { JOB_STATUSES } from "../lib/records";
 
-type Tab = "flat" | "desk";
+type Tab = "flat" | "people" | "desk";
 type Face = "today" | "quote";
 type Desk = "hub" | "book" | "connections" | "rates";
 
@@ -72,6 +73,7 @@ type Job = {
   notes: string;
   laborDays?: number;
   actualDays?: number | null;
+  clientId?: string;
   visit?: Visit;
 };
 
@@ -140,6 +142,9 @@ export function Daybook() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [connections, setConnections] = useState<Connections>(DEFAULT_CONNECTIONS);
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [clients, setClients] = useState<Person[]>([]);
+  const [openPerson, setOpenPerson] = useState<string | null>(null);
+  const [addingClient, setAddingClient] = useState(false);
   const [draft, setDraft] = useState<Draft>(starter);
   const [banner, setBanner] = useState("");
   const [nativeApp, setNativeApp] = useState(false);
@@ -159,6 +164,7 @@ export function Daybook() {
     setSettings(shelf.settings);
     setConnections(shelf.connections);
     setJobs(shelf.jobs);
+    setClients(shelf.clients);
     setNativeApp(isNativeApp());
     setReady(true);
   }, []);
@@ -201,16 +207,52 @@ export function Daybook() {
     setFace("quote");
   }
 
-  function priceARoom() {
+  function refreshBook() {
+    const shelf = openBook().load();
+    setJobs(shelf.jobs);
+    setClients(shelf.clients);
+  }
+
+  function showClients() {
+    refreshBook();
+    setOpenPerson(null);
+    setAddingClient(false);
+    setTab("people");
+  }
+
+  function priceARoom(person?: Person) {
     setDraft({
       ...starter,
+      clientName: person?.name ?? "",
+      phone: person?.phone ?? "",
+      email: person?.email ?? "",
+      town: person?.town ?? "",
       spaceIds: [...starter.spaceIds],
       materials: starter.materials.map((line) => ({ ...line })),
     });
     setOpenQuote(null);
     setSavedMark("");
     setBanner("");
+    setTab("flat");
     setFace("quote");
+  }
+
+  const sections = [
+    ["flat", "Today"],
+    ["people", "Clients"],
+    ["desk", "Business"],
+  ] as const;
+
+  function sectionOn(id: (typeof sections)[number][0]) {
+    if (id === "people") return tab === "people";
+    if (id === "desk") return tab === "desk";
+    return tab === "flat" && face === "today";
+  }
+
+  function pickSection(id: (typeof sections)[number][0]) {
+    if (id === "desk") setTab("desk");
+    else if (id === "people") showClients();
+    else showToday();
   }
 
   function showToday() {
@@ -264,7 +306,7 @@ export function Daybook() {
         openQuote && openQuote.name.toLowerCase() === draft.clientName.trim().toLowerCase() ? openQuote.id : null,
       );
       if ("error" in saved) throw new Error(saved.error);
-      setJobs((current) => [saved.job, ...current.filter((job) => job.id !== saved.job.id)]);
+      refreshBook();
       setOpenQuote({ id: saved.job.id, name: saved.job.clientName });
       setSavedMark(quoteMark(draft));
       setFace("today");
@@ -322,14 +364,10 @@ export function Daybook() {
           </p>
         </div>
         <nav className="tabs" aria-label="Sections">
-          {(
-            [
-              ["flat", "Today"],
-              ["desk", "Business"],
-            ] as const
-          ).map(([id, label]) => (
-            <button key={id} type="button" aria-selected={tab === id && (id === "desk" || face === "today")} onClick={() => (id === "desk" ? setTab(id) : showToday())}>
+          {sections.map(([id, label]) => (
+            <button key={id} type="button" aria-selected={sectionOn(id)} onClick={() => pickSection(id)}>
               {label}
+              {id === "people" && clients.length > 0 ? ` ${clients.length}` : ""}
               {id === "desk" && jobs.length > 0 ? ` ${jobs.length}` : ""}
             </button>
           ))}
@@ -372,6 +410,20 @@ export function Daybook() {
           }}
         />
       ) : null}
+      {tab === "people" && ready ? (
+        <Clients
+          clients={clients}
+          jobs={jobs}
+          openId={openPerson}
+          adding={addingClient}
+          onOpen={setOpenPerson}
+          onAdding={setAddingClient}
+          onBack={showClients}
+          onQuote={priceARoom}
+          onRefresh={refreshBook}
+          onResult={setBanner}
+        />
+      ) : null}
       {tab === "desk" ? (
         <div className="desk">
           {desk !== "hub" ? (
@@ -404,6 +456,7 @@ export function Daybook() {
                 setSettings(shelf.settings);
                 setConnections(shelf.connections);
                 setJobs(shelf.jobs);
+                setClients(shelf.clients);
                 setBanner("The book is back on this phone.");
               }}
               onUsePace={(factor) => {
@@ -430,15 +483,11 @@ export function Daybook() {
         </div>
       ) : null}
       <nav className="tabbar" aria-label="Sections">
-        {(
-          [
-            ["flat", "Today"],
-            ["desk", "Business"],
-          ] as const
-        ).map(([id, label]) => (
-          <button key={id} type="button" aria-selected={tab === id && (id === "desk" || face === "today")} onClick={() => (id === "desk" ? setTab(id) : showToday())}>
-              {label}
-              {id === "desk" && jobs.length > 0 ? ` ${jobs.length}` : ""}
+        {sections.map(([id, label]) => (
+          <button key={id} type="button" aria-selected={sectionOn(id)} onClick={() => pickSection(id)}>
+            {label}
+            {id === "people" && clients.length > 0 ? ` ${clients.length}` : ""}
+            {id === "desk" && jobs.length > 0 ? ` ${jobs.length}` : ""}
           </button>
         ))}
       </nav>
@@ -1296,6 +1345,256 @@ function QuotePanel({
       ) : null}
     </form>
   );
+}
+
+const STAGE: Record<string, string> = {
+  walkthrough: "Walkthrough",
+  quoted: "Waiting on a yes",
+  booked: "Booked",
+  in_progress: "Working",
+  done: "Done",
+  tune_up: "Tune-up",
+};
+
+function Clients({
+  clients,
+  jobs,
+  openId,
+  adding,
+  onOpen,
+  onAdding,
+  onBack,
+  onQuote,
+  onRefresh,
+  onResult,
+}: {
+  clients: Person[];
+  jobs: Job[];
+  openId: string | null;
+  adding: boolean;
+  onOpen: (id: string | null) => void;
+  onAdding: (open: boolean) => void;
+  onBack: () => void;
+  onQuote: (person: Person) => void;
+  onRefresh: () => void;
+  onResult: (message: string) => void;
+}) {
+  const today = localToday();
+  const [query, setQuery] = useState("");
+  const [when, setWhen] = useState(dayAfter(today));
+  const rows = useMemo(() => accounts(clients, jobs, today), [clients, jobs, today]);
+  const shown = rows.filter((row) => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    if (words.length === 0) return true;
+    const hay = [row.person.name, row.person.town, row.person.phone, row.next].join(" ").toLowerCase();
+    return words.every((word) => hay.includes(word));
+  });
+  const open = rows.find((row) => row.person.id === openId) ?? null;
+
+  function act(job: Job, action: DayAction) {
+    if (action === "text") {
+      onResult(`The text to ${job.clientName} is ready.`);
+      window.location.href = smsQuote(handoffOf(job));
+      return;
+    }
+    if (action === "mail") {
+      onResult(`The note to ${job.clientName} is ready.`);
+      window.location.href = mailtoQuote(handoffOf(job));
+      return;
+    }
+    const saved =
+      action === "done"
+        ? openBook().updateJob(job.id, { status: "done" })
+        : openBook().updateJob(job.id, { status: "booked", scheduledOn: job.scheduledOn || when || dayAfter(today) });
+    if (!saved || "error" in saved) {
+      onResult(!saved ? "That job isn't in the book." : saved.error);
+      return;
+    }
+    onRefresh();
+    onResult(action === "done" ? `${job.clientName} is done.` : `${job.clientName} is booked for ${spokenDate(saved.job.scheduledOn ?? dayAfter(today))}.`);
+  }
+
+  function savePhone(job: Job, phone: string) {
+    const trimmed = phone.trim();
+    if (trimmed === "") {
+      onResult("Add a phone number first.");
+      return;
+    }
+    const saved = openBook().updateJob(job.id, { phone: trimmed });
+    if (!saved || "error" in saved) {
+      onResult(!saved ? "That job isn't in the book." : saved.error);
+      return;
+    }
+    onRefresh();
+    onResult(`The text to ${job.clientName} is ready.`);
+    window.location.href = smsQuote(handoffOf(saved.job));
+  }
+
+  if (adding) {
+    return (
+      <ClientForm
+        onCancel={() => onAdding(false)}
+        onSaved={(person) => {
+          onRefresh();
+          onAdding(false);
+          onOpen(person.id);
+          onResult(`Saved ${person.name}.`);
+        }}
+        onResult={onResult}
+      />
+    );
+  }
+
+  if (open) {
+    const plan = planDay(open.jobs, today);
+    const lead = plan.next ? jobs.find((job) => job.id === plan.next?.id) ?? null : null;
+    const phone = callUrl(open.person.phone);
+    return (
+      <section className="today">
+        <button className="text-btn" type="button" onClick={onBack}>
+          Clients
+        </button>
+        <h2>{open.person.name}</h2>
+        <p className="say">
+          {[open.person.town, open.next].filter(Boolean).join(" · ")}
+        </p>
+        <div className="row-actions">
+          {phone ? (
+            <a className="secondary" href={phone}>
+              Call
+            </a>
+          ) : null}
+          {open.person.phone.trim() ? (
+            <a className="secondary" href={smsQuote(handoffOf(lead ?? jobShell(open.person)))}>
+              Text
+            </a>
+          ) : null}
+          <button className="primary" type="button" onClick={() => onQuote(open.person)}>
+            Price a room
+          </button>
+        </div>
+        {lead && plan.next ? (
+          <DayRow
+            card={plan.next}
+            job={lead}
+            date={lead.scheduledOn || when}
+            onDate={setWhen}
+            onAct={act}
+            onPhone={savePhone}
+            lead
+          />
+        ) : (
+          <p className="empty">No job yet. Price a room, and it lands here.</p>
+        )}
+        {open.jobs.filter((job) => job.id !== lead?.id).map((job) => (
+          <article className="job" key={job.id}>
+            <h3>{job.serviceName}</h3>
+            <p>
+              {STAGE[job.status] ?? job.status}
+              {job.scheduledOn ? ` · ${spokenDate(job.scheduledOn)}` : ""}
+            </p>
+            <strong>{formatMoney(job.totalCents)}</strong>
+          </article>
+        ))}
+      </section>
+    );
+  }
+
+  return (
+    <section className="today">
+      <h2>Clients</h2>
+      <p className="say">{rows.length === 0 ? "No one is in the book yet." : `${rows.length} in the book.`}</p>
+      <label className="find">
+        <span className="sr">Find a client</span>
+        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name or town" aria-label="Find a client" />
+      </label>
+      {shown.length === 0 && rows.length > 0 ? <p className="empty">No one matches that.</p> : null}
+      {shown.map((row) => (
+        <button className="job-open client-row" type="button" key={row.person.id} onClick={() => onOpen(row.person.id)}>
+          <span>
+            <h3>{row.person.name}</h3>
+            <p>
+              {[row.person.town, row.next].filter(Boolean).join(" · ")}
+            </p>
+          </span>
+          {row.openCents > 0 ? <strong>{formatMoney(row.openCents)}</strong> : null}
+        </button>
+      ))}
+      <button className="primary today-new" type="button" onClick={() => onAdding(true)}>
+        Add a client
+      </button>
+    </section>
+  );
+}
+
+function ClientForm({
+  onCancel,
+  onSaved,
+  onResult,
+}: {
+  onCancel: () => void;
+  onSaved: (person: Person) => void;
+  onResult: (message: string) => void;
+}) {
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [town, setTown] = useState("");
+  return (
+    <form
+      className="today"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const saved = openBook().saveClient({ name, phone, town });
+        if ("error" in saved) {
+          onResult(saved.error);
+          return;
+        }
+        onSaved(saved.person);
+      }}
+    >
+      <button className="text-btn" type="button" onClick={onCancel}>
+        Clients
+      </button>
+      <h2>Add a client</h2>
+      <label>
+        Name
+        <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Name" autoComplete="name" />
+      </label>
+      <label>
+        Phone
+        <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" autoComplete="tel" placeholder="615-555-0100" />
+      </label>
+      <label>
+        Town
+        <input value={town} onChange={(event) => setTown(event.target.value)} placeholder="Franklin" />
+      </label>
+      <button className="primary" type="submit">
+        Save
+      </button>
+    </form>
+  );
+}
+
+function jobShell(person: Person): Job {
+  return {
+    id: person.id,
+    clientName: person.name,
+    phone: person.phone,
+    email: person.email,
+    town: person.town,
+    serviceName: "The job",
+    status: "quoted",
+    laborCents: 0,
+    materialsCents: 0,
+    travelCents: 0,
+    totalCents: 0,
+    spoken: [],
+    lines: [],
+    calendarNote: null,
+    scheduledOn: null,
+    notes: person.notes,
+    clientId: person.id,
+  };
 }
 
 function BusinessHub({

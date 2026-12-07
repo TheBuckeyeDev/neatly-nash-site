@@ -574,6 +574,19 @@ label.file-btn input { display: none; }
   padding: 14px 0;
 }
 
+button.client-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  padding: 14px 0;
+}
+button.client-row h3 { margin: 0; font-size: 1.15rem; font-weight: 500; }
+button.client-row p { margin: 4px 0 0; color: var(--muted); }
 .job button.job-open {
   display: flex;
   justify-content: space-between;
@@ -615,7 +628,7 @@ label.file-btn input { display: none; }
   .tabs { display: none; }
   .tabbar {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr 1fr 1fr;
     position: fixed;
     left: 0;
     right: 0;
@@ -630,8 +643,8 @@ label.file-btn input { display: none; }
     background: transparent;
     padding: 12px 8px;
     color: var(--muted);
-    font-size: 0.82rem;
-    letter-spacing: 0.12em;
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
   }
   .tabbar button[aria-selected="true"] { color: var(--bark); font-weight: 600; }

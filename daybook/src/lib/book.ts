@@ -16,6 +16,7 @@ import {
   type Settings,
   type SpaceId,
 } from "./pricing";
+import { cleanPeople, ensurePeople, upsertPerson, type Person } from "./clients";
 import { DEFAULT_CONNECTIONS, cleanConnections, connectionProblem, type Connections } from "./connections";
 import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } from "./records";
 
@@ -41,6 +42,7 @@ export type SavedJob = {
   laborDays?: number;
   actualDays?: number | null;
   visit?: Visit;
+  clientId?: string;
 };
 
 export type Visit = {
@@ -50,7 +52,7 @@ export type Visit = {
   condition: ConditionId;
 };
 
-type Shelf = { settings: Settings; jobs: SavedJob[]; connections: Connections };
+type Shelf = { settings: Settings; jobs: SavedJob[]; connections: Connections; clients: Person[] };
 
 type Memory = {
   getItem(key: string): string | null;
@@ -78,6 +80,35 @@ export function openBook(memory: Memory = browserMemory()) {
       shelf.connections = connections;
       write(memory, shelf);
       return connections;
+    },
+    saveClient(value: unknown): { person: Person } | { error: string } {
+      if (!value || typeof value !== "object") return { error: "The client was empty." };
+      const record = value as Record<string, unknown>;
+      const shelf = read(memory);
+      const saved = upsertPerson(shelf.clients, {
+        id: typeof record.id === "string" ? record.id : undefined,
+        name: cleanPerson(record.name, 120),
+        phone: record.phone === undefined ? undefined : cleanPerson(record.phone, 40),
+        email: record.email === undefined ? undefined : cleanPerson(record.email, 120),
+        town: record.town === undefined ? undefined : cleanPerson(record.town, 80),
+        notes: record.notes === undefined ? undefined : cleanPerson(record.notes, 4000),
+      });
+      if ("error" in saved) return saved;
+      shelf.clients = saved.people;
+      shelf.jobs = shelf.jobs.map((job) =>
+        job.clientId === saved.person.id || (!job.clientId && job.clientName.trim().toLowerCase() === saved.person.name.trim().toLowerCase())
+          ? {
+              ...job,
+              clientId: saved.person.id,
+              clientName: saved.person.name,
+              phone: saved.person.phone || job.phone,
+              email: saved.person.email || job.email,
+              town: saved.person.town || job.town,
+            }
+          : job,
+      );
+      write(memory, shelf);
+      return { person: saved.person };
     },
     saveJob(body: unknown, replaceId?: string | null): { job: SavedJob } | { error: string } {
       if (!body || typeof body !== "object") return { error: "The job was empty." };
@@ -127,6 +158,16 @@ export function openBook(memory: Memory = browserMemory()) {
           condition: input.condition,
         },
       };
+      const linked = upsertPerson(shelf.clients, {
+        id: previous?.clientId,
+        name: clientName,
+        phone,
+        email,
+        town: input.town,
+      });
+      if ("error" in linked) return linked;
+      job.clientId = linked.person.id;
+      shelf.clients = linked.people;
       shelf.jobs = [job, ...shelf.jobs.filter((item) => item.id !== job.id)].slice(0, 200);
       write(memory, shelf);
       return { job };
@@ -161,6 +202,18 @@ export function openBook(memory: Memory = browserMemory()) {
         actualDays: actual,
       };
       shelf.jobs[index] = job;
+      const linked = upsertPerson(shelf.clients, {
+        id: job.clientId,
+        name: job.clientName,
+        phone: job.phone,
+        email: job.email,
+        town: job.town,
+      });
+      if ("person" in linked) {
+        job.clientId = linked.person.id;
+        shelf.clients = linked.people;
+        shelf.jobs[index] = job;
+      }
       write(memory, shelf);
       return { job };
     },
@@ -175,14 +228,15 @@ export function openBook(memory: Memory = browserMemory()) {
         return { error: "That file isn't a Daybook file." };
       }
       if (!parsed || typeof parsed !== "object") return { error: "That file isn't a Daybook file." };
-      const body = parsed as { settings?: unknown; jobs?: unknown; connections?: unknown };
+      const body = parsed as { settings?: unknown; jobs?: unknown; connections?: unknown; clients?: unknown };
       const settings = parseSettings(body.settings);
       if ("error" in settings) return settings;
       if (!Array.isArray(body.jobs)) return { error: "That file has no jobs." };
       const jobs = body.jobs.filter(isSavedJob).slice(0, 200);
       const existing = read(memory);
       const connections = body.connections === undefined ? existing.connections : cleanConnections(body.connections);
-      write(memory, { settings, jobs, connections });
+      const clients = ensurePeople(cleanPeople(body.clients), jobs);
+      write(memory, { settings, jobs, connections, clients });
       return { jobs: jobs.length };
     },
     deleteJob(id: string): boolean {
@@ -220,18 +274,19 @@ function freshSettings(): Settings {
 
 function read(memory: Memory): Shelf {
   const raw = memory.getItem(STORAGE_KEY);
-  if (!raw) return { settings: freshSettings(), jobs: [], connections: { ...DEFAULT_CONNECTIONS } };
+  if (!raw) return { settings: freshSettings(), jobs: [], connections: { ...DEFAULT_CONNECTIONS }, clients: [] };
   try {
-    const parsed = JSON.parse(raw) as { settings?: unknown; jobs?: unknown; connections?: unknown };
+    const parsed = JSON.parse(raw) as { settings?: unknown; jobs?: unknown; connections?: unknown; clients?: unknown };
     const settings = parseSettings(parsed.settings);
     const jobs = Array.isArray(parsed.jobs) ? parsed.jobs.filter(isSavedJob).map(normalizeJob) : [];
     return {
       settings: "error" in settings ? freshSettings() : settings,
       jobs,
       connections: cleanConnections(parsed.connections),
+      clients: ensurePeople(cleanPeople(parsed.clients), jobs),
     };
   } catch {
-    return { settings: freshSettings(), jobs: [], connections: { ...DEFAULT_CONNECTIONS } };
+    return { settings: freshSettings(), jobs: [], connections: { ...DEFAULT_CONNECTIONS }, clients: [] };
   }
 }
 
@@ -269,12 +324,14 @@ export function latestVisit(jobs: readonly SavedJob[], name: string, exceptId?: 
 
 function normalizeJob(job: SavedJob): SavedJob {
   const visit = cleanVisit(job.visit);
+  const clientId = typeof job.clientId === "string" && /^[0-9a-f-]{36}$/i.test(job.clientId) ? job.clientId : undefined;
   if (!visit) {
-    const rest = { ...job };
+    const rest = { ...job, clientId };
     delete rest.visit;
+    if (!clientId) delete rest.clientId;
     return rest;
   }
-  return { ...job, visit };
+  return { ...job, visit, clientId };
 }
 
 function cleanVisit(value: unknown): Visit | undefined {
