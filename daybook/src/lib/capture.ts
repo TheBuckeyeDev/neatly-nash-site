@@ -8,9 +8,11 @@ import {
   SPACES,
   defaultSpaces,
   formatMoney,
+  paceFor,
   priceQuote,
   suggestMaterials,
   type ConditionId,
+  type PacedJob,
   type QuoteInput,
   type ServiceId,
   type Settings,
@@ -38,6 +40,8 @@ export type DraftRange = {
   travelCents: number;
   dayRateCents: number;
   room: string;
+  /** Her finished jobs of this kind set the days, not only the tables. */
+  paced?: true;
 };
 
 export type Request = {
@@ -75,9 +79,14 @@ export function isOpen(request: Pick<Request, "status">): boolean {
 /**
  * The labor range for what the photos show. The low end is the fullness the read saw.
  * The high end is one step fuller, because photos hide the back of the shelf.
- * Every dollar comes from priceQuote and her settings.
+ * Every dollar comes from priceQuote, her settings, and the pace of her finished jobs, as the estimate does.
  */
-export function draftRange(fill: NoteFill, settings: Settings, town = ""): DraftRange | { error: string } {
+export function draftRange(
+  fill: NoteFill,
+  settings: Settings,
+  town = "",
+  jobs: readonly PacedJob[] = [],
+): DraftRange | { error: string } {
   const service = fill.service ?? "reset";
   const roomsService = service === "whole-home" || service === "move-in";
   const spaceIds =
@@ -102,13 +111,19 @@ export function draftRange(fill: NoteFill, settings: Settings, town = ""): Draft
     ownedCreditCents: fill.ownedCreditCents ?? 0,
     town: town.trim(),
   };
-  let low = priceQuote(base, settings);
+  let paced = false;
+  const price = (input: QuoteInput) => {
+    const pace = paceFor(input, jobs);
+    if (pace) paced = true;
+    return priceQuote(input, settings, pace);
+  };
+  let low = price(base);
   if (!low.ok) return { error: low.error };
-  const high = priceQuote({ ...base, condition: highCondition }, settings);
+  const high = price({ ...base, condition: highCondition });
   if (!high.ok) return { error: high.error };
   const lighter = STEPS[STEPS.indexOf(lowCondition) - 1];
   if (high.quote.laborCents <= low.quote.laborCents && lighter) {
-    const wider = priceQuote({ ...base, condition: lighter }, settings);
+    const wider = price({ ...base, condition: lighter });
     if (wider.ok) low = wider;
   }
   let highCents = high.quote.laborCents;
@@ -130,6 +145,7 @@ export function draftRange(fill: NoteFill, settings: Settings, town = ""): Draft
     travelCents: high.quote.travelCents,
     dayRateCents: settings.dayRateCents,
     room: roomName(service, spaceIds, rooms),
+    ...(paced ? { paced: true as const } : {}),
   };
 }
 
@@ -139,7 +155,8 @@ export function rangeLine(draft: Pick<DraftRange, "lowCents" | "highCents">): st
 
 /** The days behind the range, so the rate is obvious. Not a number a model wrote. */
 export function rangeBasis(draft: DraftRange): string {
-  return `${trim(draft.lowDays)} to ${trim(draft.highDays)} days × ${formatMoney(draft.dayRateCents)}. From your rates.`;
+  const from = draft.paced ? "From your rates and your pace." : "From your rates.";
+  return `${trim(draft.lowDays)} to ${trim(draft.highDays)} days × ${formatMoney(draft.dayRateCents)}. ${from}`;
 }
 
 /** The text she can send: a range, said as a range, firm only after she sees it. */
@@ -300,6 +317,7 @@ function cleanDraft(value: unknown): DraftRange | null {
     travelCents,
     dayRateCents,
     room: text(body.room, 80) || "room",
+    ...(body.paced === true ? { paced: true as const } : {}),
   };
 }
 

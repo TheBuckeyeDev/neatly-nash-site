@@ -3,7 +3,7 @@ import test from "node:test";
 import { openBook } from "./book.ts";
 import { RANGE_LABEL, cleanRequests, draftRange, estimateFill, proposeTie, rangeBasis, rangeText, requestScope, type DraftRange } from "./capture.ts";
 import { commandCenter } from "./home.ts";
-import { DEFAULT_SETTINGS } from "./pricing.ts";
+import { DEFAULT_SETTINGS, paceFor, priceQuote } from "./pricing.ts";
 import type { TaskId } from "./scope.ts";
 import { DEMO_JORDAN, DEMO_JORDAN_JOB, DEMO_SAM, demoShelf } from "./sample.ts";
 
@@ -49,6 +49,21 @@ test("the range moves with her day rate and her finished jobs", () => {
   const slower = range(draftRange(fill, { ...DEFAULT_SETTINGS, measuredFactor: 1.25 }));
   assert.equal(slower.lowDays, 1.25);
   assert.equal(slower.lowCents, 75000);
+});
+
+test("after three stuffed pantries ran long, the stuffed end of the range rises the way the estimate will", () => {
+  const stuffed = { service: "reset" as const, spaceIds: ["pantry" as const], rooms: 1, condition: "packed" as const };
+  const jobs = [2, 2, 2.25].map((actualDays) => ({ visit: stuffed, actualDays }));
+  const fill = { service: "reset" as const, spaceIds: ["pantry" as const], condition: "packed" as const, understood: "" };
+  const paced = range(draftRange(fill, DEFAULT_SETTINGS, "", jobs));
+  assert.equal(paced.lowCents, 90000);
+  assert.equal(paced.highCents, 135000);
+  assert.equal(paced.highDays, 2.25);
+  assert.equal(paced.paced, true);
+  assert.match(rangeBasis(paced), /From your rates and your pace\.$/);
+  const onSite = priceQuote({ ...stuffed, materials: [], ownedCreditCents: 0, town: "" }, DEFAULT_SETTINGS, paceFor(stuffed, jobs));
+  assert.equal(onSite.ok && onSite.quote.laborCents, paced.highCents);
+  assert.equal(range(draftRange(fill, DEFAULT_SETTINGS, "", jobs.slice(0, 2))).paced, undefined);
 });
 
 test("a stuffed room reaches down a step, since nothing reads fuller than stuffed", () => {

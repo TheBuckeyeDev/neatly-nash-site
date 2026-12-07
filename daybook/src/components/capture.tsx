@@ -5,13 +5,13 @@ import { RANGE_LABEL, draftRange, proposeTie, rangeBasis, rangeLine, type Reques
 import type { Person } from "../lib/clients";
 import { shrinkPhoto } from "../lib/frames";
 import { findSource, mergeNote, readNote, type NoteFill } from "../lib/note";
-import { SPACES, type Settings, type SpaceId } from "../lib/pricing";
+import { SPACES, type PacedJob, type Settings, type SpaceId } from "../lib/pricing";
 import { readSight, samplePixels, type SightSample } from "../lib/sight";
 
 const KEPT_EDGE = 640;
 const ROOM_CHOICES: SpaceId[] = ["pantry", "closet", "kids-closet", "playroom", "kitchen", "garage", "mudroom", "office", "laundry", "linen"];
 
-type TieJob = { id: string; clientId?: string; clientName: string; status: string };
+type TieJob = PacedJob & { id: string; clientId?: string; clientName: string; status: string };
 
 export type CaptureSave = Omit<Request, "id" | "at" | "status" | "imageIds"> & { photos: string[] };
 
@@ -51,7 +51,7 @@ export function CaptureScreen({
     if (!tapped) return fill;
     return { ...fill, service: fill.service === "tune-up" ? "tune-up" : "reset", spaceIds: [tapped] };
   }, [fill, tapped]);
-  const draft = useMemo(() => (scope ? draftRange(scope, settings, (who ?? proposed)?.town ?? "") : null), [scope, settings, who, proposed]);
+  const draft = useMemo(() => (scope ? draftRange(scope, settings, (who ?? proposed)?.town ?? "", jobs) : null), [scope, settings, who, proposed, jobs]);
   const range = draft && !("error" in draft) ? draft : null;
 
   useEffect(() => {
@@ -133,10 +133,9 @@ export function CaptureScreen({
         </button>
       </div>
       <h2>{who ? `${who.name.split(" ")[0]}'s photos` : "Their photos"}</h2>
-      <p className="say">Photos a client sent before the visit. You get a range from your rates, and the price waits for the walkthrough.</p>
 
       <div className="row-actions">
-        <label className="secondary file-btn">
+        <label className={`${shots.length === 0 ? "primary" : "secondary"} file-btn`}>
           {shots.length > 0 ? "Add another" : "Pick their photos"}
           <input
             type="file"
@@ -237,7 +236,7 @@ export function CaptureScreen({
         </div>
       )}
 
-      <button className="primary today-new" type="button" onClick={save} disabled={reading}>
+      <button className={`${shots.length === 0 ? "secondary" : "primary"} today-new`} type="button" onClick={save} disabled={reading}>
         {who ? `Save to ${who.name.split(" ")[0]}` : "Save for later"}
       </button>
     </section>

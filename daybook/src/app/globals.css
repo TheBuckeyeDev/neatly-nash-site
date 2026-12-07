@@ -1073,4 +1073,5 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
   resize: vertical;
 }
 .capture-who { display: grid; gap: 4px; }
-.capture-who select, .draft-card select { padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.capture-who select, .draft-card select { min-height: 44px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+label.file-btn.primary { background: var(--bark); border-color: var(--bark); color: var(--paper); }
