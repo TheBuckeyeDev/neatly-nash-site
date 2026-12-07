@@ -1,3 +1,25 @@
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(/fonts/cormorant-garamond-600.woff2) format("woff2");
+}
+@font-face {
+  font-family: Outfit;
+  font-style: normal;
+  font-weight: 200;
+  font-display: swap;
+  src: url(/fonts/outfit-200.woff2) format("woff2");
+}
+@font-face {
+  font-family: Jost;
+  font-style: normal;
+  font-weight: 300 600;
+  font-display: swap;
+  src: url(/fonts/jost-variable.woff2) format("woff2");
+}
+
 :root {
   --paper: #fbf7ee;
   --card: #fdfaf5;
@@ -69,33 +91,41 @@ button.brand {
   padding: 0;
   text-align: left;
 }
-.brand-lockup {
+.mark {
   display: flex;
   flex-direction: column;
-  width: 6.6em;
-  font-size: 32px;
-  gap: 2px;
+  align-items: flex-start;
+  width: max-content;
+  max-width: 100%;
 }
-.brand .word {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  margin: 0;
+.mark-name {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-weight: 600;
+  font-size: 1.85rem;
+  line-height: 0.85;
+  letter-spacing: -0.03em;
   color: var(--bark);
-  font-family: var(--font-label);
+  white-space: nowrap;
+}
+.mark-rule {
+  width: 42%;
+  height: 2px;
+  margin: 0.45rem 0 0.38rem;
+  border-radius: 999px;
+  background: var(--tan);
+}
+.mark-business {
+  margin-right: -0.26em;
+  font-family: Outfit, sans-serif;
   font-weight: 200;
-  font-size: 1em;
-  line-height: 1.05;
-  letter-spacing: 0;
-  text-indent: 0;
-}
-.brand .nash { color: var(--sage-deep); }
-.brand .word.daybook {
-  margin-top: 0.45em;
+  font-size: 0.68rem;
+  line-height: 1;
+  letter-spacing: 0.26em;
   color: var(--tan-eyebrow);
-  font-size: 12px;
-  font-weight: 500;
 }
+.mark.large .mark-name { font-size: clamp(3.15rem, 13vw, 4.35rem); }
+.mark.large .mark-rule { width: 42%; height: 3px; margin: 0.7rem 0 0.55rem; }
+.mark.large .mark-business { margin-right: -0.3em; font-size: 0.84rem; letter-spacing: 0.3em; }
 .back-row {
   display: flex;
   gap: 18px;
@@ -797,7 +827,7 @@ button.client-row p { margin: 4px 0 0; color: var(--muted); }
   .fullness button { padding: 12px 10px; }
   input, select, textarea { font-size: 16px; }
   .price { font-size: 3.2rem; }
-  .brand-lockup { font-size: 26px; }
+  .mark-name { font-size: 1.7rem; }
   .bin-line, .bin-head { grid-template-columns: 1fr 64px 88px 32px; }
   .material {
     grid-template-columns: auto minmax(72px, 1fr) auto auto;
@@ -809,3 +839,52 @@ button.client-row p { margin: 4px 0 0; color: var(--muted); }
   .material > :nth-child(4) { grid-area: total; justify-self: end; }
   .material > :nth-child(5) { grid-area: remove; align-self: start; }
 }
+
+.app.gate { padding-bottom: 48px; }
+.gate-screen { max-width: 24rem; }
+.gate-screen .mark.large { margin: 8px 0 34px; }
+.gate-screen h2 {
+  margin: 0;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-weight: 600;
+  font-size: 2rem;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--bark);
+}
+.gate-screen .say {
+  margin: 8px 0 0;
+  max-width: 22rem;
+  font-family: Jost, Georgia, sans-serif;
+  font-weight: 400;
+  font-size: 1.05rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.gate-screen .text-btn {
+  font-family: Jost, Georgia, sans-serif;
+  font-size: 0.95rem;
+}
+.gate-people {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 22px;
+}
+.gate-people button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--tan);
+  border-radius: 14px;
+  padding: 15px 16px;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-weight: 600;
+  font-size: 1.55rem;
+  line-height: 1;
+  color: var(--bark);
+}
+.gate-people button:hover { background: #fff; }

@@ -793,12 +793,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
 
   if (!signedIn) {
     return (
-      <main className="app">
-        <header className="top">
-          <button className="brand" type="button" aria-label="Neatly Nash Sortlight">
-            <Wordmark />
-          </button>
-        </header>
+      <main className="app gate">
         {ready ? (
           <SignIn
             crew={crew}
@@ -806,7 +801,10 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
             onBack={() => signAs(returnTo ?? crew.find((member) => member.role === "owner")?.id ?? null)}
           />
         ) : (
-          <p className="say">Opening the book.</p>
+          <div className="gate-screen">
+            <Mark large />
+            <p className="say">Opening the book.</p>
+          </div>
         )}
       </main>
     );
@@ -815,8 +813,8 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   return (
     <main className="app">
       <header className="top">
-        <button className="brand" type="button" onClick={showHome} aria-label="Neatly Nash Sortlight, home">
-          <Wordmark />
+        <button className="brand" type="button" onClick={showHome} aria-label="Sortlight, Neatly Nash, home">
+          <Mark />
         </button>
         <nav className="tabs" aria-label="Sections">
           {sections.map(([id, label]) => (
@@ -1666,37 +1664,30 @@ function loadFrame(url: string): Promise<ImageBitmap> {
   });
 }
 
-function Wordmark() {
+function Mark({ large = false }: { large?: boolean }) {
   return (
-    <span className="brand-lockup">
-      <span className="neatly word">{letters("neatly")}</span>
-      <span className="nash word">{letters("nash")}</span>
-      <span className="daybook word">{letters("Sortlight")}</span>
+    <span className={large ? "mark large" : "mark"}>
+      <span className="mark-name">Sortlight</span>
+      <span className="mark-rule" aria-hidden="true" />
+      <span className="mark-business">neatly nash</span>
     </span>
   );
 }
 
-function letters(word: string) {
-  return Array.from(word).map((letter, index) => (
-    <span key={`${word}-${index}`} aria-hidden="true">
-      {letter}
-    </span>
-  ));
-}
-
 function SignIn({ crew, onSignIn, onBack }: { crew: CrewMember[]; onSignIn: (id: string) => void; onBack: () => void }) {
   return (
-    <section className="screen">
+    <section className="gate-screen">
       <div className="back-row">
         <button className="text-btn" type="button" onClick={onBack}>
           Back
         </button>
       </div>
+      <Mark large />
       <h2>Who&apos;s working?</h2>
       <p className="say">Sign in to see your own work.</p>
-      <div className="stack">
+      <div className="gate-people">
         {crew.map((member) => (
-          <button className="primary" key={member.id} type="button" onClick={() => onSignIn(member.id)}>
+          <button key={member.id} type="button" onClick={() => onSignIn(member.id)}>
             {member.name}
           </button>
         ))}

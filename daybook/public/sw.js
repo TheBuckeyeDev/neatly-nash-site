@@ -1,14 +1,19 @@
 // Keeps the phone installable. API calls always go to the network.
 // Fonts and icons can be reused when the driveway signal drops mid-quote.
 
-const CACHE = "daybook-static-v1";
+const CACHE = "sortlight-static-v1";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()),
+  );
 });
 
 self.addEventListener("fetch", (event) => {
