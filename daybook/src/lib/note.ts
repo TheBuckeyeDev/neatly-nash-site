@@ -121,7 +121,7 @@ export function readNote(note: string, towns: readonly string[]): NoteFill {
   if (phone) fill.phone = phone;
   if (email) fill.email = email;
   if (service) fill.service = service;
-  else if (spaceIds && spaceIds.length === 1) fill.service = "reset";
+  else if (spaceIds && spaceIds.length > 0) fill.service = "reset";
   if (spaceIds && spaceIds.length > 0 && fill.service !== "whole-home" && fill.service !== "move-in" && fill.service !== "dorm") {
     fill.spaceIds = spaceIds;
   }
@@ -153,10 +153,11 @@ export function sanitizeModelFill(value: unknown): NoteFill {
   if (Array.isArray(body.spaceIds)) {
     const ids = body.spaceIds.filter((id): id is SpaceId => SPACES.some((space) => space.id === id));
     const service = fill.service;
-    const capped = service === "reset" || service === "tune-up" ? ids.slice(0, 1) : ids;
-    const allowsMany = service === "weekday-fix";
-    const oneSpace = capped.length === 1 && service !== "whole-home" && service !== "move-in" && service !== "dorm";
-    if (allowsMany || oneSpace) fill.spaceIds = capped;
+    if (service === "tune-up") {
+      if (ids[0]) fill.spaceIds = [ids[0]];
+    } else if (service !== "whole-home" && service !== "move-in" && service !== "dorm" && ids.length > 0) {
+      fill.spaceIds = ids;
+    }
   }
   const rooms = Number(body.rooms);
   if (Number.isInteger(rooms) && rooms >= 1 && rooms <= 20) fill.rooms = rooms;
@@ -256,7 +257,7 @@ function spacesFor(service: ServiceId | undefined, mentioned: SpaceId[]): SpaceI
     return [...base, ...mentioned.filter((id) => !base.includes(id))];
   }
   if (service === "tune-up") return [mentioned[0] ?? "pantry"];
-  if (service === "reset") return [mentioned[0] ?? "pantry"];
+  if (service === "reset" || service === undefined) return mentioned.length > 0 ? mentioned : service === "reset" ? ["pantry"] : undefined;
   if (service === "whole-home" || service === "move-in" || service === "dorm") return undefined;
   if (mentioned.length === 0) return undefined;
   return [mentioned[0]];
@@ -361,10 +362,6 @@ function describe(fill: NoteFill, mentioned: readonly SpaceId[]): string {
   if (fill.rooms && (fill.service === "whole-home" || fill.service === "move-in")) line = `${service?.name ?? "The job"}, ${fill.rooms} rooms`;
   if (fill.town) line = `${line} in ${fill.town}`;
   if (fill.clientName) line = `${line} for ${fill.clientName}`;
-  if (mentioned.length > 1 && fill.service === "reset") {
-    const extra = mentioned.slice(1).map((id) => SPACES.find((space) => space.id === id)?.name).filter(Boolean);
-    line += `. A reset is one space, so I left ${extra.join(" and ")} off`;
-  }
   if (fill.skipMaterials) line += ". No materials";
   else if (fill.ownedCreditCents) line += `. ${dollars(fill.ownedCreditCents)} credit for what they already own`;
   if (!line) return "I read the note. Check the quote before you save it.";

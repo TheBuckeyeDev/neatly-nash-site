@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  BIN_AMAZON,
+  BIN_STORE,
   booksCsv,
   booksMailto,
+  businessLink,
+  calendarHome,
+  callUrl,
   cleanConnections,
   clientBrief,
   clientHome,
@@ -119,6 +124,29 @@ test("HoneyBook opens at home, and a pasted address has to be theirs", () => {
   assert.match(connectionProblem({ clientUrl: "https://evil.example" }) ?? "", /honeybook\.com/);
   assert.match(clientBrief(handoff), /Sarah Chen/);
   assert.match(clientBrief(handoff), /The job is \$600/);
+});
+
+test("a call needs a real number, and the calendar opens at home", () => {
+  assert.equal(callUrl("(615) 555-0100"), "tel:6155550100");
+  assert.equal(callUrl("555"), null);
+  assert.equal(calendarHome(), "https://calendar.google.com/calendar/r");
+});
+
+test("Google Business, Instagram, and Facebook only keep their own links", () => {
+  const saved = cleanConnections({
+    googleBusiness: "https://g.page/neatlynash",
+    instagram: "https://www.instagram.com/neatlynash/",
+    facebook: "https://www.facebook.com/neatlynash",
+  });
+  assert.equal(saved.googleBusiness, "https://g.page/neatlynash");
+  assert.equal(saved.instagram, "https://www.instagram.com/neatlynash/");
+  assert.equal(saved.facebook, "https://www.facebook.com/neatlynash");
+  assert.equal(businessLink("https://www.google.com/maps/place/Neatly+Nash"), "https://www.google.com/maps/place/Neatly+Nash");
+  assert.equal(businessLink("https://google.com/search?q=bins"), "");
+  assert.match(connectionProblem({ googleBusiness: "https://evil.example" }) ?? "", /Google Business/);
+  assert.match(connectionProblem({ instagram: "https://evil.example/me" }) ?? "", /instagram.com/);
+  assert.equal(BIN_STORE.startsWith("https://www.containerstore.com"), true);
+  assert.match(BIN_AMAZON, /amazon.com/);
 });
 
 test("bins on the quote become a Container Store search and an Amazon search", () => {

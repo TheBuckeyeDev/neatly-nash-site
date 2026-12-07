@@ -26,11 +26,11 @@ test("a weekday fix keeps every space it names, and a kids closet is not also a 
   assert.equal(fill.spaceIds?.includes("closet"), false);
 });
 
-test("two rooms without a service price the first one and say so", () => {
+test("two rooms without a service keep both", () => {
   const fill = readNote("Pantry and closet in Nashville.", towns);
   assert.equal(fill.service, "reset");
-  assert.deepEqual(fill.spaceIds, ["pantry"]);
-  assert.match(fill.understood, /left Closet off/);
+  assert.deepEqual(fill.spaceIds, ["pantry", "closet"]);
+  assert.match(fill.understood, /Pantry and Closet/);
 });
 
 test("a whole home uses the room count", () => {
@@ -70,7 +70,7 @@ test("a model answer has to use real services, and the note fills what it skips"
     ownedCreditCents: -5,
   });
   assert.equal(model.service, undefined);
-  assert.equal(model.spaceIds, undefined);
+  assert.deepEqual(model.spaceIds, ["pantry", "closet", "garage"]);
   assert.equal(model.ownedCreditCents, undefined);
   const merged = mergeNote(local, model);
   assert.equal(merged.service, "reset");

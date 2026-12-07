@@ -89,9 +89,10 @@ test("a dorm stays capped at a day and a half", () => {
   assert.equal(priced.laborCents, 90000);
 });
 
-test("the reset refuses more than one space", () => {
-  const result = priceQuote(input({ spaceIds: ["pantry", "closet"] }), settings());
-  assert.equal(result.ok, false);
+test("two rooms add their days", () => {
+  const priced = quote({ spaceIds: ["pantry", "closet"] });
+  assert.equal(priced.laborDays, 2);
+  assert.equal(priced.laborCents, 120000);
 });
 
 test("materials stay at cost, and a credit cannot make them negative", () => {

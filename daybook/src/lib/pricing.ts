@@ -314,9 +314,6 @@ function baseDays(input: QuoteInput): { days: number; parts: string[] } | { erro
 
   const picked = pickedSpaces(input.spaceIds);
   if (picked.length === 0) return { error: "Pick at least one space." };
-  if (input.service === "reset" && picked.length > 1) {
-    return { error: "The Reset is one space. For more than one, use another service." };
-  }
   return {
     days: picked.reduce((sum, space) => sum + space.days, 0),
     parts: picked.map((space) => `${space.name}, ${formatDays(space.days)}`),

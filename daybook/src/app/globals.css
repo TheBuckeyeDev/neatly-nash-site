@@ -127,7 +127,18 @@ button { cursor: pointer; }
   color: var(--bark);
 }
 .say { margin: 0; max-width: 34rem; font-size: 1.2rem; line-height: 1.45; }
-.say-next { margin-top: 8px; }
+.intake { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+.intake input {
+  flex: 1 1 100%;
+  min-width: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  padding: 10px 0;
+}
+.say-next { margin-top: 4px; }
+.note-line { margin: 14px 0 0; color: var(--muted); }
 .prior { margin: 14px 0 0; color: var(--ink); }
 .prior .text-btn { padding: 0 0 0 6px; }
 .find { margin: 4px 0 12px; }
@@ -142,14 +153,22 @@ button { cursor: pointer; }
   line-height: 1.25;
   color: var(--sage-deep);
 }
-.space-picks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 32px; }
+.space-picks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 18px;
+}
 .space-picks button, .fullness button {
   border: 1px solid var(--line);
   background: transparent;
-  border-radius: 999px;
-  padding: 12px 16px;
+  border-radius: 16px;
+  padding: 12px 10px;
   min-height: 44px;
+  width: 100%;
+  text-align: center;
 }
+.space-picks .house { grid-column: 1 / -1; }
 .space-picks button[aria-pressed="true"] {
   background: var(--bark);
   border-color: var(--bark);
@@ -179,9 +198,10 @@ button { cursor: pointer; }
   padding: 10px 0;
   letter-spacing: 0.04em;
 }
-.commit { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; }
+.commit { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: end; }
 .commit .save-figure { width: auto; margin: 0 0 8px; padding: 14px 22px; }
-.commit .name-line { margin-top: 8px; }
+.commit .name-line { margin-top: 0; }
+.commit .name-hint { grid-column: 1 / -1; margin: 0; }
 .fold { margin-top: 8px; }
 .fold summary { cursor: pointer; color: var(--tan-eyebrow); padding: 10px 0; }
 .fold summary:focus-visible { outline: 2px solid var(--tan); outline-offset: 2px; }
@@ -199,6 +219,59 @@ button { cursor: pointer; }
   border: 0;
 }
 .desk { display: grid; gap: 14px; }
+.step-label { margin: 14px 0 0; font-size: 0.95rem; font-weight: 500; }
+.day-act.one { grid-template-columns: 1fr; }
+.biz { list-style: none; margin: 12px 0 0; padding: 0; }
+.biz li { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); }
+.biz h3 { margin: 0; font-size: 1.2rem; font-weight: 500; }
+.biz p { margin: 0; color: var(--muted); }
+.link-row { display: grid; gap: 8px; }
+.link-row input { width: 100%; }
+.today { display: grid; gap: 8px; }
+.today h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 2.4rem;
+}
+.today-wait {
+  margin: 12px 0 0;
+  color: var(--tan-eyebrow);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.day-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.day-card h3 { margin: 0; font-size: 1.25rem; font-weight: 500; }
+.day-card p { margin: 2px 0 0; color: var(--muted); }
+.day-card .money { font-family: var(--font-display); font-weight: 600; font-size: 1.6rem; }
+.day-next .money { font-size: 2.4rem; }
+.day-act {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: end;
+}
+.day-act label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  font-size: 0.85rem;
+}
+.day-act input { width: 100%; min-width: 0; }
+.day-act .primary { margin: 0; white-space: nowrap; }
+.today-new { width: 100%; margin-top: 16px; }
+.today-back { padding-top: 0; }
 
 .tabs {
   display: flex;
@@ -564,19 +637,35 @@ label.file-btn input { display: none; }
   .tabbar button[aria-selected="true"] { color: var(--bark); font-weight: 600; }
   .result { position: static; order: -1; }
   .result .row-actions .primary { display: none; }
-  .app { width: min(1080px, calc(100% - 24px)); padding: 12px 0 96px; }
-  .space-picks { margin-top: 16px; }
-  .say { font-size: 1.05rem; }
-  .figure {
-    position: sticky;
-    top: 0;
-    z-index: 4;
-    line-height: 1;
-    margin: 0 0 12px;
-    padding: 2px 0 8px;
+  .app { width: min(1080px, calc(100% - 24px)); padding: 12px 0 168px; }
+  .commit {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(52px + env(safe-area-inset-bottom));
+    z-index: 5;
     background: var(--paper);
+    border-top: 1px solid var(--line);
+    padding: 8px 12px 10px;
   }
-  .fullness { grid-template-columns: 1fr 1fr; }
+  .commit .name-line input { font-size: 1.45rem; padding: 6px 0; }
+  .step-label { margin: 4px 0 0; }
+  .space-picks { margin-top: 4px; gap: 4px; }
+  .space-picks button, .fullness button { min-height: 32px; padding: 4px 8px; line-height: 1.1; }
+  .text-btn { padding: 4px 0; }
+  .today-back { padding: 0; }
+  .intake { margin-top: 8px; }
+  .say { font-size: 1.05rem; }
+  .promise { margin-top: 8px; font-size: 1.15rem; }
+  .figure {
+    position: static;
+    line-height: 0.9;
+    margin: 0 0 4px;
+    padding: 0;
+    font-size: 3rem;
+  }
+  .fullness { grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
+  .fullness button { padding: 12px 10px; }
   input, select, textarea { font-size: 16px; }
   .price { font-size: 3.2rem; }
   .brand span { font-size: 26px; }
