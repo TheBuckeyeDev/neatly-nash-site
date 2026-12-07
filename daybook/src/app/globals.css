@@ -127,9 +127,9 @@ button { cursor: pointer; }
   color: var(--bark);
 }
 .say { margin: 0; max-width: 34rem; font-size: 1.2rem; line-height: 1.45; }
-.intake { display: flex; gap: 8px; align-items: center; margin-top: 18px; }
+.intake { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
 .intake input {
-  flex: 1;
+  flex: 1 1 100%;
   min-width: 0;
   border: 0;
   border-bottom: 1px solid var(--line);
@@ -137,7 +137,8 @@ button { cursor: pointer; }
   background: transparent;
   padding: 10px 0;
 }
-.say-next { margin-top: 8px; }
+.say-next { margin-top: 4px; }
+.note-line { margin: 14px 0 0; color: var(--muted); }
 .prior { margin: 14px 0 0; color: var(--ink); }
 .prior .text-btn { padding: 0 0 0 6px; }
 .find { margin: 4px 0 12px; }
@@ -209,6 +210,37 @@ button { cursor: pointer; }
   border: 0;
 }
 .desk { display: grid; gap: 14px; }
+.today { display: grid; gap: 8px; }
+.today h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 2.4rem;
+}
+.today-wait {
+  margin: 12px 0 0;
+  color: var(--tan-eyebrow);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.day-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.day-card h3 { margin: 0; font-size: 1.25rem; font-weight: 500; }
+.day-card p { margin: 2px 0 0; color: var(--muted); }
+.day-card .money { font-family: var(--font-display); font-weight: 600; font-size: 1.6rem; }
+.day-next .money { font-size: 2.4rem; }
+.day-act { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.day-act input { flex: 1; min-width: 10rem; }
+.today-new { width: 100%; margin-top: 16px; }
+.today-back { padding-top: 0; }
 
 .tabs {
   display: flex;
@@ -577,13 +609,15 @@ label.file-btn input { display: none; }
   .app { width: min(1080px, calc(100% - 24px)); padding: 12px 0 96px; }
   .space-picks { margin-top: 16px; }
   .say { font-size: 1.05rem; }
+  .promise { margin-top: 8px; font-size: 1.15rem; }
   .figure {
     position: static;
     line-height: 1;
-    margin: 0 0 14px;
+    margin: 0 0 8px;
     padding: 0;
   }
-  .fullness { grid-template-columns: 1fr 1fr; }
+  .fullness { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+  .fullness button { padding: 10px 4px; font-size: 0.82rem; }
   input, select, textarea { font-size: 16px; }
   .price { font-size: 3.2rem; }
   .brand span { font-size: 26px; }

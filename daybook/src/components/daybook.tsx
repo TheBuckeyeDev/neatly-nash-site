@@ -18,6 +18,7 @@ import {
   suppliesFromLines,
   type Connections,
 } from "../lib/connections";
+import { planDay, type DayAction, type DayCard } from "../lib/day";
 import { icsForQuote, mailtoQuote, smsQuote, type Handoff } from "../lib/handoff";
 import { isNativeApp } from "../lib/native";
 import { framesFromVideo, shrinkPhoto } from "../lib/frames";
@@ -45,6 +46,7 @@ import {
 import { JOB_STATUSES } from "../lib/records";
 
 type Tab = "flat" | "desk";
+type Face = "today" | "quote";
 type Desk = "book" | "connections" | "rates";
 
 type Job = {
@@ -111,6 +113,9 @@ const starter: Draft = {
 
 export function Daybook() {
   const [tab, setTab] = useState<Tab>("flat");
+  const [face, setFace] = useState<Face>("today");
+  const [ready, setReady] = useState(false);
+  const [modelOn, setModelOn] = useState(false);
   const [desk, setDesk] = useState<Desk>("book");
   const [settings, setSettings] = useState<Settings | null>(null);
   const [connections, setConnections] = useState<Connections>(DEFAULT_CONNECTIONS);
@@ -135,6 +140,14 @@ export function Daybook() {
     setConnections(shelf.connections);
     setJobs(shelf.jobs);
     setNativeApp(isNativeApp());
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    void fetch("/api/read", { headers: { accept: "application/json" } })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: { model?: boolean } | null) => setModelOn(Boolean(body?.model)))
+      .catch(() => setModelOn(false));
   }, []);
 
   function openConnections() {
@@ -165,6 +178,24 @@ export function Daybook() {
     setSavedMark("");
     setBanner("");
     setTab("flat");
+    setFace("quote");
+  }
+
+  function priceARoom() {
+    setDraft({
+      ...starter,
+      spaceIds: [...starter.spaceIds],
+      materials: starter.materials.map((line) => ({ ...line })),
+    });
+    setOpenQuote(null);
+    setSavedMark("");
+    setBanner("");
+    setFace("quote");
+  }
+
+  function showToday() {
+    setTab("flat");
+    setFace("today");
   }
 
   const rates = settings ?? { ...DEFAULT_SETTINGS, materialCosts: { ...DEFAULT_SETTINGS.materialCosts } };
@@ -216,7 +247,8 @@ export function Daybook() {
       setJobs((current) => [saved.job, ...current.filter((job) => job.id !== saved.job.id)]);
       setOpenQuote({ id: saved.job.id, name: saved.job.clientName });
       setSavedMark(quoteMark(draft));
-      setBanner(`Saved. ${formatMoney(saved.job.laborCents)}.`);
+      setFace("today");
+      setBanner(`Saved. ${saved.job.clientName} is on the book at ${formatMoney(saved.job.totalCents)}.`);
     } catch (error) {
       setBanner(error instanceof Error ? error.message : "The quote didn't save.");
     } finally {
@@ -276,7 +308,7 @@ export function Daybook() {
               ["desk", "Desk"],
             ] as const
           ).map(([id, label]) => (
-            <button key={id} type="button" aria-selected={tab === id} onClick={() => setTab(id)}>
+            <button key={id} type="button" aria-selected={tab === id && (id === "desk" || face === "today")} onClick={() => (id === "desk" ? setTab(id) : showToday())}>
               {label}
               {id === "desk" ? ` ${jobs.length}` : ""}
             </button>
@@ -286,8 +318,19 @@ export function Daybook() {
 
       {banner ? <p className="banner">{banner}</p> : null}
 
-      {tab === "flat" ? (
+      {tab === "flat" && ready && face === "today" ? (
+        <Today
+          jobs={jobs}
+          setJobs={setJobs}
+          onQuote={priceARoom}
+          onResult={setBanner}
+          modelOn={modelOn}
+        />
+      ) : null}
+      {tab === "flat" && ready && face === "quote" ? (
         <QuotePanel
+          onToday={showToday}
+          modelOn={modelOn}
           draft={draft}
           setDraft={setDraft}
           towns={rates.serviceTowns}
@@ -367,7 +410,7 @@ export function Daybook() {
             ["desk", "Desk"],
           ] as const
         ).map(([id, label]) => (
-          <button key={id} type="button" aria-selected={tab === id} onClick={() => setTab(id)}>
+          <button key={id} type="button" aria-selected={tab === id && (id === "desk" || face === "today")} onClick={() => (id === "desk" ? setTab(id) : showToday())}>
               {label}
               {id === "desk" ? ` ${jobs.length}` : ""}
           </button>
@@ -377,7 +420,181 @@ export function Daybook() {
   );
 }
 
+function Today({
+  jobs,
+  setJobs,
+  onQuote,
+  onResult,
+  modelOn,
+}: {
+  jobs: Job[];
+  setJobs: Dispatch<SetStateAction<Job[]>>;
+  onQuote: () => void;
+  onResult: (message: string) => void;
+  modelOn: boolean;
+}) {
+  const today = localToday();
+  const plan = useMemo(() => planDay(jobs, today), [jobs, today]);
+  const [dates, setDates] = useState<Record<string, string>>({});
+  const glance =
+    plan.next && plan.next.when !== "No date"
+      ? `Next is ${plan.next.clientName}.`
+      : plan.next
+        ? plan.waiting.length > 0
+          ? "Quotes are waiting."
+          : "One quote is waiting."
+        : jobs.some((job) => job.status === "booked" || job.status === "in_progress")
+          ? "The calendar has her."
+          : "Nothing is waiting.";
+
+  function act(job: Job, action: DayAction) {
+    if (action === "text") {
+      onResult(`The text to ${job.clientName} is ready.`);
+      window.location.href = smsQuote(handoffOf(job));
+      return;
+    }
+    if (action === "mail") {
+      onResult(`The note to ${job.clientName} is ready.`);
+      window.location.href = mailtoQuote(handoffOf(job));
+      return;
+    }
+    const saved =
+      action === "done"
+        ? openBook().updateJob(job.id, { status: "done" })
+        : openBook().updateJob(job.id, {
+            status: "booked",
+            scheduledOn: job.scheduledOn || dates[job.id] || dayAfter(today),
+          });
+    if (!saved) {
+      onResult("That job isn't in the book.");
+      return;
+    }
+    if ("error" in saved) {
+      onResult(saved.error);
+      return;
+    }
+    setJobs((current) => current.map((item) => (item.id === job.id ? saved.job : item)));
+    if (action === "done") onResult(`${job.clientName} is done.`);
+    else onResult(`${job.clientName} is booked for ${spokenDate(saved.job.scheduledOn ?? dayAfter(today))}.`);
+  }
+
+  return (
+    <section className="today">
+      <h2>Today</h2>
+      <p className="say">{glance}</p>
+      <p className="empty">
+        {modelOn
+          ? "The model can read a sentence or a photo. The price still uses your rates."
+          : "A sentence prices on this phone. A photo waits until the AI account is connected."}
+      </p>
+      {plan.next ? (
+        <DayRow
+          card={plan.next}
+          job={jobs.find((job) => job.id === plan.next?.id) ?? null}
+          date={dates[plan.next.id] ?? dayAfter(today)}
+          onDate={(value) => setDates((current) => ({ ...current, [plan.next?.id ?? ""]: value }))}
+          onAct={act}
+          lead
+        />
+      ) : null}
+      {plan.waiting.length > 0 ? <h3 className="today-wait">Waiting</h3> : null}
+      {plan.waiting.map((card) => (
+        <DayRow
+          key={card.id}
+          card={card}
+          job={jobs.find((job) => job.id === card.id) ?? null}
+          date={dates[card.id] ?? dayAfter(today)}
+          onDate={(value) => setDates((current) => ({ ...current, [card.id]: value }))}
+          onAct={act}
+        />
+      ))}
+      <button className="primary today-new" type="button" onClick={onQuote}>
+        Price a room
+      </button>
+    </section>
+  );
+}
+
+function DayRow({
+  card,
+  job,
+  date,
+  onDate,
+  onAct,
+  lead = false,
+}: {
+  card: DayCard;
+  job: Job | null;
+  date: string;
+  onDate: (value: string) => void;
+  onAct: (job: Job, action: DayAction) => void;
+  lead?: boolean;
+}) {
+  if (!job) return null;
+  return (
+    <article className={lead ? "day-card day-next" : "day-card"}>
+      <div>
+        <h3>{card.clientName}</h3>
+        <p>
+          {card.detail}
+          {card.when === "No date" ? "" : ` · ${card.when}`}
+        </p>
+      </div>
+      <strong className="money">{formatMoney(card.cents)}</strong>
+      {card.action === "book" && !job.scheduledOn ? (
+        <form
+          className="day-act"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onAct(job, "book");
+          }}
+        >
+          <input type="date" value={date} aria-label={`Date for ${card.clientName}`} onChange={(event) => onDate(event.target.value)} required />
+          <button className="primary" type="submit">
+            Book
+          </button>
+        </form>
+      ) : card.action ? (
+        <div className="day-act">
+          <button className="primary" type="button" onClick={() => onAct(job, card.action as DayAction)}>
+            {card.label}
+          </button>
+        </div>
+      ) : null}
+    </article>
+  );
+}
+
+function handoffOf(job: Job): Handoff {
+  return {
+    clientName: job.clientName,
+    email: job.email,
+    phone: job.phone,
+    town: job.town,
+    serviceName: job.serviceName,
+    scheduledOn: job.scheduledOn ?? "",
+    spoken: job.spoken,
+    totalCents: job.totalCents,
+  };
+}
+
+function localToday(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+function dayAfter(iso: string): string {
+  const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return iso;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + 1));
+  return date.toISOString().slice(0, 10);
+}
+
 function QuotePanel({
+  onToday,
+  modelOn,
   draft,
   setDraft,
   towns,
@@ -394,6 +611,8 @@ function QuotePanel({
   prior,
   onUsePrior,
 }: {
+  onToday: () => void;
+  modelOn: boolean;
   draft: Draft;
   setDraft: Dispatch<SetStateAction<Draft>>;
   towns: string[];
@@ -501,7 +720,7 @@ function QuotePanel({
       setNoteSource("");
       return;
     }
-    if (shots.length === 0) {
+    if (shots.length === 0 && !modelOn) {
       const fill = readNote(trimmed, towns);
       if (fill.spaceIds?.some((id) => !FIRST_SPACES.includes(id))) setAllSpaces(true);
       onApplyNote(fill);
@@ -518,6 +737,7 @@ function QuotePanel({
           note: trimmed,
           photos: shots,
           fromVideo,
+          towns,
         });
         fill = result.fill;
         source = result.source;
@@ -547,7 +767,7 @@ function QuotePanel({
     if (note.trim() === "" && shots.length === 0) return;
     const timer = setTimeout(() => void readTheNote(), shots.length > 0 ? 0 : 700);
     return () => clearTimeout(timer);
-  }, [note, shots, fromVideo]);
+  }, [note, shots, fromVideo, modelOn]);
 
   function talk() {
     const speech = window as Window & {
@@ -577,15 +797,15 @@ function QuotePanel({
         if (canSave) onSave();
       }}
     >
+      <button className="text-btn today-back" type="button" onClick={onToday}>
+        Today
+      </button>
       <p className="figure" aria-live="polite">
         {priced.ok ? formatMoney(priced.quote.laborCents) : "—"}
       </p>
       {priced.ok ? (
         <div className="say-block">
           <p className="say">{priced.quote.spoken[0]}</p>
-          <p className="say say-next">{priced.quote.spoken[1]}</p>
-          {promise ? <p className="promise">{promise}</p> : null}
-          {priced.quote.calendarNote ? <p className="promise">{priced.quote.calendarNote}</p> : null}
         </div>
       ) : (
         <p className="warn">{priced.error}</p>
@@ -619,6 +839,9 @@ function QuotePanel({
       </div>
       {reading ? <p className="empty">Reading the room.</p> : null}
       {understood && !reading ? <p className="empty">{understood}</p> : null}
+      {noteSource === "model" && !reading ? (
+        <p className="empty">The model read the room. The price uses your rates.</p>
+      ) : null}
 
       {pickingSpaces ? (
         <div className="space-picks" role="group" aria-label="Space">
@@ -704,6 +927,15 @@ function QuotePanel({
           {saving ? "Saving…" : quoteMark(draft) === savedMark && savedMark !== "" ? "Saved" : "Save"}
         </button>
       </div>
+
+      {priced.ok ? <p className="say say-next">{priced.quote.spoken[1]}</p> : null}
+      {promise || (priced.ok && priced.quote.calendarNote) ? (
+        <details className="fold">
+          <summary>What I'll tell her</summary>
+          {promise ? <p className="promise">{promise}</p> : null}
+          {priced.ok && priced.quote.calendarNote ? <p className="note-line">{priced.quote.calendarNote}</p> : null}
+        </details>
+      ) : null}
 
       <details className="fold">
         <summary>Another kind of visit</summary>
