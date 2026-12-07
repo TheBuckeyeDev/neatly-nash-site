@@ -2215,9 +2215,14 @@ function QuotePanel({
     }
   }
 
-  async function addVideo(list: FileList | null) {
-    const file = list?.[0];
-    if (!file) return;
+  async function addMedia(list: FileList | null) {
+    if (!list || list.length === 0) return;
+    const video = Array.from(list).find((file) => file.type.startsWith("video/"));
+    if (video) await addVideo(video);
+    else await addPhotos(list);
+  }
+
+  async function addVideo(file: File) {
     setReading(true);
     setUnderstood("");
     try {
@@ -2356,42 +2361,50 @@ function QuotePanel({
         {priced.ok ? formatMoney(priced.quote.laborCents) : "—"}
       </p>
       {priced.ok ? (
-        <div className="say-block">
-          <p className="say">{priced.quote.spoken[0]}</p>
-          {priced.quote.paceNote && !draft.tasks ? <p className="note-line">{priced.quote.paceNote}</p> : null}
-        </div>
+        priced.quote.paceNote && !draft.tasks ? (
+          <div className="say-block">
+            <p className="note-line">{priced.quote.paceNote}</p>
+          </div>
+        ) : null
       ) : (
         <p className="warn">{priced.error}</p>
       )}
 
       <div className="row-actions">
         <label className="secondary file-btn">
-          Photo
+          Photo or video
           <input
             type="file"
-            accept="image/*"
-            capture="environment"
-            aria-label="Add a photo"
+            accept="image/*,video/*"
+            multiple
+            aria-label="Add a photo or video"
             onChange={(event) => {
-              void addPhotos(event.target.files);
-              event.target.value = "";
-            }}
-          />
-        </label>
-        <label className="secondary file-btn">
-          Video
-          <input
-            type="file"
-            accept="video/*"
-            capture="environment"
-            aria-label="Add a video"
-            onChange={(event) => {
-              void addVideo(event.target.files);
+              void addMedia(event.target.files);
               event.target.value = "";
             }}
           />
         </label>
       </div>
+      {shots.length > 0 ? (
+        <div className="shots">
+          {shots.map((shot, index) => (
+            <figure key={`${index}-${shot.slice(-12)}`}>
+              <img src={shot} alt={fromVideo ? `Moment ${index + 1} from the video` : `Photo ${index + 1}`} />
+              <button
+                type="button"
+                className="icon"
+                aria-label={`Remove ${fromVideo ? "moment" : "photo"} ${index + 1}`}
+                onClick={() => setShots((current) => current.filter((_, item) => item !== index))}
+              >
+                ×
+              </button>
+            </figure>
+          ))}
+        </div>
+      ) : null}
+      {noteSource === "model" && shots.length > 0 && !reading ? (
+        <p className="empty">{fromVideo ? "Estimated from the video." : "Estimated from the photo."} The price still uses your rates.</p>
+      ) : null}
       {reading ? <p className="empty">Reading the room.</p> : null}
       {understood && !reading ? <p className="empty">{understood}</p> : null}
       {draft.tasks ? (
@@ -2547,17 +2560,6 @@ function QuotePanel({
       <div className="more-block">
       <p className="step-label">Or tell me</p>
       <div className="intake">
-        <label className="secondary file-btn">
-          Video
-          <input
-            type="file"
-            accept="video/*"
-            onChange={(event) => {
-              void addVideo(event.target.files);
-              event.target.value = "";
-            }}
-          />
-        </label>
         {canTalk ? (
           <button className="secondary" type="button" onClick={talk}>
             {listening ? "Listening" : "Say it"}
@@ -2571,18 +2573,18 @@ function QuotePanel({
           enterKeyHint="done"
         />
       </div>
-      {noteSource === "model" && !reading ? <p className="empty">Got it. The price uses your rates.</p> : null}
+      {noteSource === "model" && shots.length === 0 && !reading ? <p className="empty">Got it. The price uses your rates.</p> : null}
       {priced.ok || promise ? (
-        <details className="fold">
-          <summary>What to say</summary>
-          {priced.ok ? <p className="say">{priced.quote.spoken[1]}</p> : null}
+        <section aria-label="What to say">
+          <p className="step-label">What to say</p>
+          {priced.ok ? priced.quote.spoken.map((line) => <p className="say" key={line}>{line}</p>) : null}
           {promise ? <p className="promise">{promise}</p> : null}
           {priced.ok && priced.quote.calendarNote ? <p className="note-line">{priced.quote.calendarNote}</p> : null}
-        </details>
+        </section>
       ) : null}
 
-      <details className="fold">
-        <summary>Another kind of visit</summary>
+      <section aria-label="Kind of visit">
+        <p className="step-label">Kind of visit</p>
         <div className="chips">
           {SERVICES.map((service) => (
             <button
@@ -2595,75 +2597,10 @@ function QuotePanel({
             </button>
           ))}
         </div>
-      </details>
+      </section>
 
-      <details className="fold">
-        <summary>A video, or more photos</summary>
-        <p className="empty">A video under two minutes, or a few photos. The price still uses your rates.</p>
-        <div className="row-actions">
-          <label className="secondary file-btn">
-            Take a photo
-            <input
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={(event) => {
-                void addPhotos(event.target.files);
-                event.target.value = "";
-              }}
-            />
-          </label>
-          <label className="secondary file-btn">
-            Choose a photo
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              onChange={(event) => {
-                void addPhotos(event.target.files);
-                event.target.value = "";
-              }}
-            />
-          </label>
-          <label className="secondary file-btn">
-            Choose a video
-            <input
-              type="file"
-              accept="video/*"
-              onChange={(event) => {
-                void addVideo(event.target.files);
-                event.target.value = "";
-              }}
-            />
-          </label>
-        </div>
-        {shots.length > 0 ? (
-          <div className="shots">
-            {shots.map((shot, index) => (
-              <figure key={`${index}-${shot.slice(-12)}`}>
-                <img src={shot} alt={fromVideo ? `Moment ${index + 1} from the video` : `Photo ${index + 1}`} />
-                <button
-                  type="button"
-                  className="icon"
-                  aria-label={`Remove ${fromVideo ? "moment" : "photo"} ${index + 1}`}
-                  onClick={() => setShots((current) => current.filter((_, item) => item !== index))}
-                >
-                  ×
-                </button>
-              </figure>
-            ))}
-          </div>
-        ) : null}
-        {noteSource === "model" ? (
-          <p className="empty">
-            {fromVideo ? "Estimated from the video." : shots.length > 0 ? "Estimated from the photo." : "Read by the model."} The
-            price still uses your rates.
-          </p>
-        ) : null}
-      </details>
-
-      <details className="fold">
-        <summary>Change the list</summary>
+      <section aria-label="The supply list">
+        <p className="step-label">The supply list</p>
           <p className="empty">Filled from the spaces. Counts are a starting list, and the costs are what you pay.</p>
           <div className="materials">
             {draft.materials.map((line, index) => {
@@ -2756,10 +2693,10 @@ function QuotePanel({
               }}
             />
           </label>
-      </details>
+      </section>
 
-      <details className="fold">
-        <summary>If they say yes</summary>
+      <section aria-label="If they say yes">
+        <p className="step-label">If they say yes</p>
         <div className="grid two">
           <label>
             Town
@@ -2801,7 +2738,7 @@ function QuotePanel({
             />
           </label>
         </div>
-      </details>
+      </section>
 
       {draft.town.trim() === "" ? null : priced.ok
         ? priced.quote.warnings.map((warning) => (
@@ -3087,7 +3024,7 @@ function Clients({
       <h2>Clients</h2>
       <p className="say">{book.count === 0 ? "No one is in the book yet." : `${book.count} in the book. ${formatMoney(book.openCents)} open.`}</p>
       <div className="door-row" role="group" aria-label="Stages">
-        {book.stages.map((item) => (
+        {book.stages.filter((item) => item.count > 0 || stage === item.id).map((item) => (
           <button key={item.id} type="button" aria-pressed={stage === item.id} onClick={() => setStage(stage === item.id ? "" : item.id)}>
             {item.name} {item.count}
           </button>
@@ -3221,21 +3158,21 @@ function BusinessHub({
     <section className="today">
       <h2>The business</h2>
       <div className="home-board">
-        <button className="home-tile" type="button" onClick={() => onOpen("calendar")}>
-          <h3>Calendar</h3>
-          <p>The month</p>
-        </button>
-        <button className="home-tile" type="button" onClick={() => onOpen("thread")}>
-          <h3>Texts and calls</h3>
-          <p>Stay in Sortlight</p>
-        </button>
         <button className="home-tile" type="button" onClick={onBookings}>
           <h3>Bookings</h3>
           <p>{booked} booked</p>
         </button>
+        <button className="home-tile" type="button" onClick={() => onOpen("calendar")}>
+          <h3>Calendar</h3>
+          <p>The month</p>
+        </button>
         <button className="home-tile" type="button" onClick={() => onOpen("invoice")}>
           <h3>Invoices</h3>
           <p>Open a bill</p>
+        </button>
+        <button className="home-tile" type="button" onClick={() => onOpen("thread")}>
+          <h3>Texts and calls</h3>
+          <p>Stay in Sortlight</p>
         </button>
         <button className="home-tile" type="button" onClick={() => onOpen("posts")}>
           <h3>Marketing</h3>
