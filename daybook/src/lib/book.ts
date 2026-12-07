@@ -1,4 +1,4 @@
-// The book Krista carries. Rates and jobs stay in this app, on this phone.
+// The book an organizer carries. Rates, clients, and jobs stay on this phone.
 
 import {
   CONDITIONS,
@@ -20,6 +20,7 @@ import { cleanPeople, ensurePeople, upsertPerson, type Person } from "./clients"
 import { DEFAULT_CONNECTIONS, cleanConnections, connectionProblem, type Connections } from "./connections";
 import { demoMessages, demoShelf, demoWaiting, untouchedDemo, DEMO_SAM } from "./sample";
 import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } from "./records";
+import { cleanClock, clocksInOrder } from "./when";
 
 const STORAGE_KEY = "neatly-nash-daybook";
 
@@ -39,6 +40,8 @@ export type SavedJob = {
   lines: QuoteLine[];
   calendarNote: string | null;
   scheduledOn: string | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
   notes: string;
   laborDays?: number;
   actualDays?: number | null;
@@ -258,6 +261,12 @@ export function openBook(memory: Memory = browserMemory()) {
       const notes = cleanPerson(record.notes, 4000);
       const scheduled = cleanDate(record.scheduledOn);
       if (scheduled && typeof scheduled === "object") return scheduled;
+      const startsAt = cleanClock(record.startsAt);
+      if (startsAt && typeof startsAt === "object") return startsAt;
+      const endsAt = cleanClock(record.endsAt);
+      if (endsAt && typeof endsAt === "object") return endsAt;
+      const order = clocksInOrder(startsAt, endsAt);
+      if (order) return order;
 
       const input = parseQuoteInput(record.input);
       if ("error" in input) return input;
@@ -286,6 +295,8 @@ export function openBook(memory: Memory = browserMemory()) {
         lines: quote.lines,
         calendarNote: quote.calendarNote,
         scheduledOn: scheduled,
+        startsAt,
+        endsAt,
         notes,
         laborDays: quote.laborDays,
         actualDays: previous?.actualDays ?? null,
@@ -329,6 +340,12 @@ export function openBook(memory: Memory = browserMemory()) {
       const notes = record.notes === undefined ? existing.notes : cleanPerson(record.notes, 4000);
       const scheduled = record.scheduledOn === undefined ? existing.scheduledOn : cleanDate(record.scheduledOn);
       if (scheduled && typeof scheduled === "object") return scheduled;
+      const startsAt = record.startsAt === undefined ? existing.startsAt ?? null : cleanClock(record.startsAt);
+      if (startsAt && typeof startsAt === "object") return startsAt;
+      const endsAt = record.endsAt === undefined ? existing.endsAt ?? null : cleanClock(record.endsAt);
+      if (endsAt && typeof endsAt === "object") return endsAt;
+      const order = clocksInOrder(startsAt, endsAt);
+      if (order) return order;
       const actual = record.actualDays === undefined ? existing.actualDays ?? null : cleanQuarterDays(record.actualDays);
       if (actual && typeof actual === "object") return actual;
       const paid = record.paidOn === undefined ? existing.paidOn ?? null : cleanDate(record.paidOn);
@@ -341,6 +358,8 @@ export function openBook(memory: Memory = browserMemory()) {
         notes,
         status: status satisfies JobStatus,
         scheduledOn: scheduled,
+        startsAt,
+        endsAt,
         actualDays: actual,
         onCalendar: record.onCalendar === undefined ? existing.onCalendar === true : record.onCalendar === true,
         paidOn: paid,

@@ -12,10 +12,17 @@ export type Handoff = {
   scheduledOn: string;
   spoken: string[];
   totalCents: number;
+  businessName?: string;
+  startsAt?: string;
+  endsAt?: string;
 };
 
+function businessOf(handoff: Handoff): string {
+  return handoff.businessName?.trim() || "Daybook";
+}
+
 export function mailtoQuote(handoff: Handoff): string {
-  const subject = `Neatly Nash quote for ${handoff.clientName || "you"}`;
+  const subject = `${businessOf(handoff)} quote for ${handoff.clientName || "you"}`;
   const body = quoteBody(handoff);
   const to = handoff.email.trim();
   return `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
@@ -27,38 +34,47 @@ export function smsQuote(handoff: Handoff): string {
   return `sms:${encodeURIComponent(phone)}?body=${encodeURIComponent(body)}`;
 }
 
-export function smsHello(name: string, phone: string): string {
+export function smsHello(name: string, phone: string, business = "Daybook"): string {
   const digits = phone.replace(/[^\d+]/g, "");
   const first = name.trim().split(/\s+/)[0] || "there";
-  return `sms:${encodeURIComponent(digits)}?body=${encodeURIComponent(`Hi ${first}, this is Neatly Nash.`)}`;
+  return `sms:${encodeURIComponent(digits)}?body=${encodeURIComponent(`Hi ${first}, this is ${business}.`)}`;
+}
+
+export function textOnPhone(phone: string, body: string): string | null {
+  const digits = phone.replace(/[^\d+]/g, "");
+  const count = digits.replace(/\D/g, "").length;
+  if (count < 10 || count > 15) return null;
+  return `sms:${encodeURIComponent(digits)}?body=${encodeURIComponent(body)}`;
 }
 
 export function icsForQuote(handoff: Handoff): { filename: string; body: string } | null {
   const day = handoff.scheduledOn.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!day) return null;
   const start = `${day[1]}${day[2]}${day[3]}`;
+  const timed = Boolean(handoff.startsAt && handoff.endsAt);
   const endDate = new Date(Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3]) + 1));
   const end = endDate.toISOString().slice(0, 10).replace(/-/g, "");
+  const clock = (value: string) => value.replace(":", "") + "00";
   const summary = `${handoff.serviceName}${handoff.clientName ? `, ${handoff.clientName}` : ""}`;
   const description = quoteBody(handoff);
   const location = handoff.town.trim();
-  const uid = `daybook-${slug(handoff.clientName)}-${start}@neatlynash.com`;
+  const uid = `daybook-${slug(handoff.clientName)}-${start}@daybook`;
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Neatly Nash//Daybook//EN",
+    "PRODID:-//Daybook//EN",
     "BEGIN:VEVENT",
     `UID:${uid}`,
     `DTSTAMP:${stamp()}`,
-    `DTSTART;VALUE=DATE:${start}`,
-    `DTEND;VALUE=DATE:${end}`,
+    timed ? `DTSTART:${start}T${clock(handoff.startsAt ?? "")}` : `DTSTART;VALUE=DATE:${start}`,
+    timed ? `DTEND:${start}T${clock(handoff.endsAt ?? "")}` : `DTEND;VALUE=DATE:${end}`,
     `SUMMARY:${icsEscape(summary)}`,
     location ? `LOCATION:${icsEscape(location)}` : "",
     `DESCRIPTION:${icsEscape(description)}`,
     "END:VEVENT",
     "END:VCALENDAR",
   ].filter(Boolean);
-  const filename = `neatly-nash-${slug(handoff.clientName) || "quote"}.ics`;
+  const filename = `daybook-${slug(handoff.clientName) || "quote"}.ics`;
   return { filename, body: `${lines.join("\r\n")}\r\n` };
 }
 
