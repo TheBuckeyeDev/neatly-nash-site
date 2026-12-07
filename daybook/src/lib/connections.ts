@@ -207,7 +207,7 @@ export function booksMailto(connections: Connections, handoff: Handoff): string 
   const email = connections.bookkeeperEmail.trim();
   if (!email) return null;
   const who = handoff.clientName.trim() || "A client";
-  const subject = `${handoff.businessName?.trim() || "Daybook"} — ${who}`;
+  const subject = `${handoff.businessName?.trim() || "Sortlight"} — ${who}`;
   return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(quoteText(handoff))}`;
 }
 
@@ -310,7 +310,7 @@ function venmoUrl(handle: string, handoff: Handoff): string | null {
   url.searchParams.set("audience", "private");
   url.searchParams.set("recipients", user);
   url.searchParams.set("amount", dollars(handoff.totalCents));
-  url.searchParams.set("note", `${handoff.businessName?.trim() || "Daybook"}, ${handoff.serviceName}`.slice(0, 200));
+  url.searchParams.set("note", `${handoff.businessName?.trim() || "Sortlight"}, ${handoff.serviceName}`.slice(0, 200));
   return url.toString();
 }
 

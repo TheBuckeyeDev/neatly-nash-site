@@ -1,4 +1,4 @@
-// Optional model. Daybook only calls out when both the address and the key are set,
+// Optional model. Sortlight only calls out when both the address and the key are set,
 // and only over https to a public host. A bad answer is dropped. The note reader still runs.
 
 import { mergeNote, sanitizeModelFill, type NoteFill } from "./note";

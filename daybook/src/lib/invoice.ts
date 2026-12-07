@@ -48,7 +48,7 @@ export function invoiceDocument(job: InvoiceJob, business: string): InvoiceDocum
   const first = job.clientName.trim().split(/\s+/)[0] || "there";
   return {
     number,
-    business: business.trim() || "Daybook",
+    business: business.trim() || "Sortlight",
     billTo: job.clientName,
     town: job.town,
     room,

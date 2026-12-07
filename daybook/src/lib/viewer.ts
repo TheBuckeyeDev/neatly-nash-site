@@ -14,7 +14,7 @@ export async function requireViewer(request: Request): Promise<Viewer | Response
   const identity = await requireIdentity(request);
   if (identity instanceof Response) return identity;
   if (identity.kind !== "person") {
-    return Response.json({ error: "Sign in to use Daybook." }, { status: 403, headers: noStore });
+    return Response.json({ error: "Sign in to use Sortlight." }, { status: 403, headers: noStore });
   }
   return identity as Viewer;
 }

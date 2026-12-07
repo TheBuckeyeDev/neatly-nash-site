@@ -795,7 +795,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     return (
       <main className="app">
         <header className="top">
-          <button className="brand" type="button" aria-label="Neatly Nash Daybook">
+          <button className="brand" type="button" aria-label="Neatly Nash Sortlight">
             <Wordmark />
           </button>
         </header>
@@ -815,7 +815,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   return (
     <main className="app">
       <header className="top">
-        <button className="brand" type="button" onClick={showHome} aria-label="Neatly Nash Daybook, home">
+        <button className="brand" type="button" onClick={showHome} aria-label="Neatly Nash Sortlight, home">
           <Wordmark />
         </button>
         <nav className="tabs" aria-label="Sections">
@@ -912,7 +912,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
         <InvoiceScreen
           jobs={jobs.filter((job) => job.status === "done" || ((job.status === "booked" || job.status === "in_progress") && !job.paidOn))}
           selectedId={invoiceFor}
-          businessName={settings?.businessName ?? "Daybook"}
+          businessName={settings?.businessName ?? "Sortlight"}
           today={localToday()}
           onOpen={(jobId) => setInvoiceFor(jobId || null)}
           onSend={(jobId, text) => {
@@ -1635,7 +1635,7 @@ function handoffOf(job: Job): Handoff {
     scheduledOn: job.scheduledOn ?? "",
     spoken: job.spoken,
     totalCents: job.totalCents,
-    businessName: "Daybook",
+    businessName: "Sortlight",
     startsAt: job.startsAt ?? undefined,
     endsAt: job.endsAt ?? undefined,
   };
@@ -1671,7 +1671,7 @@ function Wordmark() {
     <span className="brand-lockup">
       <span className="neatly word">{letters("neatly")}</span>
       <span className="nash word">{letters("nash")}</span>
-      <span className="daybook word">{letters("daybook")}</span>
+      <span className="daybook word">{letters("Sortlight")}</span>
     </span>
   );
 }
@@ -2770,7 +2770,7 @@ function BusinessHub({
         </button>
         <button className="home-tile" type="button" onClick={() => onOpen("thread")}>
           <h3>Texts and calls</h3>
-          <p>Stay in Daybook</p>
+          <p>Stay in Sortlight</p>
         </button>
         <button className="home-tile" type="button" onClick={onBookings}>
           <h3>Bookings</h3>
@@ -2850,7 +2850,7 @@ function JobsPanel({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "daybook.json";
+    link.download = "sortlight.json";
     link.click();
     URL.revokeObjectURL(url);
     setMessage("A copy of the book downloaded. Keep that file somewhere besides this phone.");
@@ -3117,7 +3117,7 @@ function ToolLinks({
           type="button"
           onClick={() => {
             void navigator.clipboard.writeText(handoff.spoken.join("\n"));
-            setMessage("Copied. The text stays in Daybook.");
+            setMessage("Copied. The text stays in Sortlight.");
           }}
         >
           Copy a text
@@ -3255,7 +3255,7 @@ function ConnectionsPanel({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "daybook-books.csv";
+    link.download = "sortlight-books.csv";
     link.click();
     URL.revokeObjectURL(url);
     setMessage("");
@@ -3270,7 +3270,7 @@ function ConnectionsPanel({
     <form className="panel rates" onSubmit={save}>
       <h2>Connections</h2>
       <p className="lede">
-        Daybook stays where you price the work. These open the other tools with the job already filled in. Nothing signs in, and no password is stored.
+        Sortlight stays where you price the work. These open the other tools with the job already filled in. Nothing signs in, and no password is stored.
       </p>
 
       <section className="connect">

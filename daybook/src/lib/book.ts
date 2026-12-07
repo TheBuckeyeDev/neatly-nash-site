@@ -358,7 +358,7 @@ export function openBook(memory: Memory = browserMemory()) {
       if (!existing) return null;
       const record = body as Record<string, unknown>;
       const status = typeof record.status === "string" ? record.status : existing.status;
-      if (!isJobStatus(status)) return { error: "That status isn't one Daybook uses." };
+      if (!isJobStatus(status)) return { error: "That status isn't one Sortlight uses." };
       const clientName = record.clientName === undefined ? existing.clientName : cleanPerson(record.clientName, 120);
       if (clientName === "") return { error: "The client still needs a name." };
       const phone = record.phone === undefined ? existing.phone : cleanPerson(record.phone, 40);
@@ -416,9 +416,9 @@ export function openBook(memory: Memory = browserMemory()) {
       try {
         parsed = JSON.parse(raw) as unknown;
       } catch {
-        return { error: "That file isn't a Daybook file." };
+        return { error: "That file isn't a Sortlight file." };
       }
-      if (!parsed || typeof parsed !== "object") return { error: "That file isn't a Daybook file." };
+      if (!parsed || typeof parsed !== "object") return { error: "That file isn't a Sortlight file." };
       const body = parsed as { settings?: unknown; jobs?: unknown; connections?: unknown; clients?: unknown };
       const settings = parseSettings(body.settings);
       if ("error" in settings) return settings;

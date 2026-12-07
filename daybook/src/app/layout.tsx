@@ -3,13 +3,13 @@ import { Install } from "../components/install";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Daybook",
+  title: "Sortlight",
   description: "The price for the work, said in the room.",
-  applicationName: "Daybook",
+  applicationName: "Sortlight",
   robots: { index: false, follow: false },
   appleWebApp: {
     capable: true,
-    title: "Daybook",
+    title: "Sortlight",
     statusBarStyle: "default",
   },
 };
