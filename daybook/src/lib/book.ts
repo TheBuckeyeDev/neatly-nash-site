@@ -18,7 +18,7 @@ import {
 } from "./pricing";
 import { cleanPeople, ensurePeople, upsertPerson, type Person } from "./clients";
 import { DEFAULT_CONNECTIONS, cleanConnections, connectionProblem, type Connections } from "./connections";
-import { demoShelf } from "./sample";
+import { demoShelf, untouchedDemo } from "./sample";
 import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } from "./records";
 
 const STORAGE_KEY = "neatly-nash-daybook";
@@ -68,7 +68,15 @@ export function openBook(memory: Memory = browserMemory()) {
       return read(memory);
     },
     plantDemo(today: string): Shelf {
-      if (!memory.getItem(STORAGE_KEY)) write(memory, demoShelf(today));
+      if (!memory.getItem(STORAGE_KEY)) {
+        write(memory, demoShelf(today));
+        return read(memory);
+      }
+      const shelf = read(memory);
+      if (untouchedDemo(shelf)) {
+        const next = demoShelf(today);
+        write(memory, { ...next, settings: shelf.settings, connections: shelf.connections });
+      }
       return read(memory);
     },
     saveSettings(value: unknown): Settings | { error: string } {

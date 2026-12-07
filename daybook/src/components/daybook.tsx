@@ -23,6 +23,8 @@ import {
   type Connections,
 } from "../lib/connections";
 import { planDay, type DayAction, type DayCard } from "../lib/day";
+import type { HomeNext } from "../lib/home";
+import { HomeScreen } from "./home";
 import { icsForQuote, mailtoQuote, smsHello, smsQuote, type Handoff } from "../lib/handoff";
 import { framesFromVideo, shrinkPhoto } from "../lib/frames";
 import { demoShelf, utcToday } from "../lib/sample";
@@ -49,7 +51,7 @@ import {
 } from "../lib/pricing";
 import { JOB_STATUSES } from "../lib/records";
 
-export type Tab = "flat" | "people" | "desk";
+export type Tab = "home" | "flat" | "people" | "desk";
 type Face = "today" | "quote";
 type Desk = "hub" | "book" | "connections" | "rates";
 
@@ -134,7 +136,7 @@ const starter: Draft = {
   ownedCreditCents: 0,
 };
 
-export function Daybook({ initialTab = "flat" }: { initialTab?: Tab }) {
+export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   const [seed] = useState(() => demoShelf(utcToday()));
   const [tab, setTab] = useState<Tab>(initialTab);
   const [face, setFace] = useState<Face>("today");
@@ -149,6 +151,7 @@ export function Daybook({ initialTab = "flat" }: { initialTab?: Tab }) {
   const [draft, setDraft] = useState<Draft>(starter);
   const [banner, setBanner] = useState("");
   const [saving, setSaving] = useState(false);
+  const [fromPhoto, setFromPhoto] = useState(false);
   const [savedMark, setSavedMark] = useState("");
   const [openQuote, setOpenQuote] = useState<{ id: string; name: string } | null>(null);
   const [materialsCustom, setMaterialsCustom] = useState(false);
@@ -220,7 +223,8 @@ export function Daybook({ initialTab = "flat" }: { initialTab?: Tab }) {
     setTab("people");
   }
 
-  function priceARoom(person?: Person) {
+  function priceARoom(person?: Person, photos = false) {
+    setFromPhoto(photos);
     setDraft({
       ...starter,
       clientName: person?.name ?? "",
@@ -238,19 +242,22 @@ export function Daybook({ initialTab = "flat" }: { initialTab?: Tab }) {
   }
 
   const sections = [
+    ["home", "Home"],
     ["flat", "Today"],
     ["people", "Clients"],
     ["desk", "Business"],
   ] as const;
 
   function sectionOn(id: (typeof sections)[number][0]) {
+    if (id === "home") return tab === "home";
     if (id === "people") return tab === "people";
     if (id === "desk") return tab === "desk";
     return tab === "flat" && face === "today";
   }
 
   function pickSection(id: (typeof sections)[number][0]) {
-    if (id === "desk") setTab("desk");
+    if (id === "home") showHome();
+    else if (id === "desk") setTab("desk");
     else if (id === "people") showClients();
     else showToday();
   }
@@ -258,12 +265,130 @@ export function Daybook({ initialTab = "flat" }: { initialTab?: Tab }) {
   function sectionHref(id: (typeof sections)[number][0]) {
     if (id === "people") return "/?tab=clients";
     if (id === "desk") return "/?tab=business";
+    if (id === "flat") return "/?tab=today";
     return "/";
+  }
+
+  function showHome() {
+    setTab("home");
+    setFace("today");
   }
 
   function showToday() {
     setTab("flat");
     setFace("today");
+  }
+
+  function runStep(job: Job, action: DayAction) {
+    const today = localToday();
+    const when = job.scheduledOn || dayAfter(today);
+    if (action === "text") {
+      setBanner(`The text to ${job.clientName} is ready.`);
+      window.location.href = smsQuote(handoffOf(job));
+      return;
+    }
+    if (action === "mail") {
+      setBanner(`The note to ${job.clientName} is ready.`);
+      window.location.href = mailtoQuote(handoffOf(job));
+      return;
+    }
+    const saved =
+      action === "calendar"
+        ? openBook().updateJob(job.id, { onCalendar: true })
+        : action === "pay"
+          ? openBook().updateJob(job.id, { paidOn: today })
+          : action === "done"
+            ? openBook().updateJob(job.id, { status: "done" })
+            : openBook().updateJob(job.id, { status: "booked", scheduledOn: when });
+    if (!saved || "error" in saved) {
+      setBanner(!saved ? "That job isn't in the book." : saved.error);
+      return;
+    }
+    refreshBook();
+    if (action === "done") setBanner(`${job.clientName} is done.`);
+    else if (action === "pay") setBanner(`${job.clientName} paid.`);
+    else if (action === "calendar") {
+      setBanner(`The visit for ${job.clientName} is ready for the calendar.`);
+      const href = googleCalendarUrl(handoffOf(job));
+      if (href) window.location.href = href;
+    } else setBanner(`${job.clientName} is booked for ${spokenDate(saved.job.scheduledOn ?? when)}.`);
+  }
+
+  function runNext(step: HomeNext) {
+    if (step.jobId) {
+      const job = jobs.find((item) => item.id === step.jobId);
+      if (job) runStep(job, step.action);
+      return;
+    }
+    if (!step.clientId) return;
+    if (step.action === "price") {
+      const person = clients.find((item) => item.id === step.clientId);
+      priceARoom(person);
+      return;
+    }
+    callClient(step.clientId);
+  }
+
+  function textClient(clientId: string, body: string) {
+    const person = clients.find((item) => item.id === clientId);
+    if (!person || person.phone.trim() === "") {
+      setBanner("Add a phone number first.");
+      return;
+    }
+    const saved = openBook().saveClient({
+      id: person.id,
+      name: person.name,
+      phone: person.phone,
+      email: person.email,
+      town: person.town,
+      notes: person.notes,
+      source: person.source,
+      reached: true,
+    });
+    if ("error" in saved) {
+      setBanner(saved.error);
+      return;
+    }
+    refreshBook();
+    const phone = person.phone.replace(/[^\d+]/g, "");
+    setBanner(`The text to ${person.name} is ready.`);
+    window.location.href = `sms:${encodeURIComponent(phone)}?body=${encodeURIComponent(body)}`;
+  }
+
+  function callClient(clientId: string) {
+    const person = clients.find((item) => item.id === clientId);
+    if (!person) return;
+    const href = callUrl(person.phone);
+    if (!href) {
+      setBanner("Add a phone number first.");
+      return;
+    }
+    const saved = openBook().saveClient({
+      id: person.id,
+      name: person.name,
+      phone: person.phone,
+      email: person.email,
+      town: person.town,
+      notes: person.notes,
+      source: person.source,
+      reached: true,
+    });
+    if ("error" in saved) {
+      setBanner(saved.error);
+      return;
+    }
+    refreshBook();
+    setBanner(`Calling ${person.name}.`);
+    window.location.href = href;
+  }
+
+  async function copyLine(line: string) {
+    try {
+      await navigator.clipboard.writeText(line);
+      setBanner("Copied.");
+    } catch {
+      setBanner(line);
+    }
   }
 
   const rates = settings ?? { ...DEFAULT_SETTINGS, materialCosts: { ...DEFAULT_SETTINGS.materialCosts } };
@@ -453,6 +578,23 @@ export function Daybook({ initialTab = "flat" }: { initialTab?: Tab }) {
 
       {banner ? <p className="banner">{banner}</p> : null}
 
+      {tab === "home" ? (
+        <HomeScreen
+          jobs={jobs}
+          clients={clients}
+          today={localToday()}
+          onNext={runNext}
+          onText={textClient}
+          onCall={callClient}
+          onPaid={(jobId) => {
+            const job = jobs.find((item) => item.id === jobId);
+            if (job) runStep(job, "pay");
+          }}
+          onEstimate={() => priceARoom(undefined, true)}
+          onCopy={(line) => void copyLine(line)}
+        />
+      ) : null}
+
       {tab === "flat" && face === "today" ? (
         <Today
           jobs={jobs}
@@ -466,7 +608,8 @@ export function Daybook({ initialTab = "flat" }: { initialTab?: Tab }) {
       ) : null}
       {tab === "flat" && face === "quote" ? (
         <QuotePanel
-          onToday={showToday}
+          onToday={fromPhoto ? showHome : showToday}
+          backLabel={fromPhoto ? "Home" : "Today"}
           modelOn={modelOn}
           draft={draft}
           setDraft={setDraft}
@@ -1004,6 +1147,7 @@ function dayAfter(iso: string): string {
 
 function QuotePanel({
   onToday,
+  backLabel = "Today",
   modelOn,
   draft,
   setDraft,
@@ -1022,6 +1166,7 @@ function QuotePanel({
   onUsePrior,
 }: {
   onToday: () => void;
+  backLabel?: string;
   modelOn: boolean;
   draft: Draft;
   setDraft: Dispatch<SetStateAction<Draft>>;
@@ -1223,7 +1368,7 @@ function QuotePanel({
       }}
     >
       <button className="text-btn today-back" type="button" onClick={onToday}>
-        Today
+        {backLabel}
       </button>
       <p className="figure" aria-live="polite">
         {priced.ok ? formatMoney(priced.quote.laborCents) : "—"}
@@ -1246,6 +1391,17 @@ function QuotePanel({
             capture="environment"
             onChange={(event) => {
               void addPhotos(event.target.files);
+              event.target.value = "";
+            }}
+          />
+        </label>
+        <label className="secondary file-btn">
+          Video
+          <input
+            type="file"
+            accept="video/*"
+            onChange={(event) => {
+              void addVideo(event.target.files);
               event.target.value = "";
             }}
           />

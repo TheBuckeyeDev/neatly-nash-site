@@ -34,10 +34,44 @@ test("a first open already has a next step", () => {
 test("sample data is planted once and does not replace her book", () => {
   const book = openBook(memory());
   const planted = book.plantDemo("2026-12-07");
-  assert.equal(planted.clients.length, 3);
-  assert.equal(planted.jobs.length, 2);
+  assert.equal(planted.clients.length, 5);
+  assert.equal(planted.jobs.length, 3);
   assert.equal(book.deleteJob(DEMO_MAYA_JOB), true);
   const again = book.plantDemo("2026-12-07");
-  assert.equal(again.jobs.length, 1);
+  assert.equal(again.jobs.length, 2);
   assert.equal(again.jobs.some((job) => job.clientName === "Jordan Hale"), true);
+  assert.equal(again.jobs.some((job) => job.clientName === "Maya Ellis"), false);
+});
+
+test("the first sample day picks up the rest of the business", () => {
+  const saved = new Map<string, string>();
+  const memory = {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      saved.set(key, value);
+    },
+  };
+  const full = demoShelf("2026-12-07");
+  saved.set(
+    "neatly-nash-daybook",
+    JSON.stringify({
+      settings: full.settings,
+      connections: full.connections,
+      jobs: full.jobs.filter((job) => job.id === DEMO_MAYA_JOB || job.clientName === "Jordan Hale"),
+      clients: full.clients.filter((person) => person.name === "Maya Ellis" || person.name === "Jordan Hale" || person.name === "Sam Reyes"),
+    }),
+  );
+  const book = openBook(memory);
+  const next = book.plantDemo("2026-12-07");
+  assert.equal(next.clients.some((person) => person.name === "Avery Quinn"), true);
+  assert.equal(next.clients.some((person) => person.name === "Drew Patel"), true);
+  const leads = next.clients.map((person) => ({
+    id: person.id,
+    name: person.name,
+    phone: person.phone,
+    town: person.town,
+    from: person.source === "instagram" ? "From Instagram" : "",
+    reached: person.reached,
+  }));
+  assert.equal(planDay(next.jobs, "2026-12-07", leads).next?.clientName, "Maya Ellis");
 });
