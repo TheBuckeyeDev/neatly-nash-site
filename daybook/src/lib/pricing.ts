@@ -117,7 +117,11 @@ export type Settings = {
   donationsSameDay: boolean;
   /** 1 until finished jobs say otherwise. She turns it on from the desk. */
   measuredFactor: number;
+  /** Hours in her working day. The hourly figure is the day rate over these hours; the price is still days × day rate. */
+  hoursPerDay: number;
 };
+
+export const DEFAULT_HOURS_PER_DAY = 8;
 
 export const DEFAULT_SETTINGS: Settings = {
   businessName: "",
@@ -131,6 +135,7 @@ export const DEFAULT_SETTINGS: Settings = {
   comebackIncluded: true,
   donationsSameDay: true,
   measuredFactor: 1,
+  hoursPerDay: DEFAULT_HOURS_PER_DAY,
 };
 
 export type MaterialLine = {

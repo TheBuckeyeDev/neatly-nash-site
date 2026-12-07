@@ -25,6 +25,7 @@ type SettingsRow = {
   service_towns: string;
   comeback_included: boolean;
   donations_same_day: boolean;
+  hours_per_day?: number | string | null;
 };
 
 type JobRow = {
@@ -75,8 +76,9 @@ export async function writeSettings(owner: string, settings: Settings): Promise<
   await sql(
     `insert into settings (
       owner, business_name, day_rate_cents, half_day_minimum, round_to_cents,
-      bin_markup_bps, travel_fee_cents, service_towns, material_costs, comeback_included, donations_same_day, updated_at
-    ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, now())
+      bin_markup_bps, travel_fee_cents, service_towns, material_costs, comeback_included, donations_same_day,
+      hours_per_day, updated_at
+    ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12, now())
     on conflict (owner) do update set
       business_name = excluded.business_name,
       day_rate_cents = excluded.day_rate_cents,
@@ -88,6 +90,7 @@ export async function writeSettings(owner: string, settings: Settings): Promise<
       material_costs = excluded.material_costs,
       comeback_included = excluded.comeback_included,
       donations_same_day = excluded.donations_same_day,
+      hours_per_day = excluded.hours_per_day,
       updated_at = now()`,
     [
       owner,
@@ -101,6 +104,7 @@ export async function writeSettings(owner: string, settings: Settings): Promise<
       JSON.stringify(settings.materialCosts),
       settings.comebackIncluded,
       settings.donationsSameDay,
+      settings.hoursPerDay,
     ],
   );
 }

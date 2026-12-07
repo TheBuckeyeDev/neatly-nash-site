@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { mergeNote } from "./note.ts";
 import { DEFAULT_SETTINGS, priceQuote, suggestMaterials, type QuoteInput, type Settings } from "./pricing.ts";
+import { parseSettings } from "./records.ts";
 import {
+  dayRateFromHourly,
   daysLine,
   hourlyCents,
   keepHerTaps,
@@ -11,6 +13,7 @@ import {
   sightFill,
   startTasks,
   taskMaterials,
+  tasksFromModel,
   tasksFromNote,
   tasksOn,
   toggleTask,
@@ -185,4 +188,41 @@ test("the card sentence names the room, the fullness, and the work", () => {
     scopeSentence(draft({ service: "whole-home", spaceIds: [], rooms: 8 })),
     "The whole house, 8 rooms. A normal amount. Sort, contain, and label.",
   );
+});
+
+test("the hourly figure uses the hours in her day, and editing it sets the day rate", () => {
+  assert.equal(hourlyCents(rates({ hoursPerDay: 6 })), 10000);
+  assert.equal(hourlyCents(rates({ hoursPerDay: 7.5, dayRateCents: 60000 })), 8000);
+  assert.equal(dayRateFromHourly(8000, 8), 64000);
+  assert.equal(dayRateFromHourly(9000, 6), 54000);
+  assert.equal(daysLine({ laborDays: 1.25, laborCents: 75000 }, rates({ hoursPerDay: 6 })), "1.25 days × $600 · $100 an hour");
+});
+
+test("hours in her day change the hourly figure, never the price", () => {
+  const packed = input(draft({ condition: "packed" }));
+  const eight = priceQuote(packed, rates());
+  const six = priceQuote(packed, rates({ hoursPerDay: 6 }));
+  assert.ok(eight.ok && six.ok);
+  if (!eight.ok || !six.ok) return;
+  assert.equal(six.quote.totalCents, eight.quote.totalCents);
+});
+
+test("rates keep a working day between 4 and 12 hours, and an old book starts at 8", () => {
+  const base = { ...rates(), serviceTowns: ["Franklin"] } as Record<string, unknown>;
+  delete base.hoursPerDay;
+  const old = parseSettings(base);
+  assert.ok(!("error" in old));
+  if ("error" in old) return;
+  assert.equal(old.hoursPerDay, 8);
+  const half = parseSettings({ ...base, hoursPerDay: "7.5" });
+  assert.equal("error" in half ? null : half.hoursPerDay, 7.5);
+  assert.equal("error" in parseSettings({ ...base, hoursPerDay: 3 }), true);
+  assert.equal("error" in parseSettings({ ...base, hoursPerDay: 14 }), true);
+  assert.equal("error" in parseSettings({ ...base, hoursPerDay: "lots" }), true);
+});
+
+test("a model's Contain and Label start on, and its Donate is only offered", () => {
+  assert.deepEqual(tasksFromModel(["sort", "label", "donate", "contain"]), { named: ["contain", "label"], offer: ["donate"] });
+  assert.deepEqual(tasksFromModel(undefined), { named: [], offer: [] });
+  assert.deepEqual(startTasks(["contain"], tasksFromModel(["label"]).named, new Set(["label"])), ["contain"]);
 });

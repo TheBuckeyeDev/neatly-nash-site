@@ -16,6 +16,7 @@ import {
   type Settings,
   type SpaceId,
 } from "./pricing";
+import { TASKS, type TaskId } from "./scope";
 
 export type NoteFill = {
   clientName?: string;
@@ -30,6 +31,8 @@ export type NoteFill = {
   ownedCreditCents?: number;
   skipMaterials?: boolean;
   materialQty?: Partial<Record<MaterialId, number>>;
+  /** The work a reading suggests. A suggestion only; her task taps win. */
+  tasks?: TaskId[];
   understood: string;
 };
 
@@ -155,8 +158,9 @@ export function sanitizeModelFill(value: unknown): NoteFill {
     const service = fill.service;
     if (service === "tune-up") {
       if (ids[0]) fill.spaceIds = [ids[0]];
-    } else if (service !== "whole-home" && service !== "move-in" && service !== "dorm" && ids.length > 0) {
-      fill.spaceIds = ids;
+    } else if (service !== "whole-home" && service !== "move-in" && service !== "dorm") {
+      // An empty list is the model saying it isn't sure of the room. That waits for her tap.
+      if (ids.length > 0 || body.spaceIds.length === 0) fill.spaceIds = ids;
     }
   }
   const rooms = Number(body.rooms);
@@ -176,6 +180,11 @@ export function sanitizeModelFill(value: unknown): NoteFill {
     }
     if (Object.keys(qty).length > 0) fill.materialQty = qty;
   }
+  if (Array.isArray(body.tasks)) {
+    const named = new Set(body.tasks);
+    const tasks = TASKS.map((task) => task.id).filter((id) => named.has(id));
+    if (tasks.length > 0) fill.tasks = tasks;
+  }
   const understood = clean(body.understood, 240);
   fill.understood = understood || describe(fill, fill.spaceIds ?? []);
   return fill;
@@ -190,12 +199,14 @@ export function mergeNote(local: NoteFill, model: NoteFill): NoteFill {
   if (model.email) merged.email = model.email;
   if (model.service) merged.service = model.service;
   if (model.spaceIds && model.spaceIds.length > 0) merged.spaceIds = model.spaceIds;
+  else if (model.spaceIds && !local.spaceIds?.length) merged.spaceIds = [];
   if (model.rooms) merged.rooms = model.rooms;
   if (model.condition) merged.condition = model.condition;
   if (model.scheduledOn) merged.scheduledOn = model.scheduledOn;
   if (model.ownedCreditCents) merged.ownedCreditCents = model.ownedCreditCents;
   if (model.skipMaterials) merged.skipMaterials = true;
   if (model.materialQty) merged.materialQty = model.materialQty;
+  if (model.tasks) merged.tasks = model.tasks;
   const modelHasFacts = Boolean(model.service || model.spaceIds?.length || model.clientName || model.town);
   merged.understood = modelHasFacts && model.understood ? model.understood : local.understood;
   return merged;
