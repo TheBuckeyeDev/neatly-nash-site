@@ -41,14 +41,18 @@ import { framesFromVideo, shrinkPhoto } from "../lib/frames";
 import { readSight, samplePixels, type SightSample } from "../lib/sight";
 import {
   DONATE_LINE,
+  HOURS_PER_DAY,
   TASKS,
+  dayRateFromHourly,
   daysLine,
+  hourlyCents,
   keepHerTaps,
   scopeFromSight,
   scopeSentence,
   sightFill,
   startTasks,
   taskMaterials,
+  tasksFromModel,
   tasksFromNote,
   tasksOn,
   toggleTask,
@@ -2044,6 +2048,9 @@ function QuotePanel({
           });
           fill = result.fill;
           source = result.source;
+          const suggested = tasksFromModel(fill.tasks);
+          for (const id of suggested.named) if (!named.includes(id)) named.push(id);
+          for (const id of suggested.offer) if (!offer.includes(id)) offer.push(id);
         } catch (error) {
           if (shots.length > 0) {
             fill = await fromThePicture();
@@ -2058,7 +2065,7 @@ function QuotePanel({
       if (fill.spaceIds?.some((id) => !FIRST_SPACES.includes(id))) setAllSpaces(true);
       onApplyNote(fill);
       if (shots.length > 0) startScope(fromVideo ? "video" : "photo", offer, named, touched.current);
-      else if (named.length > 0) startScope("note", [], named, touched.current);
+      else if (named.length > 0 || offer.length > 0) startScope("note", offer, named, touched.current);
       setUnderstood(shots.length > 0 && source === "note" ? "" : fill.understood);
       setNoteSource(source);
     } catch (error) {
@@ -3606,6 +3613,8 @@ function RatesPanel({
   const [towns, setTowns] = useState(settings.serviceTowns.join("\n"));
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [hourlyText, setHourlyText] = useState<string | null>(null);
+  const hours = draft.hoursPerDay || HOURS_PER_DAY;
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -3650,9 +3659,39 @@ function RatesPanel({
           <input
             inputMode="decimal"
             value={draft.dayRateCents / 100}
-            onChange={(event) => setDraft({ ...draft, dayRateCents: Math.round(Number(event.target.value || 0) * 100) })}
+            onChange={(event) => {
+              setHourlyText(null);
+              setDraft({ ...draft, dayRateCents: Math.round(Number(event.target.value || 0) * 100) });
+            }}
           />
         </label>
+        <label>
+          Hourly
+          <input
+            inputMode="decimal"
+            value={hourlyText ?? String(hourlyCents(draft, hours) / 100)}
+            onChange={(event) => {
+              setHourlyText(event.target.value);
+              const hourly = Math.round(Number(event.target.value || 0) * 100);
+              setDraft({ ...draft, dayRateCents: dayRateFromHourly(hourly, hours) });
+            }}
+            onBlur={() => setHourlyText(null)}
+          />
+        </label>
+        <label>
+          Hours in your day
+          <input
+            inputMode="decimal"
+            value={draft.hoursPerDay}
+            onChange={(event) => {
+              setHourlyText(null);
+              setDraft({ ...draft, hoursPerDay: Number(event.target.value || 0) });
+            }}
+          />
+        </label>
+        <p className="note-line" style={{ gridColumn: "1 / -1", margin: 0 }}>
+          {formatMoney(draft.dayRateCents)} a day is {formatMoney(hourlyCents(draft, hours))} an hour over {hours} hours. A quote is days × your day rate.
+        </p>
         <label>
           Round labor up to
           <select

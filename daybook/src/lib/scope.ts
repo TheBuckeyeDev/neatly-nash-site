@@ -2,6 +2,7 @@
 // It writes into the draft once. Her taps win after that, and priceQuote is still the only price.
 
 import {
+  DEFAULT_HOURS_PER_DAY,
   DONATE_DAYS,
   MATERIALS,
   SPACES,
@@ -37,7 +38,7 @@ export const STARTING_TASKS: readonly KeptTask[] = ["contain", "label"];
 const KEPT_ORDER: readonly KeptTask[] = ["contain", "label", "donate"];
 
 /** A day is 8 hours until she sets her own. */
-export const HOURS_PER_DAY = 8;
+export const HOURS_PER_DAY = DEFAULT_HOURS_PER_DAY;
 
 export type ScopeDraft = Pick<QuoteInput, "service" | "spaceIds" | "rooms" | "condition" | "materials"> & {
   tasks?: KeptTask[];
@@ -96,6 +97,18 @@ export function tasksFromNote(note: string): KeptTask[] {
   if (/\b(label|labels|labeling|labelling)\b/.test(lower)) named.push("label");
   if (/\b(donat\w*|giveaway|give away)\b/.test(lower)) named.push("donate");
   return named;
+}
+
+/**
+ * Tasks a connected model suggested. Contain and Label start on like words in her note.
+ * Donate adds time, so it is only offered; she turns it on.
+ */
+export function tasksFromModel(tasks: readonly TaskId[] | undefined): { named: KeptTask[]; offer: TaskId[] } {
+  const list = tasks ?? [];
+  return {
+    named: KEPT_ORDER.filter((id) => id !== "donate" && list.includes(id)),
+    offer: list.includes("donate") ? ["donate"] : [],
+  };
 }
 
 export function tasksOn(draft: ScopeDraft): TaskId[] {
@@ -200,12 +213,19 @@ function roomPhrase(draft: ScopeDraft): string {
   return capitalize(listOf(names));
 }
 
-export function hourlyCents(settings: Pick<Settings, "dayRateCents">, hoursPerDay = HOURS_PER_DAY): number {
+type DayRate = Pick<Settings, "dayRateCents"> & { hoursPerDay?: number };
+
+export function hourlyCents(settings: DayRate, hoursPerDay = settings.hoursPerDay ?? HOURS_PER_DAY): number {
   return Math.round(settings.dayRateCents / hoursPerDay);
 }
 
+/** She edits the hourly figure; the day rate becomes that hour times the hours in her day. */
+export function dayRateFromHourly(hourly: number, hoursPerDay = HOURS_PER_DAY): number {
+  return Math.round(hourly * hoursPerDay);
+}
+
 /** "1.25 days × $600 · $75 an hour." The days come from priceQuote, the hour from her day rate. */
-export function daysLine(quote: Pick<Quote, "laborDays" | "laborCents">, settings: Pick<Settings, "dayRateCents">): string {
+export function daysLine(quote: Pick<Quote, "laborDays" | "laborCents">, settings: DayRate): string {
   const days = Math.round(quote.laborDays * 100) / 100;
   const unit = days === 1 ? "day" : "days";
   const rounded = quote.laborCents > Math.round(quote.laborDays * settings.dayRateCents) ? ", rounded up" : "";

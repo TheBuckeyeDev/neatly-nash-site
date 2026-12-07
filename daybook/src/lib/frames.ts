@@ -1,5 +1,8 @@
 // A photo is shrunk on the phone before it leaves. A video never leaves:
 // four moments are taken from it and sent as photos of one room.
+// Either way it is redrawn and stripped, so no location or camera details go with it.
+
+import { stripMetadata } from "./metadata";
 
 const MAX_EDGE = 1280;
 const MAX_VIDEO_SECONDS = 120;
@@ -63,7 +66,7 @@ function paint(
   const context = canvas.getContext("2d");
   if (!context) throw new Error("This picture didn't load.");
   draw(context, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", 0.82);
+  return stripMetadata(canvas.toDataURL("image/jpeg", 0.82));
 }
 
 function waitFor(video: HTMLVideoElement, event: "loadedmetadata"): Promise<void> {

@@ -94,3 +94,19 @@ test("an empty note does not invent a job", () => {
   assert.equal(fill.service, undefined);
   assert.match(fill.understood, /couldn't tell the space/);
 });
+
+test("a model's tasks are kept only when they are real tasks, in chip order", () => {
+  const fill = sanitizeModelFill({ service: "reset", spaceIds: ["pantry"], tasks: ["label", "polish", "donate", "sort", 4] });
+  assert.deepEqual(fill.tasks, ["sort", "label", "donate"]);
+  assert.equal(sanitizeModelFill({ tasks: "donate" }).tasks, undefined);
+  assert.equal(sanitizeModelFill({ tasks: [] }).tasks, undefined);
+  assert.deepEqual(mergeNote(readNote("Pantry reset.", towns), fill).tasks, ["sort", "label", "donate"]);
+});
+
+test("a model that isn't sure of the room leaves the rooms empty for her tap", () => {
+  const unsure = sanitizeModelFill({ service: "reset", spaceIds: [], condition: "packed" });
+  assert.deepEqual(unsure.spaceIds, []);
+  assert.deepEqual(mergeNote(readNote("", towns), unsure).spaceIds, []);
+  assert.deepEqual(mergeNote(readNote("Garage reset.", towns), unsure).spaceIds, ["garage"]);
+  assert.equal(sanitizeModelFill({ service: "reset", spaceIds: ["attic"] }).spaceIds, undefined);
+});

@@ -1,6 +1,7 @@
 // Optional model. Sortlight only calls out when both the address and the key are set,
 // and only over https to a public host. A bad answer is dropped. The note reader still runs.
 
+import { stripMetadata } from "./metadata";
 import { mergeNote, sanitizeModelFill, type NoteFill } from "./note";
 
 const TIMEOUT_MS = 12_000;
@@ -12,7 +13,7 @@ export function modelConfigured(): boolean {
   return Boolean(modelUrl() && process.env.DAYBOOK_AI_KEY);
 }
 
-/** Photos are data URLs the phone already shrunk. Anything else is refused. */
+/** Photos are data URLs the phone already shrunk and stripped. Anything else is refused, and metadata is dropped again. */
 export function parsePhotos(value: unknown): { images: string[] } | { error: string } {
   if (value == null) return { images: [] };
   if (!Array.isArray(value)) return { error: "Photos should be a list." };
@@ -25,7 +26,7 @@ export function parsePhotos(value: unknown): { images: string[] } | { error: str
     if (!/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(item)) {
       return { error: "Photos need to be a JPEG, PNG, or WebP." };
     }
-    images.push(item);
+    images.push(stripMetadata(item));
   }
   return { images };
 }
@@ -73,14 +74,7 @@ export async function readWithModel(
         messages: [
           {
             role: "system",
-            content:
-              "You turn a home-organizing walkthrough into JSON. Use only the note and the photos. Do not invent a client, a town, a date, or a dollar price. " +
-              'Reply with JSON only: {"clientName":"","town":"","phone":"","email":"","service":"","spaceIds":[],"rooms":0,"condition":"","scheduledOn":"","ownedCreditCents":0,"skipMaterials":false,"materialQty":{},"understood":""}. ' +
-              "service is reset, weekday-fix, whole-home, move-in, dorm, or tune-up. " +
-              "spaceIds use pantry, closet, kids-closet, playroom, kitchen, garage, mudroom, office, other, drop-zone, laundry, linen, bedroom, lunch. " +
-              "condition is kept-up, typical, no-system, or packed. A full, overflowing room is packed. scheduledOn is YYYY-MM-DD. ownedCreditCents is cents, and only when the note states a dollar amount they already own. " +
-              "materialQty maps bin-small, bin-medium, bin-large, basket, hangers, hooks, dividers, liner, or labels to a count you can actually see. " +
-              "understood is one short sentence about the space.",
+            content: SYSTEM_PROMPT,
           },
           { role: "user", content },
         ],
@@ -91,12 +85,34 @@ export async function readWithModel(
     const answer = payload.choices?.[0]?.message?.content;
     if (!answer) return null;
     const parsed = JSON.parse(stripFence(answer)) as unknown;
-    return mergeNote(local, sanitizeModelFill(parsed));
+    return fillFromModel(local, parsed, images.length > 0);
   } catch {
     return null;
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** What the model is told. Her rate, her clients, and street addresses are never in it. */
+export const SYSTEM_PROMPT =
+  "You turn a home-organizing walkthrough into JSON. Use only the note and the photos. Do not invent a client, a town, a date, or a dollar price. " +
+  "Do not invent a room you cannot see; leave spaceIds empty when unsure. " +
+  'Reply with JSON only: {"clientName":"","town":"","phone":"","email":"","service":"","spaceIds":[],"rooms":0,"condition":"","scheduledOn":"","ownedCreditCents":0,"skipMaterials":false,"materialQty":{},"tasks":[],"understood":""}. ' +
+  "service is reset, weekday-fix, whole-home, move-in, dorm, or tune-up. " +
+  "spaceIds use pantry, closet, kids-closet, playroom, kitchen, garage, mudroom, office, other, drop-zone, laundry, linen, bedroom, lunch. " +
+  "condition is kept-up, typical, no-system, or packed. A full, overflowing room is packed. scheduledOn is YYYY-MM-DD. ownedCreditCents is cents, and only when the note states a dollar amount they already own. " +
+  "materialQty maps bin-small, bin-medium, bin-large, basket, hangers, hooks, dividers, liner, or labels to a count you can actually see. " +
+  "tasks lists the work the space needs from sort, contain, hang, label, unpack, donate, and tune-up. Donate only when you can see a lot to let go of. " +
+  "understood is one short sentence about the space.";
+
+/**
+ * The model's answer, checked and merged over the note. Empty rooms from a photo mean "not sure"
+ * and wait for her tap; a note alone with no room leaves her rooms as they are.
+ */
+export function fillFromModel(local: NoteFill, answer: unknown, fromPicture: boolean): NoteFill {
+  const merged = mergeNote(local, sanitizeModelFill(answer));
+  if (!fromPicture && merged.spaceIds?.length === 0) delete merged.spaceIds;
+  return merged;
 }
 
 function modelUrl(): string | null {

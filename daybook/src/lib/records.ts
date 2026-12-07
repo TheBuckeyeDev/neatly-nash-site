@@ -1,5 +1,5 @@
 import { clientBusinessName } from "./handoff";
-import { DEFAULT_SETTINGS, MATERIALS, defaultMaterialCosts, type Settings } from "./pricing";
+import { DEFAULT_HOURS_PER_DAY, DEFAULT_SETTINGS, MATERIALS, defaultMaterialCosts, type Settings } from "./pricing";
 
 export function parseSettings(value: unknown): Settings | { error: string } {
   if (!value || typeof value !== "object") return { error: "Rates were empty." };
@@ -11,6 +11,9 @@ export function parseSettings(value: unknown): Settings | { error: string } {
   if (dayRateCents < 10000 || dayRateCents > 500000) {
     return { error: "The day rate should be between $100 and $5,000." };
   }
+
+  const hoursPerDay = hoursOrDefault(body.hoursPerDay);
+  if (hoursPerDay === null) return { error: "A working day should be between 4 and 12 hours." };
 
   const roundToCents = whole(body.roundToCents);
   if (![0, 100, 500, 2500].includes(roundToCents)) {
@@ -44,7 +47,16 @@ export function parseSettings(value: unknown): Settings | { error: string } {
     comebackIncluded: Boolean(body.comebackIncluded),
     donationsSameDay: Boolean(body.donationsSameDay),
     measuredFactor: paceOrDefault(body.measuredFactor),
+    hoursPerDay,
   };
+}
+
+/** Missing means 8. Anything else has to be a real working day, in half hours. */
+function hoursOrDefault(value: unknown): number | null {
+  if (value === undefined || value === null || value === "") return DEFAULT_HOURS_PER_DAY;
+  const hours = Math.round(Number(value) * 2) / 2;
+  if (!Number.isFinite(hours) || hours < 4 || hours > 12) return null;
+  return hours;
 }
 
 function paceOrDefault(value: unknown): number {
@@ -65,6 +77,7 @@ export function settingsFromRow(row: {
   comeback_included: boolean;
   donations_same_day: boolean;
   material_costs?: string;
+  hours_per_day?: number | string | null;
 } | undefined): Settings {
   if (!row) {
     return {
@@ -92,6 +105,7 @@ export function settingsFromRow(row: {
     comebackIncluded: row.comeback_included,
     donationsSameDay: row.donations_same_day,
     measuredFactor: 1,
+    hoursPerDay: hoursOrDefault(row.hours_per_day) ?? DEFAULT_HOURS_PER_DAY,
   };
 }
 
