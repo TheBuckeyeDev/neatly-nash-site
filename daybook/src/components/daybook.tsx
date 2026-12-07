@@ -39,6 +39,9 @@ import { deskPosts } from "../lib/posts";
 import { HomeScreen } from "./home";
 import { TuneUpCard } from "./tuneup";
 import { clientBusinessName, icsForQuote, mailtoQuote, smsHello, smsQuote, type Handoff } from "../lib/handoff";
+import { CaptureScreen, DraftCard, type CaptureSave } from "./capture";
+import { RANGE_LABEL, estimateFill, isOpen, rangeLine, rangeText, requestScope, type Request } from "../lib/capture";
+import { openPhotos } from "../lib/photo";
 import { spokenSpan } from "../lib/when";
 import { framesFromVideo, shrinkPhoto } from "../lib/frames";
 import { readSight, samplePixels, type SightSample } from "../lib/sight";
@@ -96,7 +99,7 @@ import { longDate } from "../lib/tuneup";
 export type Tab = "home" | "flat" | "people" | "desk";
 type Face = "today" | "quote";
 type Desk = "hub" | "book" | "connections" | "rates";
-type Tool = "calendar" | "thread" | "invoice" | "reviews" | "posts" | "team" | "ledger" | "estimate";
+type Tool = "calendar" | "thread" | "invoice" | "reviews" | "posts" | "team" | "ledger" | "estimate" | "capture";
 
 type Job = {
   id: string;
@@ -210,6 +213,9 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   const [waiting, setWaiting] = useState<BookMessage[]>([]);
   const [crew, setCrew] = useState<CrewMember[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [requests, setRequests] = useState<Request[]>([]);
+  const [captureFor, setCaptureFor] = useState<string | null>(null);
+  const [pricingRequest, setPricingRequest] = useState<Request | null>(null);
   const [signedIn, setSignedIn] = useState<string | null>(null);
   const [returnTo, setReturnTo] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -252,6 +258,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     setPosted(shelf.posted);
     setCrew(shelf.crew);
     setExpenses(shelf.expenses);
+    setRequests(shelf.requests);
     setSignedIn(shelf.signedIn);
     setReady(true);
   }, []);
@@ -356,7 +363,79 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     setPosted(shelf.posted);
     setCrew(shelf.crew);
     setExpenses(shelf.expenses);
+    setRequests(shelf.requests);
     setSignedIn(shelf.signedIn);
+  }
+
+  function openCapture(clientId: string | null) {
+    setCaptureFor(clientId);
+    setTool("capture");
+  }
+
+  function saveCapture(capture: CaptureSave) {
+    const photos = openPhotos();
+    const imageIds: string[] = [];
+    for (const shot of capture.photos) {
+      const kept = photos.keep(shot);
+      if ("error" in kept) {
+        photos.drop(imageIds);
+        setBanner(kept.error);
+        return;
+      }
+      imageIds.push(kept.id);
+    }
+    const { photos: _sent, ...fields } = capture;
+    void _sent;
+    const saved = openBook().saveRequest({ ...fields, imageIds });
+    if ("error" in saved) {
+      photos.drop(imageIds);
+      setBanner(saved.error);
+      return;
+    }
+    const person = clients.find((item) => item.id === saved.request.clientId);
+    refreshBook();
+    setTool(null);
+    setCaptureFor(null);
+    setTab("home");
+    setBanner(
+      person && saved.request.draft
+        ? `${person.name.split(" ")[0]}'s photos are on their record. About ${rangeLine(saved.request.draft)}, firm after the walkthrough.`
+        : "Saved. Tie it to a client from Home.",
+    );
+  }
+
+  function startFromRequest(request: Request) {
+    const person = clients.find((item) => item.id === request.clientId);
+    if (!person || !request.draft) {
+      setBanner("Tie the photos to a client first.");
+      return;
+    }
+    setTool(null);
+    startFromFill(person, estimateFill(request));
+    setDraft((current) => ({ ...current, notes: "Estimated from their photos.", tasks: requestScope(request).tasks }));
+    setFromPhoto(true);
+    setPricingRequest(request);
+  }
+
+  function draftStep(requestId: string, step: "start" | "text" | "drop" | { tie: string }) {
+    const request = requests.find((item) => item.id === requestId);
+    if (!request) return;
+    if (step === "start") {
+      startFromRequest(request);
+      return;
+    }
+    if (step === "text") {
+      const person = clients.find((item) => item.id === request.clientId);
+      if (person && request.draft) textClient(person.id, rangeText(person.name, request.draft, rates));
+      return;
+    }
+    const saved = openBook().updateRequest(requestId, step === "drop" ? { status: "dropped" } : { clientId: step.tie });
+    if (saved && "error" in saved) setBanner(saved.error);
+    else if (step === "drop") {
+      openPhotos().drop(request.imageIds);
+      setBanner("Dismissed.");
+    }
+    refreshBook();
   }
 
   function signAs(memberId: string | null) {
@@ -606,7 +685,9 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     if (!step.clientId) return;
     if (step.action === "price") {
       const person = clients.find((item) => item.id === step.clientId);
-      priceARoom(person);
+      const sent = requests.find((item) => isOpen(item) && item.draft && item.clientId === step.clientId);
+      if (sent) startFromRequest(sent);
+      else priceARoom(person);
       return;
     }
     callClient(step.clientId);
@@ -793,6 +874,13 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
         openQuote && openQuote.name.toLowerCase() === draft.clientName.trim().toLowerCase() ? openQuote.id : null,
       );
       if ("error" in saved) throw new Error(saved.error);
+      const fromThem = pricingRequest && pricingRequest.clientId === saved.job.clientId ? pricingRequest : null;
+      if (fromThem) openBook().updateRequest(fromThem.id, { status: "priced", jobId: saved.job.id });
+      if (fromThem && photos.length === 0) {
+        const kept = openPhotos();
+        photos = fromThem.imageIds.map((id) => kept.get(id)).filter((url): url is string => Boolean(url));
+      }
+      setPricingRequest(null);
       remember(
         "estimate",
         saved.job.clientName,
@@ -1036,6 +1124,19 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           }}
         />
       ) : null}
+      {tool === "capture" ? (
+        <CaptureScreen
+          key={captureFor ?? "new"}
+          people={visibleClients}
+          jobs={jobs}
+          settings={rates}
+          modelOn={modelOn}
+          presetClientId={captureFor}
+          onSave={saveCapture}
+          onBack={goBack}
+          onHome={showHome}
+        />
+      ) : null}
       {tool === "thread" ? (
         <ThreadScreen
           people={clients}
@@ -1082,6 +1183,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           onEnd={endCall}
           onHome={showHome}
           onBack={goBack}
+          onPhotos={openCapture}
         />
       ) : null}
       {tool === "invoice" ? (
@@ -1266,6 +1368,9 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           }}
           onSwitch={() => signAs(null)}
           onName={clientBusinessName(settings.businessName) ? undefined : openRates}
+          requests={requests}
+          onCapture={() => openCapture(null)}
+          onDraft={draftStep}
         />
       ) : null}
 
@@ -1315,6 +1420,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           onUsePrior={() => {
             if (offerPrior) startFrom(offerPrior);
           }}
+          fromRequest={pricingRequest ? { offer: requestScope(pricingRequest).offer } : null}
         />
       ) : null}
       {tool === null && tab === "people" ? (
@@ -1338,6 +1444,9 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
             else textClient(person.id, `Hi ${person.name.split(" ")[0]}, I can help with that. What day works?`);
           }}
           connections={connections}
+          requests={requests}
+          onPhotos={(person) => openCapture(person.id)}
+          onDraft={draftStep}
         />
       ) : null}
       {tool === null && tab === "desk" ? (
@@ -1962,6 +2071,7 @@ function QuotePanel({
   savedMark,
   prior,
   onUsePrior,
+  fromRequest = null,
 }: {
   onToday: () => void;
   onHome: () => void;
@@ -1983,6 +2093,8 @@ function QuotePanel({
   savedMark: string;
   prior: Job | null;
   onUsePrior: () => void;
+  /** Set when the estimate starts from photos a client sent. Their scope is a guess, so a reading here may still refine it. */
+  fromRequest?: { offer: TaskId[] } | null;
 }) {
   const [nameHint, setNameHint] = useState("");
   const roomsOnly = draft.service === "whole-home" || draft.service === "move-in";
@@ -1994,12 +2106,18 @@ function QuotePanel({
   const [fromVideo, setFromVideo] = useState(false);
   const [reading, setReading] = useState(false);
   const [understood, setUnderstood] = useState("");
-  const [read, setRead] = useState<{ from: "photo" | "video" | "note"; offer: TaskId[] } | null>(null);
+  const [read, setRead] = useState<{ from: "photo" | "video" | "note" | "client"; offer: TaskId[] } | null>(
+    fromRequest ? { from: "client", offer: fromRequest.offer } : null,
+  );
   const touched = useRef(
-    new Set<"rooms" | "condition" | TaskId>([
-      ...(draft.service !== "reset" || draft.spaceIds.join(",") !== starter.spaceIds.join(",") ? (["rooms"] as const) : []),
-      ...(draft.condition !== starter.condition ? (["condition"] as const) : []),
-    ]),
+    new Set<"rooms" | "condition" | TaskId>(
+      fromRequest
+        ? []
+        : [
+            ...(draft.service !== "reset" || draft.spaceIds.join(",") !== starter.spaceIds.join(",") ? (["rooms"] as const) : []),
+            ...(draft.condition !== starter.condition ? (["condition"] as const) : []),
+          ],
+    ),
   );
   const [noteSource, setNoteSource] = useState<"note" | "model" | "">("");
   const [allSpaces, setAllSpaces] = useState(false);
@@ -2267,7 +2385,15 @@ function QuotePanel({
       {draft.tasks ? (
         <section aria-label="What Sortlight sees" style={{ marginBottom: 10 }}>
           <p className="step-label">
-            {read?.from === "video" ? "From the video" : read?.from === "photo" ? "From the photo" : read ? "From what you said" : "The work"}
+            {read?.from === "client"
+              ? RANGE_LABEL
+              : read?.from === "video"
+                ? "From the video"
+                : read?.from === "photo"
+                  ? "From the photo"
+                  : read
+                    ? "From what you said"
+                    : "The work"}
           </p>
           <p className="say">{scopeSentence(draft)}</p>
           <div className="chips" role="group" aria-label="The work" style={{ marginTop: 12 }}>
@@ -2704,6 +2830,9 @@ function Clients({
   onDone,
   onReach,
   connections,
+  requests,
+  onPhotos,
+  onDraft,
 }: {
   clients: Person[];
   jobs: Job[];
@@ -2721,6 +2850,9 @@ function Clients({
   onReach: (person: Person, kind: "text" | "call") => void;
   connections: Connections;
   steps: QuoteSteps;
+  requests: Request[];
+  onPhotos: (person: Person) => void;
+  onDraft: (requestId: string, step: "start" | "text" | "drop") => void;
 }) {
   const today = localToday();
   const [query, setQuery] = useState("");
@@ -2845,7 +2977,25 @@ function Clients({
           <button className="primary" type="button" onClick={() => onQuote(open.person)}>
             Price a room
           </button>
+          <button className="secondary" type="button" onClick={() => onPhotos(open.person)}>
+            Their photos
+          </button>
         </div>
+        {requests
+          .filter((request) => request.clientId === open.person.id && isOpen(request) && request.draft)
+          .map((request) => (
+            <DraftCard
+              key={request.id}
+              name={open.person.name}
+              line={`${request.body || (request.imageIds.length === 1 ? "1 photo" : `${request.imageIds.length} photos`)} · ${spokenDate(request.at.slice(0, 10))}`}
+              range={request.draft ? `About ${rangeLine(request.draft)}` : ""}
+              people={null}
+              onStart={() => onDraft(request.id, "start")}
+              onText={() => onDraft(request.id, "text")}
+              onTie={() => undefined}
+              onDrop={() => onDraft(request.id, "drop")}
+            />
+          ))}
         {lead && plan.next ? (
           <DayRow
             card={plan.next}
@@ -2899,6 +3049,23 @@ function Clients({
             <strong>{formatMoney(job.totalCents)}</strong>
           </article>
         ))}
+        {requests.some((request) => request.clientId === open.person.id && !(isOpen(request) && request.draft)) ? (
+          <>
+            <p className="step-label">What they sent</p>
+            <ul className="biz">
+              {requests
+                .filter((request) => request.clientId === open.person.id && !(isOpen(request) && request.draft))
+                .map((request) => (
+                  <li key={request.id}>
+                    <p>
+                      {request.body || request.understood || "Photos"} · {spokenDate(request.at.slice(0, 10))} ·{" "}
+                      {request.status === "priced" ? "Priced" : request.status === "dropped" ? "Dismissed" : "Tied"}
+                    </p>
+                  </li>
+                ))}
+            </ul>
+          </>
+        ) : null}
       </section>
     );
   }

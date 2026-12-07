@@ -25,6 +25,7 @@ import { billedCents, cleanRun, runFromMaterials, spentCents, type ProductRun } 
 import { demoCrew, demoExpenses, demoMessages, demoShelf, demoWaiting, untouchedDemo, DEMO_SAM } from "./sample";
 import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } from "./records";
 import { cleanClock, clocksInOrder } from "./when";
+import { cleanRequests, newRequest, type Request, type RequestStatus } from "./capture";
 
 const STORAGE_KEY = "neatly-nash-daybook";
 
@@ -103,6 +104,7 @@ type Shelf = {
   posted: string[];
   crew: CrewMember[];
   expenses: Expense[];
+  requests: Request[];
   signedIn: string | null;
 };
 
@@ -126,6 +128,7 @@ export function openBook(memory: Memory = browserMemory()) {
           posted: [],
           crew: demoCrew(),
           expenses: demoExpenses(today),
+          requests: [],
           signedIn: null,
         });
         return read(memory);
@@ -146,6 +149,7 @@ export function openBook(memory: Memory = browserMemory()) {
           posted: shelf.posted,
           crew: shelf.crew.length > 0 ? shelf.crew : demoCrew(),
           expenses: shelf.expenses.length > 0 ? shelf.expenses : demoExpenses(today),
+          requests: shelf.requests,
           signedIn: shelf.signedIn,
         });
         return read(memory);
@@ -462,6 +466,7 @@ export function openBook(memory: Memory = browserMemory()) {
         posted: cleanPosted((body as { posted?: unknown }).posted),
         crew: cleanCrew((body as { crew?: unknown }).crew),
         expenses: cleanExpenses((body as { expenses?: unknown }).expenses),
+        requests: cleanRequests((body as { requests?: unknown }).requests),
         signedIn: cleanMember((body as { signedIn?: unknown }).signedIn),
       });
       return { jobs: jobs.length };
@@ -519,6 +524,41 @@ export function openBook(memory: Memory = browserMemory()) {
       write(memory, shelf);
       return { expense };
     },
+    /** A request is tied only when she confirmed the person, and only to someone in the book. */
+    saveRequest(value: unknown): { request: Request } | { error: string } {
+      const request = newRequest(value, crypto.randomUUID(), new Date().toISOString());
+      if ("error" in request) return request;
+      const shelf = read(memory);
+      if (request.clientId && !shelf.clients.some((person) => person.id === request.clientId)) {
+        return { error: "That client isn't in the book." };
+      }
+      if (request.jobId && !shelf.jobs.some((job) => job.id === request.jobId)) request.jobId = null;
+      request.status = request.clientId ? "tied" : "captured";
+      shelf.requests = [request, ...shelf.requests].slice(0, 100);
+      write(memory, shelf);
+      return { request };
+    },
+    updateRequest(
+      id: string,
+      patch: { clientId?: string | null; jobId?: string | null; status?: RequestStatus },
+    ): { request: Request } | { error: string } | null {
+      const shelf = read(memory);
+      const index = shelf.requests.findIndex((item) => item.id === id);
+      const existing = shelf.requests[index];
+      if (!existing) return null;
+      const clientId = patch.clientId === undefined ? existing.clientId : patch.clientId;
+      if (clientId && !shelf.clients.some((person) => person.id === clientId)) return { error: "That client isn't in the book." };
+      const jobId = patch.jobId === undefined ? existing.jobId : patch.jobId;
+      if (jobId && !shelf.jobs.some((job) => job.id === jobId)) return { error: "That job isn't in the book." };
+      let status = patch.status ?? (clientId ? (existing.status === "captured" ? "tied" : existing.status) : "captured");
+      if (status !== "dropped" && status !== "captured" && !clientId) return { error: "Tie it to a client first." };
+      if (status === "priced" && !jobId) return { error: "Save the estimate first." };
+      if (status === "captured" && clientId) status = "tied";
+      const request: Request = { ...existing, clientId, jobId, status };
+      shelf.requests[index] = request;
+      write(memory, shelf);
+      return { request };
+    },
     signIn(memberId: string | null): Shelf {
       const shelf = read(memory);
       shelf.signedIn = memberId && shelf.crew.some((member) => member.id === memberId) ? memberId : null;
@@ -564,6 +604,7 @@ function read(memory: Memory): Shelf {
       posted?: unknown;
       crew?: unknown;
       expenses?: unknown;
+      requests?: unknown;
       signedIn?: unknown;
     };
     const settings = parseSettings(parsed.settings);
@@ -579,6 +620,7 @@ function read(memory: Memory): Shelf {
       posted: cleanPosted(parsed.posted),
       crew: cleanCrew(parsed.crew),
       expenses: cleanExpenses(parsed.expenses),
+      requests: cleanRequests(parsed.requests),
       signedIn: cleanMember(parsed.signedIn),
     };
   } catch {
@@ -598,6 +640,7 @@ function emptyShelf(): Shelf {
     posted: [],
     crew: cleanCrew(undefined),
     expenses: [],
+    requests: [],
     signedIn: null,
   };
 }

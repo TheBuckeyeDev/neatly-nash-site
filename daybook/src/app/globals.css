@@ -949,3 +949,37 @@ button.client-row p { margin: 4px 0 0; color: var(--muted); }
   color: var(--bark);
 }
 .gate-people button:hover { background: #fff; }
+
+.draft-card {
+  display: grid;
+  gap: 4px;
+  background: var(--paper);
+  border: 1px solid var(--tan);
+  border-radius: 22px;
+  padding: 16px;
+}
+.draft-card .step-label { margin: 0; color: var(--tan-eyebrow); }
+.draft-card .note-line { margin: 0; }
+.draft-range {
+  margin: 2px 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 2rem;
+  font-variant-numeric: lining-nums;
+  color: var(--bark);
+}
+.draft-card .text-row { align-items: center; margin-top: 6px; }
+.capture-shots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.capture-shot { display: grid; gap: 2px; }
+.capture-shot img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); }
+.capture-shot .text-btn { padding: 4px 0; font-size: 0.85rem; }
+.capture-note { display: grid; gap: 4px; margin-top: 8px; }
+.capture-note textarea {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  padding: 8px 0;
+  resize: vertical;
+}
+.capture-who { display: grid; gap: 4px; }
+.capture-who select, .draft-card select { padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }

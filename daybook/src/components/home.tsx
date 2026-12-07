@@ -3,6 +3,8 @@
 import type { BookMessage, FeedItem } from "../lib/book";
 import { commandCenter, type HomeCommand, type HomeJob, type HomeNext, type HomeRecord } from "../lib/home";
 import type { Person } from "../lib/clients";
+import type { Request } from "../lib/capture";
+import { DraftCard } from "./capture";
 
 export function HomeScreen({
   jobs,
@@ -20,6 +22,9 @@ export function HomeScreen({
   report,
   onSwitch,
   onName,
+  requests = [],
+  onCapture,
+  onDraft,
 }: {
   jobs: HomeJob[];
   clients: Person[];
@@ -41,8 +46,11 @@ export function HomeScreen({
   onSwitch?: () => void;
   /** Set while her business has no name. Clients would otherwise see a quote with no name on it. */
   onName?: () => void;
+  requests?: Request[];
+  onCapture?: () => void;
+  onDraft?: (requestId: string, step: "start" | "text" | "drop" | { tie: string }) => void;
 }) {
-  const desk: HomeCommand = commandCenter(jobs, clients, today, feed, messages);
+  const desk: HomeCommand = commandCenter(jobs, clients, today, feed, messages, requests);
   return (
     <section className="home">
       <div className="back-row">
@@ -96,6 +104,20 @@ export function HomeScreen({
         </article>
       )}
 
+      {desk.drafts.map((draft) => (
+        <DraftCard
+          key={draft.id}
+          name={draft.name}
+          line={draft.line}
+          range={draft.range}
+          people={draft.clientId ? null : clients}
+          onStart={() => onDraft?.(draft.id, "start")}
+          onText={() => onDraft?.(draft.id, "text")}
+          onTie={(clientId) => onDraft?.(draft.id, { tie: clientId })}
+          onDrop={() => onDraft?.(draft.id, "drop")}
+        />
+      ))}
+
       <p className="book-due">Due {desk.due}</p>
       <div className="book">
         {desk.book.map((row) => (
@@ -109,6 +131,11 @@ export function HomeScreen({
         ))}
       </div>
       <div className="door-row">
+        {onCapture ? (
+          <button type="button" onClick={onCapture}>
+            Capture
+          </button>
+        ) : null}
         <button type="button" onClick={() => (waiting > 0 ? onCheck() : onOpen("thread", desk.inbox[0]?.clientId))}>
           {waiting > 0 ? `Texts ${waiting}` : "Texts"}
         </button>
