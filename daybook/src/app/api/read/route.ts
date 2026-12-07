@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   if (note === "" && photos.images.length === 0) return json({ error: "Add a photo, a video, or a note first." }, 400);
   if (photos.images.length > 0 && !modelConfigured()) {
     const which = fromVideo ? "A video" : "A photo";
-    return json({ error: `${which} estimate needs the model connected. You can still tap the room.` }, 400);
+    return json({ error: `I can't read a ${fromVideo ? "video" : "photo"} yet. Type what you saw, or tap the room.` }, 400);
   }
 
   const settings = await readSettings(ownerKey(viewer));
