@@ -11,9 +11,11 @@ import {
   MATERIALS,
   SERVICES,
   SPACES,
+  clientPromise,
   defaultSpaces,
   formatDays,
   formatMoney,
+  paceFromJobs,
   priceQuote,
   suggestMaterials,
   type ConditionId,
@@ -25,7 +27,8 @@ import {
 } from "../lib/pricing";
 import { JOB_STATUSES } from "../lib/records";
 
-type Tab = "quote" | "jobs" | "rates";
+type Tab = "flat" | "desk";
+type Desk = "book" | "rates";
 
 type Job = {
   id: string;
@@ -44,6 +47,8 @@ type Job = {
   calendarNote: string | null;
   scheduledOn: string | null;
   notes: string;
+  laborDays?: number;
+  actualDays?: number | null;
 };
 
 type Draft = {
@@ -61,6 +66,8 @@ type Draft = {
   ownedCreditCents: number;
 };
 
+const FIRST_SPACES: SpaceId[] = ["pantry", "closet", "kids-closet", "playroom", "kitchen", "garage"];
+
 const starter: Draft = {
   clientName: "",
   phone: "",
@@ -77,16 +84,23 @@ const starter: Draft = {
 };
 
 export function Daybook() {
-  const [tab, setTab] = useState<Tab>("quote");
+  const [tab, setTab] = useState<Tab>("flat");
+  const [desk, setDesk] = useState<Desk>("book");
   const [settings, setSettings] = useState<Settings | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [draft, setDraft] = useState<Draft>(starter);
   const [banner, setBanner] = useState("");
   const [nativeApp, setNativeApp] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savedMark, setSavedMark] = useState("");
+  const [openQuote, setOpenQuote] = useState<{ id: string; name: string } | null>(null);
   const [materialsCustom, setMaterialsCustom] = useState(false);
   const holdSuggestion = useRef(false);
   const spaceKey = `${draft.service}|${draft.spaceIds.join(",")}|${draft.rooms}`;
+
+  useEffect(() => {
+    if (savedMark !== "" && quoteMark(draft) !== savedMark) setBanner("");
+  }, [draft, savedMark]);
 
   useEffect(() => {
     const shelf = openBook().load();
@@ -127,18 +141,22 @@ export function Daybook() {
     setSaving(true);
     setBanner("");
     try {
-      const saved = openBook().saveJob({
-        clientName: draft.clientName,
-        phone: draft.phone,
-        email: draft.email,
-        notes: draft.notes,
-        scheduledOn: draft.scheduledOn,
-        input,
-      });
+      const saved = openBook().saveJob(
+        {
+          clientName: draft.clientName,
+          phone: draft.phone,
+          email: draft.email,
+          notes: draft.notes,
+          scheduledOn: draft.scheduledOn,
+          input,
+        },
+        openQuote && openQuote.name.toLowerCase() === draft.clientName.trim().toLowerCase() ? openQuote.id : null,
+      );
       if ("error" in saved) throw new Error(saved.error);
       setJobs((current) => [saved.job, ...current.filter((job) => job.id !== saved.job.id)]);
-      setTab("jobs");
-      setBanner(`Saved ${saved.job.clientName} at ${formatMoney(saved.job.laborCents)} for the job.`);
+      setOpenQuote({ id: saved.job.id, name: saved.job.clientName });
+      setSavedMark(quoteMark(draft));
+      setBanner(`Saved. ${formatMoney(saved.job.laborCents)}.`);
     } catch (error) {
       setBanner(error instanceof Error ? error.message : "The quote didn't save.");
     } finally {
@@ -185,23 +203,22 @@ export function Daybook() {
             <span className="neatly">neatly</span>
             <span className="nash">nash</span>
           </h1>
-          <p className="brand-mark">Daybook</p>
-          <p className="lede">A flat price for the work, materials kept separate, and every job in one book.</p>
+          <p className="brand-mark">Flat</p>
+          {tab === "desk" ? <p className="lede">The book, the rates, and how long the work actually took.</p> : null}
           <p className="install-hint">
-            {nativeApp ? "Daybook is on this phone. The book stays here." : "Add Daybook to your home screen to open it like an app."}
+            {nativeApp ? "Flat is on this phone. The book stays here." : "Add Flat to your home screen to open it like an app."}
           </p>
         </div>
         <nav className="tabs" aria-label="Sections">
           {(
             [
-              ["quote", "Quote"],
-              ["jobs", "Jobs"],
-              ["rates", "Rates"],
+              ["flat", "Flat"],
+              ["desk", "Desk"],
             ] as const
           ).map(([id, label]) => (
             <button key={id} type="button" aria-selected={tab === id} onClick={() => setTab(id)}>
               {label}
-              {id === "jobs" ? ` ${jobs.length}` : ""}
+              {id === "desk" ? ` ${jobs.length}` : ""}
             </button>
           ))}
         </nav>
@@ -209,7 +226,7 @@ export function Daybook() {
 
       {banner ? <p className="banner">{banner}</p> : null}
 
-      {tab === "quote" ? (
+      {tab === "flat" ? (
         <QuotePanel
           draft={draft}
           setDraft={setDraft}
@@ -225,22 +242,56 @@ export function Daybook() {
             setDraft((current) => ({ ...current, materials: suggestion }));
           }}
           onApplyNote={applyNote}
+          promise={clientPromise(rates)}
+          savedMark={savedMark}
         />
       ) : null}
-      {tab === "jobs" ? <JobsPanel jobs={jobs} setJobs={setJobs} /> : null}
-      {tab === "rates" && settings ? <RatesPanel settings={settings} setSettings={setSettings} /> : null}
-      {tab === "rates" && !settings ? <p className="empty">Loading rates…</p> : null}
+      {tab === "desk" ? (
+        <div className="desk">
+          <div className="chips" role="tablist" aria-label="Desk">
+            <button type="button" aria-pressed={desk === "book"} onClick={() => setDesk("book")}>
+              The book
+            </button>
+            <button type="button" aria-pressed={desk === "rates"} onClick={() => setDesk("rates")}>
+              Rates
+            </button>
+          </div>
+          {desk === "book" ? (
+            <JobsPanel
+              jobs={jobs}
+              setJobs={setJobs}
+              onImported={() => {
+                const shelf = openBook().load();
+                setSettings(shelf.settings);
+                setJobs(shelf.jobs);
+                setBanner("The book is back on this phone.");
+              }}
+              onUsePace={(factor) => {
+                if (!settings) return;
+                const next = { ...settings, measuredFactor: factor };
+                const saved = openBook().saveSettings(next);
+                if ("error" in saved) {
+                  setBanner(saved.error);
+                  return;
+                }
+                setSettings(saved);
+                setBanner("The next quote uses how long the finished jobs took.");
+              }}
+            />
+          ) : null}
+          {desk === "rates" && settings ? <RatesPanel settings={settings} setSettings={setSettings} /> : null}
+        </div>
+      ) : null}
       <nav className="tabbar" aria-label="Sections">
         {(
           [
-            ["quote", "Quote"],
-            ["jobs", "Jobs"],
-            ["rates", "Rates"],
+            ["flat", "Flat"],
+            ["desk", "Desk"],
           ] as const
         ).map(([id, label]) => (
           <button key={id} type="button" aria-selected={tab === id} onClick={() => setTab(id)}>
-            {label}
-            {id === "jobs" ? ` ${jobs.length}` : ""}
+              {label}
+              {id === "desk" ? ` ${jobs.length}` : ""}
           </button>
         ))}
       </nav>
@@ -260,6 +311,8 @@ function QuotePanel({
   onEditMaterials,
   onUseSuggestion,
   onApplyNote,
+  promise,
+  savedMark,
 }: {
   draft: Draft;
   setDraft: Dispatch<SetStateAction<Draft>>;
@@ -272,17 +325,22 @@ function QuotePanel({
   onEditMaterials: () => void;
   onUseSuggestion: () => void;
   onApplyNote: (fill: NoteFill) => void;
+  promise: string;
+  savedMark: string;
 }) {
   const roomsOnly = draft.service === "whole-home" || draft.service === "move-in";
   const fixedVisit = draft.service === "dorm";
-  const canSave = priced.ok && draft.clientName.trim() !== "" && !saving;
-  const labor = priced.ok ? priced.quote.laborCents : 0;
+  const pickingSpaces = !roomsOnly && !fixedVisit;
+  const canSave = priced.ok && draft.clientName.trim() !== "" && !saving && quoteMark(draft) !== savedMark;
   const [note, setNote] = useState("");
-  const [photos, setPhotos] = useState<string[]>([]);
   const [reading, setReading] = useState(false);
   const [understood, setUnderstood] = useState("");
   const [noteSource, setNoteSource] = useState<"note" | "model" | "">("");
-  const [modelReady, setModelReady] = useState(false);
+  const [allSpaces, setAllSpaces] = useState(false);
+  const shownSpaces =
+    allSpaces || draft.spaceIds.some((id) => !FIRST_SPACES.includes(id))
+      ? SPACES
+      : SPACES.filter((space) => FIRST_SPACES.includes(space.id));
 
   function setService(service: ServiceId) {
     setDraft((current) => ({ ...current, service, spaceIds: defaultSpaces(service) }));
@@ -291,83 +349,62 @@ function QuotePanel({
   function toggleSpace(id: SpaceId) {
     setDraft((current) => {
       const has = current.spaceIds.includes(id);
-      const spaceIds =
-        current.service === "reset"
-          ? [id]
-          : has
-            ? current.spaceIds.filter((space) => space !== id)
-            : [...current.spaceIds, id];
-      return { ...current, spaceIds };
+      const spaceIds = has ? current.spaceIds.filter((space) => space !== id) : [...current.spaceIds, id];
+      return { ...current, service: "weekday-fix", spaceIds: spaceIds.length > 0 ? spaceIds : [id] };
     });
   }
 
-  useEffect(() => {
-    if (isNativeApp()) return;
-    void getJson<{ model: boolean }>("/api/read")
-      .then((body) => setModelReady(body.model))
-      .catch(() => setModelReady(false));
-  }, []);
-
-  async function addPhotos(list: FileList | null) {
-    if (!list || list.length === 0) return;
-    const next: string[] = [];
-    for (const file of Array.from(list)) {
-      if (photos.length + next.length >= 4) break;
-      next.push(await shrinkPhoto(file));
+  function chooseSpace(id: SpaceId) {
+    if (draft.service === "weekday-fix") {
+      toggleSpace(id);
+      return;
     }
-    setPhotos((current) => [...current, ...next].slice(0, 4));
+    setDraft({ ...draft, service: draft.service === "tune-up" ? "tune-up" : "reset", spaceIds: [id] });
+  }
+
+  function setMany(many: boolean) {
+    setDraft((current) => {
+      if (many) {
+        return {
+          ...current,
+          service: "weekday-fix",
+          spaceIds: current.spaceIds.length > 0 ? current.spaceIds : defaultSpaces("weekday-fix"),
+        };
+      }
+      return { ...current, service: "reset", spaceIds: [current.spaceIds[0] ?? "pantry"] };
+    });
   }
 
   async function copyQuote() {
     if (!priced.ok) return;
-    await navigator.clipboard.writeText(priced.quote.spoken.join("\n"));
+    const lines = promise ? [...priced.quote.spoken, promise] : priced.quote.spoken;
+    await navigator.clipboard.writeText(lines.join("\n"));
   }
 
   async function readTheNote() {
     const trimmed = note.trim();
-    if (trimmed === "" && photos.length === 0) {
-      setUnderstood("Add a photo or paste a note first.");
+    if (trimmed === "") {
+      setUnderstood("Paste what she sent.");
       setNoteSource("");
       return;
     }
-    if (isNativeApp() || (photos.length > 0 && !modelReady)) {
-      if (photos.length > 0 && trimmed === "") {
-        setUnderstood(
-          isNativeApp()
-            ? "This phone prices from what you type. The photo stays here."
-            : "A photo needs the model connected. A written note can still be priced on this phone.",
-        );
-        setNoteSource("");
-        return;
-      }
-      if (photos.length > 0 && !modelReady) {
-        const fill = readNote(trimmed, towns);
-        onApplyNote(fill);
-        setUnderstood(`${fill.understood} The photo stays on this phone.`);
-        setNoteSource("note");
-        return;
-      }
-      if (isNativeApp()) {
-        const fill = readNote(trimmed, towns);
-        onApplyNote(fill);
-        setUnderstood(fill.understood);
-        setNoteSource("note");
-        return;
-      }
+    if (isNativeApp()) {
+      const fill = readNote(trimmed, towns);
+      onApplyNote(fill);
+      setUnderstood(fill.understood);
+      setNoteSource("note");
+      return;
     }
     setReading(true);
     try {
       let fill: NoteFill;
       let source: "note" | "model" = "note";
       try {
-        const result = await sendJson<{ fill: NoteFill; source: "note" | "model" }>("/api/read", {
-          note: trimmed,
-          photos,
-        });
+        const result = await sendJson<{ fill: NoteFill; source: "note" | "model" }>("/api/read", { note: trimmed });
         fill = result.fill;
         source = result.source;
       } catch (error) {
-        if (!(error instanceof TypeError) || photos.length > 0) throw error;
+        if (!(error instanceof TypeError)) throw error;
         fill = readNote(trimmed, towns);
       }
       onApplyNote(fill);
@@ -382,207 +419,136 @@ function QuotePanel({
   }
 
   return (
-    <div className="quote-layout">
-      <form
-        className="panel form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (canSave) onSave();
-        }}
-      >
-        <section className="section">
-          <h2>From a photo or a note</h2>
-          <p className="empty">
-            {modelReady
-              ? "Take a photo of the space, or paste what you saw. The model reads it, then the same price rules run."
-              : "Paste what you saw and this phone prices it. A photo is read only when the model is connected."}
-          </p>
-          <div className="row-actions">
-            <label className="secondary file-btn">
-              Take a photo
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={(event) => {
-                  void addPhotos(event.target.files);
-                  event.target.value = "";
-                }}
-              />
-            </label>
-            <label className="secondary file-btn">
-              Choose a photo
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={(event) => {
-                  void addPhotos(event.target.files);
-                  event.target.value = "";
-                }}
-              />
-            </label>
-          </div>
-          {photos.length > 0 ? (
-            <div className="shots">
-              {photos.map((photo, index) => (
-                <figure key={photo.slice(-24) + index}>
-                  <img src={photo} alt={`Space photo ${index + 1}`} />
-                  <button
-                    type="button"
-                    className="icon"
-                    aria-label={`Remove photo ${index + 1}`}
-                    onClick={() => setPhotos((current) => current.filter((_, i) => i !== index))}
-                  >
-                    ×
-                  </button>
-                </figure>
-              ))}
-            </div>
-          ) : null}
-          <textarea
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            placeholder="Sarah in Franklin. Pantry is packed. She already owns about $20 of bins."
-            aria-label="Walkthrough note"
-          />
-          <div className="row-actions">
-            <button className="secondary" type="button" disabled={reading} onClick={() => void readTheNote()}>
-              {reading ? "Reading…" : photos.length > 0 ? "Read the photo" : "Read the note"}
+    <form
+      className="stage"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canSave) onSave();
+      }}
+    >
+      <p className="figure" aria-live="polite">
+        {priced.ok ? formatMoney(priced.quote.laborCents) : "—"}
+      </p>
+      {priced.ok ? (
+        <div className="say-block">
+          <p className="say">{priced.quote.spoken[0]}</p>
+          <p className="say say-next">{priced.quote.spoken[1]}</p>
+          {promise ? <p className="promise">{promise}</p> : null}
+          {priced.quote.calendarNote ? <p className="promise">{priced.quote.calendarNote}</p> : null}
+          <button className="text-btn" type="button" onClick={() => void copyQuote()}>
+            Copy what to say
+          </button>
+        </div>
+      ) : (
+        <p className="warn">{priced.error}</p>
+      )}
+
+      {pickingSpaces ? (
+        <div className="space-picks" role="group" aria-label="Space">
+          {shownSpaces.map((space) => (
+            <button
+              key={space.id}
+              type="button"
+              aria-pressed={draft.spaceIds.includes(space.id)}
+              onClick={() => chooseSpace(space.id)}
+            >
+              {space.id === "kitchen" ? "Kitchen" : space.name}
             </button>
-          </div>
-          {understood ? <p className="note">{understood}</p> : null}
-          {noteSource === "model" ? <p className="empty">Read by the model. The price still uses your rates.</p> : null}
-          {noteSource === "note" ? <p className="empty">Read from the note. Nothing was sent out.</p> : null}
-        </section>
+          ))}
+        </div>
+      ) : null}
+      {pickingSpaces ? (
+        <div className="text-row">
+          {shownSpaces.length < SPACES.length ? (
+            <button className="text-btn" type="button" onClick={() => setAllSpaces(true)}>
+              More rooms
+            </button>
+          ) : null}
+          <button className="text-btn" type="button" onClick={() => setMany(draft.service !== "weekday-fix")}>
+            {draft.service === "weekday-fix" ? "One space" : "More than one space"}
+          </button>
+        </div>
+      ) : null}
 
-        <section className="section">
-          <h2>Who</h2>
-          <div className="grid two">
-            <label>
-              Client
-              <input
-                value={draft.clientName}
-                onChange={(event) => setDraft({ ...draft, clientName: event.target.value })}
-                placeholder="First and last"
-                autoComplete="name"
-              />
-            </label>
-            <label>
-              Town
-              <input
-                value={draft.town}
-                list="towns"
-                onChange={(event) => setDraft({ ...draft, town: event.target.value })}
-                placeholder="Mount Juliet"
-              />
-              <datalist id="towns">
-                {towns.map((town) => (
-                  <option key={town} value={town} />
-                ))}
-              </datalist>
-            </label>
-            <label>
-              Phone
-              <input
-                value={draft.phone}
-                onChange={(event) => setDraft({ ...draft, phone: event.target.value })}
-                autoComplete="tel"
-              />
-            </label>
-            <label>
-              Email
-              <input
-                type="email"
-                value={draft.email}
-                onChange={(event) => setDraft({ ...draft, email: event.target.value })}
-                autoComplete="email"
-              />
-            </label>
-          </div>
-        </section>
+      {roomsOnly ? (
+        <div className="stepper visit-step">
+          <button type="button" onClick={() => setDraft({ ...draft, rooms: Math.max(1, draft.rooms - 1) })} aria-label="Fewer rooms">
+            −
+          </button>
+          <strong>{draft.rooms}</strong>
+          <button type="button" onClick={() => setDraft({ ...draft, rooms: Math.min(20, draft.rooms + 1) })} aria-label="More rooms">
+            +
+          </button>
+          <span>rooms</span>
+        </div>
+      ) : null}
+      {fixedVisit ? <p className="promise">Closet, desk, and storage.</p> : null}
 
-        <section className="section">
-          <h2>Service</h2>
-          <div className="chips">
-            {SERVICES.map((service) => (
-              <button
-                key={service.id}
-                type="button"
-                aria-pressed={draft.service === service.id}
-                onClick={() => setService(service.id)}
-              >
-                {service.name}
-              </button>
-            ))}
-          </div>
-        </section>
+      <div className="fullness" role="group" aria-label="How full it is">
+        {CONDITIONS.map((condition) => (
+          <button
+            key={condition.id}
+            type="button"
+            aria-pressed={draft.condition === condition.id}
+            onClick={() => setDraft({ ...draft, condition: condition.id })}
+          >
+            {condition.name}
+          </button>
+        ))}
+      </div>
 
-        {roomsOnly ? (
-          <section className="section">
-            <h2>Rooms</h2>
-            <div className="stepper">
-              <button type="button" onClick={() => setDraft({ ...draft, rooms: Math.max(1, draft.rooms - 1) })} aria-label="Fewer rooms">
-                −
-              </button>
-              <strong>{draft.rooms}</strong>
-              <button type="button" onClick={() => setDraft({ ...draft, rooms: Math.min(20, draft.rooms + 1) })} aria-label="More rooms">
-                +
-              </button>
-              <span>at three quarters of a labor day each</span>
-            </div>
-          </section>
-        ) : null}
+      <div className="commit">
+        <label className="name-line">
+          <span className="sr">Her name</span>
+          <input
+            value={draft.clientName}
+            onChange={(event) => setDraft({ ...draft, clientName: event.target.value })}
+            placeholder="Her name"
+            autoComplete="name"
+          />
+        </label>
+        <button className="primary save-figure" type="submit" disabled={!canSave}>
+          {saving ? "Saving…" : quoteMark(draft) === savedMark && savedMark !== "" ? "Saved" : "Save"}
+        </button>
+      </div>
 
-        {fixedVisit ? (
-          <section className="section">
-            <h2>Included</h2>
-            <p>Closet, desk, and storage. Condition can push it to a day and a half, and no further.</p>
-          </section>
-        ) : null}
+      <details className="fold">
+        <summary>Another kind of visit</summary>
+        <div className="chips">
+          {SERVICES.map((service) => (
+            <button
+              key={service.id}
+              type="button"
+              aria-pressed={draft.service === service.id}
+              onClick={() => setService(service.id)}
+            >
+              {service.name}
+            </button>
+          ))}
+        </div>
+      </details>
 
-        {!roomsOnly && !fixedVisit ? (
-          <section className="section">
-            <h2>{draft.service === "tune-up" ? "Which space" : "Spaces"}</h2>
-            <div className="space-list">
-              {SPACES.map((space) => (
-                <label key={space.id}>
-                  <input
-                    type={draft.service === "reset" || draft.service === "tune-up" ? "radio" : "checkbox"}
-                    name="space"
-                    checked={draft.spaceIds.includes(space.id)}
-                    onChange={() => toggleSpace(space.id)}
-                  />
-                  <span>
-                    {space.name}
-                    {draft.service === "tune-up" ? "" : ` · ${formatDays(space.days)}`}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </section>
-        ) : null}
+      <details className="fold">
+        <summary>Paste what she sent</summary>
+        <textarea
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          placeholder="Sarah in Franklin. Pantry is packed."
+          aria-label="Walkthrough note"
+        />
+        <div className="row-actions">
+          <button className="secondary" type="button" disabled={reading} onClick={() => void readTheNote()}>
+            {reading ? "Reading…" : "Read it"}
+          </button>
+        </div>
+        {understood ? <p className="note">{understood}</p> : null}
+        {noteSource === "model" ? <p className="empty">Read by the model. The price still uses your rates.</p> : null}
+        {noteSource === "note" ? <p className="empty">Read from the note. Nothing was sent out.</p> : null}
+        
+      </details>
 
-        <section className="section">
-          <h2>How full it is</h2>
-          <div className="condition">
-            {CONDITIONS.map((condition) => (
-              <label key={condition.id}>
-                <input
-                  type="radio"
-                  name="condition"
-                  checked={draft.condition === condition.id}
-                  onChange={() => setDraft({ ...draft, condition: condition.id })}
-                />
-                <strong>{condition.name}</strong>
-                <small>{condition.detail}</small>
-              </label>
-            ))}
-          </div>
-        </section>
-
-        <section className="section">
-          <h2>Materials</h2>
+      <details className="fold">
+        <summary>Change the list</summary>
           <p className="empty">Filled from the spaces. Counts are a starting list, and the costs are what you pay.</p>
           <div className="materials">
             {draft.materials.map((line, index) => {
@@ -675,110 +641,89 @@ function QuotePanel({
               }}
             />
           </label>
-        </section>
+      </details>
 
-        <section className="section">
-          <h2>For the book</h2>
-          <div className="grid two">
-            <label>
-              Date
-              <input
-                type="date"
-                value={draft.scheduledOn}
-                onChange={(event) => setDraft({ ...draft, scheduledOn: event.target.value })}
-              />
-            </label>
-            <label>
-              Notes
-              <input
-                value={draft.notes}
-                onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
-                placeholder="School hours, where to start"
-              />
-            </label>
-          </div>
-        </section>
-      </form>
-
-      <aside className="panel result" aria-live="polite">
-        <h2>The job</h2>
-        {priced.ok ? (
-          <>
-            <p className="price">{formatMoney(priced.quote.laborCents)}</p>
-            <p className="price-caption">{formatDays(priced.quote.laborDays)}</p>
-            <div className="money-rows">
-              <div>
-                <span>Materials</span>
-                <span>{formatMoney(priced.quote.materialsCents)}</span>
-              </div>
-              <div>
-                <span>Travel</span>
-                <span>{formatMoney(priced.quote.travelCents)}</span>
-              </div>
-              <div className="total">
-                <span>Client pays</span>
-                <span>{formatMoney(priced.quote.totalCents)}</span>
-              </div>
-            </div>
-            <ol className="spoken">
-              {priced.quote.spoken.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ol>
-            {priced.quote.calendarNote ? <p className="note">{priced.quote.calendarNote}</p> : null}
-            {priced.quote.warnings.map((warning) => (
-              <p className="warn" key={warning}>
-                {warning}
-              </p>
-            ))}
-            <ul className="lines">
-              {priced.quote.lines.map((line) => (
-                <li key={`${line.label}-${line.detail}`}>
-                  <strong>{line.label}</strong>
-                  {line.detail ? ` — ${line.detail}` : ""}
-                </li>
-              ))}
-            </ul>
-            <div className="row-actions">
-              <button className="primary" type="button" disabled={!canSave} onClick={onSave}>
-                {saving ? "Saving…" : "Save to the book"}
-              </button>
-              <button className="secondary" type="button" onClick={() => void copyQuote()}>
-                Copy what to say
-              </button>
-            </div>
-            <ToolLinks
-              handoff={{
-                clientName: draft.clientName.trim(),
-                email: draft.email,
-                phone: draft.phone,
-                town: draft.town,
-                serviceName: SERVICES.find((service) => service.id === draft.service)?.name ?? "The job",
-                scheduledOn: draft.scheduledOn,
-                spoken: priced.quote.spoken,
-                totalCents: priced.quote.totalCents,
-              }}
+      <details className="fold">
+        <summary>After she says yes</summary>
+        <div className="grid two">
+          <label>
+            Town
+            <input
+              value={draft.town}
+              list="towns"
+              onChange={(event) => setDraft({ ...draft, town: event.target.value })}
+              placeholder="Mount Juliet"
             />
-          </>
-        ) : (
-          <p className="warn">{priced.error}</p>
-        )}
-      </aside>
-
-      <div className="savebar">
-        <div>
-          <div>The job</div>
-          <strong>{priced.ok ? formatMoney(labor) : "—"}</strong>
+            <datalist id="towns">
+              {towns.map((town) => (
+                <option key={town} value={town} />
+              ))}
+            </datalist>
+          </label>
+          <label>
+            Phone
+            <input value={draft.phone} onChange={(event) => setDraft({ ...draft, phone: event.target.value })} autoComplete="tel" />
+          </label>
+          <label>
+            Email
+            <input
+              type="email"
+              value={draft.email}
+              onChange={(event) => setDraft({ ...draft, email: event.target.value })}
+              autoComplete="email"
+            />
+          </label>
+          <label>
+            Date
+            <input type="date" value={draft.scheduledOn} onChange={(event) => setDraft({ ...draft, scheduledOn: event.target.value })} />
+          </label>
+          <label>
+            Notes
+            <input
+              value={draft.notes}
+              onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
+              placeholder="School hours, where to start"
+            />
+          </label>
         </div>
-        <button className="primary" type="button" disabled={!canSave} onClick={onSave}>
-          Save
-        </button>
-      </div>
-    </div>
+        {priced.ok ? (
+          <ToolLinks
+            handoff={{
+              clientName: draft.clientName.trim(),
+              email: draft.email,
+              phone: draft.phone,
+              town: draft.town,
+              serviceName: SERVICES.find((service) => service.id === draft.service)?.name ?? "The job",
+              scheduledOn: draft.scheduledOn,
+              spoken: promise ? [...priced.quote.spoken, promise] : priced.quote.spoken,
+              totalCents: priced.quote.totalCents,
+            }}
+          />
+        ) : null}
+      </details>
+
+      {draft.town.trim() === "" ? null : priced.ok
+        ? priced.quote.warnings.map((warning) => (
+            <p className="warn" key={warning}>
+              {warning}
+            </p>
+          ))
+        : null}
+    </form>
   );
 }
 
-function JobsPanel({ jobs, setJobs }: { jobs: Job[]; setJobs: Dispatch<SetStateAction<Job[]>> }) {
+function JobsPanel({
+  jobs,
+  setJobs,
+  onUsePace,
+  onImported,
+}: {
+  jobs: Job[];
+  setJobs: Dispatch<SetStateAction<Job[]>>;
+  onUsePace: (factor: number) => void;
+  onImported: () => void;
+}) {
   const [open, setOpen] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const newest = jobs[0]?.id ?? null;
@@ -799,6 +744,17 @@ function JobsPanel({ jobs, setJobs }: { jobs: Job[]; setJobs: Dispatch<SetStateA
     }
   }
 
+  function downloadBook() {
+    const blob = new Blob([openBook().exportJson()], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "flat-book.json";
+    link.click();
+    URL.revokeObjectURL(url);
+    setMessage("A copy of the book downloaded. Keep that file somewhere besides this phone.");
+  }
+
   async function remove(job: Job) {
     if (!window.confirm(`Remove ${job.clientName} from the book? The price stays gone.`)) return;
     if (!openBook().deleteJob(job.id)) {
@@ -811,6 +767,32 @@ function JobsPanel({ jobs, setJobs }: { jobs: Job[]; setJobs: Dispatch<SetStateA
   return (
     <section className="panel jobs">
       <h2>The book</h2>
+      <Pace jobs={jobs} onUsePace={onUsePace} />
+      <div className="row-actions">
+        <button className="secondary" type="button" onClick={downloadBook}>
+          Keep a copy
+        </button>
+        <label className="secondary file-btn">
+          Bring a copy back
+          <input
+            type="file"
+            accept="application/json"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (!file) return;
+              void file.text().then((raw) => {
+                const brought = openBook().importJson(raw);
+                if ("error" in brought) {
+                  setMessage(brought.error);
+                  return;
+                }
+                onImported();
+              });
+            }}
+          />
+        </label>
+      </div>
       <div className="pipeline">
         {JOB_STATUSES.map((status) => (
           <span key={status.id}>
@@ -861,6 +843,26 @@ function JobsPanel({ jobs, setJobs }: { jobs: Job[]; setJobs: Dispatch<SetStateA
                     />
                   </label>
                 </div>
+                {job.status === "done" || job.status === "tune_up" ? (
+                  <div className="stepper visit-step">
+                    <button
+                      type="button"
+                      aria-label="Shorter than that"
+                      onClick={() => void patch(job.id, { actualDays: Math.max(0.25, (job.actualDays ?? job.laborDays ?? 1) - 0.25) })}
+                    >
+                      −
+                    </button>
+                    <strong>{typeof job.actualDays === "number" ? formatDays(job.actualDays) : "—"}</strong>
+                    <button
+                      type="button"
+                      aria-label="Longer than that"
+                      onClick={() => void patch(job.id, { actualDays: Math.min(20, (job.actualDays ?? job.laborDays ?? 1) + 0.25) })}
+                    >
+                      +
+                    </button>
+                    <span>it took{typeof job.laborDays === "number" ? `, quoted at ${formatDays(job.laborDays)}` : ""}</span>
+                  </div>
+                ) : null}
                 <label style={{ marginTop: 12 }}>
                   Notes
                   <textarea
@@ -1131,28 +1133,44 @@ function changeMaterialQty(
   }));
 }
 
-async function shrinkPhoto(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const max = 1280;
-  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  const context = canvas.getContext("2d");
-  if (!context) {
-    bitmap.close();
-    throw new Error("This photo didn't load.");
-  }
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return canvas.toDataURL("image/jpeg", 0.82);
+function quoteMark(draft: Draft): string {
+  return JSON.stringify({
+    clientName: draft.clientName.trim(),
+    service: draft.service,
+    spaceIds: draft.spaceIds,
+    rooms: draft.rooms,
+    condition: draft.condition,
+    town: draft.town.trim(),
+    materials: draft.materials,
+    ownedCreditCents: draft.ownedCreditCents,
+    scheduledOn: draft.scheduledOn,
+    notes: draft.notes,
+    phone: draft.phone,
+    email: draft.email,
+  });
 }
 
-async function getJson<T>(url: string): Promise<T> {
-  const response = await fetch(url, { headers: { accept: "application/json" } });
-  const body = (await response.json().catch(() => null)) as { error?: string } | null;
-  if (!response.ok) throw new Error(body?.error ?? "Daybook couldn't load.");
-  return body as T;
+function Pace({ jobs, onUsePace }: { jobs: Job[]; onUsePace: (factor: number) => void }) {
+  const pace = paceFromJobs(jobs);
+  const counted = jobs.filter(
+    (job) => typeof job.actualDays === "number" && typeof job.laborDays === "number" && job.laborDays > 0,
+  ).length;
+  if (pace === null) return <p className="empty">When a job is done, enter how long it took.</p>;
+  const remaining = 3 - counted;
+  return (
+    <p className="promise">
+      Finished work took {pace}× the quote.{" "}
+      {counted >= 3 ? (
+        <button className="text-btn" type="button" onClick={() => onUsePace(pace)}>
+          Use this next time
+        </button>
+      ) : (
+        <span>
+          {remaining} more finished {remaining === 1 ? "job" : "jobs"}, then the next quote can use it.
+        </span>
+      )}
+    </p>
+  );
 }
 
 async function sendJson<T>(url: string, payload: unknown, method = "POST"): Promise<T> {

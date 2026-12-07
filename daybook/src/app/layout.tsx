@@ -3,13 +3,13 @@ import { Install } from "../components/install";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Daybook · Neatly Nash",
-  description: "Quotes and the job book for Neatly Nash.",
-  applicationName: "Daybook",
+  title: "Flat by Neatly Nash",
+  description: "The price for the work, said in the room.",
+  applicationName: "Flat",
   robots: { index: false, follow: false },
   appleWebApp: {
     capable: true,
-    title: "Daybook",
+    title: "Flat",
     statusBarStyle: "default",
   },
 };

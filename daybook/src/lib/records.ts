@@ -42,7 +42,15 @@ export function parseSettings(value: unknown): Settings | { error: string } {
     materialCosts: materialCosts.costs,
     comebackIncluded: Boolean(body.comebackIncluded),
     donationsSameDay: Boolean(body.donationsSameDay),
+    measuredFactor: paceOrDefault(body.measuredFactor),
   };
+}
+
+function paceOrDefault(value: unknown): number {
+  if (value === undefined || value === null || value === "") return 1;
+  const number = Number(value);
+  if (!Number.isFinite(number)) return 1;
+  return Math.min(2, Math.max(0.5, Math.round(number * 100) / 100));
 }
 
 export function settingsFromRow(row: {
@@ -82,6 +90,7 @@ export function settingsFromRow(row: {
     materialCosts: costsFromRow(row.material_costs),
     comebackIncluded: row.comeback_included,
     donationsSameDay: row.donations_same_day,
+    measuredFactor: 1,
   };
 }
 

@@ -53,6 +53,36 @@ test("a job can move through the book and then leave it", () => {
   assert.equal(book.load().jobs.length, 0);
 });
 
+test("saving the same quote again replaces it", () => {
+  const book = openBook(memory());
+  const first = book.saveJob({ clientName: "Sarah", input });
+  assert.equal("job" in first, true);
+  if (!("job" in first)) return;
+  const second = book.saveJob({ clientName: "Sarah", input: { ...input, condition: "packed" } }, first.job.id);
+  assert.equal("job" in second, true);
+  if (!("job" in second)) return;
+  assert.equal(second.job.id, first.job.id);
+  assert.equal(second.job.laborCents, 105000);
+  assert.equal(book.load().jobs.length, 1);
+});
+
+test("a finished job remembers how long it took", () => {
+  const book = openBook(memory());
+  const saved = book.saveJob({ clientName: "Sarah", input });
+  assert.equal("job" in saved, true);
+  if (!("job" in saved)) return;
+  assert.equal(saved.job.laborDays, 1);
+  const updated = book.updateJob(saved.job.id, { status: "done", actualDays: 1.5 });
+  assert.equal("job" in (updated ?? {}), true);
+  if (!updated || !("job" in updated)) return;
+  assert.equal(updated.job.actualDays, 1.5);
+  const copy = book.exportJson();
+  const other = openBook(memory());
+  const brought = other.importJson(copy);
+  assert.equal("jobs" in brought, true);
+  assert.equal(other.load().jobs[0]?.actualDays, 1.5);
+});
+
 test("a day rate outside her range is refused", () => {
   const book = openBook(memory());
   const saved = book.saveSettings({ ...book.load().settings, dayRateCents: 100 });

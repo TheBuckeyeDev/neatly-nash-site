@@ -29,6 +29,8 @@ export type SavedJob = {
   calendarNote: string | null;
   scheduledOn: string | null;
   notes: string;
+  laborDays?: number;
+  actualDays?: number | null;
 };
 
 type Shelf = { settings: Settings; jobs: SavedJob[] };
@@ -51,7 +53,7 @@ export function openBook(memory: Memory = browserMemory()) {
       write(memory, shelf);
       return parsed;
     },
-    saveJob(body: unknown): { job: SavedJob } | { error: string } {
+    saveJob(body: unknown, replaceId?: string | null): { job: SavedJob } | { error: string } {
       if (!body || typeof body !== "object") return { error: "The job was empty." };
       const record = body as Record<string, unknown>;
       const clientName = cleanPerson(record.clientName, 120);
@@ -69,8 +71,12 @@ export function openBook(memory: Memory = browserMemory()) {
       if (!priced.ok) return { error: priced.error };
 
       const quote = priced.quote;
+      const previous =
+        replaceId && /^[0-9a-f-]{36}$/i.test(replaceId)
+          ? shelf.jobs.find((job) => job.id === replaceId && job.status === "quoted")
+          : undefined;
       const job: SavedJob = {
-        id: crypto.randomUUID(),
+        id: previous?.id ?? crypto.randomUUID(),
         clientName,
         phone,
         email,
@@ -86,8 +92,10 @@ export function openBook(memory: Memory = browserMemory()) {
         calendarNote: quote.calendarNote,
         scheduledOn: scheduled,
         notes,
+        laborDays: quote.laborDays,
+        actualDays: previous?.actualDays ?? null,
       };
-      shelf.jobs = [job, ...shelf.jobs].slice(0, 200);
+      shelf.jobs = [job, ...shelf.jobs.filter((item) => item.id !== job.id)].slice(0, 200);
       write(memory, shelf);
       return { job };
     },
@@ -108,6 +116,8 @@ export function openBook(memory: Memory = browserMemory()) {
       const notes = record.notes === undefined ? existing.notes : cleanPerson(record.notes, 4000);
       const scheduled = record.scheduledOn === undefined ? existing.scheduledOn : cleanDate(record.scheduledOn);
       if (scheduled && typeof scheduled === "object") return scheduled;
+      const actual = record.actualDays === undefined ? existing.actualDays ?? null : cleanQuarterDays(record.actualDays);
+      if (actual && typeof actual === "object") return actual;
       const job: SavedJob = {
         ...existing,
         clientName,
@@ -116,10 +126,30 @@ export function openBook(memory: Memory = browserMemory()) {
         notes,
         status: status satisfies JobStatus,
         scheduledOn: scheduled,
+        actualDays: actual,
       };
       shelf.jobs[index] = job;
       write(memory, shelf);
       return { job };
+    },
+    exportJson(): string {
+      return JSON.stringify(read(memory));
+    },
+    importJson(raw: string): { jobs: number } | { error: string } {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw) as unknown;
+      } catch {
+        return { error: "That file isn't a Flat book." };
+      }
+      if (!parsed || typeof parsed !== "object") return { error: "That file isn't a Flat book." };
+      const body = parsed as { settings?: unknown; jobs?: unknown };
+      const settings = parseSettings(body.settings);
+      if ("error" in settings) return settings;
+      if (!Array.isArray(body.jobs)) return { error: "That file has no jobs." };
+      const jobs = body.jobs.filter(isSavedJob).slice(0, 200);
+      write(memory, { settings, jobs });
+      return { jobs: jobs.length };
     },
     deleteJob(id: string): boolean {
       if (!/^[0-9a-f-]{36}$/i.test(id)) return false;
@@ -169,6 +199,15 @@ function read(memory: Memory): Shelf {
 
 function write(memory: Memory, shelf: Shelf) {
   memory.setItem(STORAGE_KEY, JSON.stringify(shelf));
+}
+
+function cleanQuarterDays(value: unknown): number | null | { error: string } {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(value);
+  if (!Number.isFinite(number) || number < 0.25 || number > 20) {
+    return { error: "Enter how long it took, from a quarter day up to 20 days." };
+  }
+  return Math.round(number * 4) / 4;
 }
 
 function isSavedJob(value: unknown): value is SavedJob {
