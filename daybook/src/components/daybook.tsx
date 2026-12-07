@@ -37,6 +37,23 @@ import { icsForQuote, mailtoQuote, smsHello, smsQuote, type Handoff } from "../l
 import { spokenSpan } from "../lib/when";
 import { framesFromVideo, shrinkPhoto } from "../lib/frames";
 import { readSight, samplePixels, type SightSample } from "../lib/sight";
+import {
+  DONATE_LINE,
+  TASKS,
+  daysLine,
+  keepHerTaps,
+  scopeFromSight,
+  scopeSentence,
+  sightFill,
+  startTasks,
+  taskMaterials,
+  tasksFromNote,
+  tasksOn,
+  toggleTask,
+  type KeptTask,
+  type TaskId,
+  type Touched,
+} from "../lib/scope";
 import { demoShelf, utcToday } from "../lib/sample";
 import { applyMaterialAdjust, findSource, readNote, type NoteFill } from "../lib/note";
 import {
@@ -107,6 +124,7 @@ type Draft = {
   condition: ConditionId;
   materials: MaterialLine[];
   ownedCreditCents: number;
+  tasks?: KeptTask[];
 };
 
 const FIRST_SPACES: SpaceId[] = ["pantry", "closet", "kids-closet", "playroom", "kitchen", "garage"];
@@ -277,6 +295,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
       spaceIds: visit.spaceIds.length > 0 ? visit.spaceIds : defaultSpaces(visit.service),
       rooms: visit.rooms,
       condition: visit.condition,
+      tasks: undefined,
       scheduledOn: "",
       notes: "",
       ownedCreditCents: 0,
@@ -620,8 +639,13 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   const input = useMemo(() => toInput(draft), [draft]);
   const priced = useMemo(() => priceQuote(input, rates), [input, rates]);
   const suggestion = useMemo(
-    () => suggestMaterials({ service: draft.service, spaceIds: draft.spaceIds, rooms: draft.rooms }, rates),
-    [draft.service, draft.spaceIds, draft.rooms, rates],
+    () =>
+      taskMaterials(
+        suggestMaterials({ service: draft.service, spaceIds: draft.spaceIds, rooms: draft.rooms }, rates),
+        draft.tasks,
+        rates,
+      ),
+    [draft.service, draft.spaceIds, draft.rooms, draft.tasks, rates],
   );
 
   useEffect(() => {
@@ -691,6 +715,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
       if (fill.rooms) next.rooms = fill.rooms;
       if (fill.service) next.service = fill.service;
       if (fill.spaceIds && fill.spaceIds.length > 0) next.spaceIds = fill.spaceIds;
+      else if (fill.spaceIds) next.spaceIds = [];
       else if (fill.service) next.spaceIds = defaultSpaces(fill.service);
       const keyChanged =
         next.service !== current.service ||
@@ -1117,6 +1142,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
             setDraft((current) => ({ ...current, materials: suggestion }));
           }}
           onApplyNote={applyNote}
+          rates={rates}
           promise={clientPromise(rates)}
           savedMark={savedMark}
           prior={offerPrior}
@@ -1705,11 +1731,6 @@ function SignIn({ crew, onSignIn, onBack }: { crew: CrewMember[]; onSignIn: (id:
   );
 }
 
-function pictureFill(seen: ReturnType<typeof readSight>): NoteFill {
-  if (!seen.spaceId) return { understood: seen.understood };
-  return { condition: seen.condition, spaceIds: [seen.spaceId], service: "reset", understood: seen.understood };
-}
-
 async function framesOf(urls: string[]): Promise<SightSample[]> {
   const samples: SightSample[] = [];
   for (const url of urls) {
@@ -1748,6 +1769,7 @@ function QuotePanel({
   onEditMaterials,
   onUseSuggestion,
   onApplyNote,
+  rates,
   promise,
   savedMark,
   prior,
@@ -1768,6 +1790,7 @@ function QuotePanel({
   onEditMaterials: () => void;
   onUseSuggestion: () => void;
   onApplyNote: (fill: NoteFill) => void;
+  rates: Settings;
   promise: string;
   savedMark: string;
   prior: Job | null;
@@ -1783,6 +1806,13 @@ function QuotePanel({
   const [fromVideo, setFromVideo] = useState(false);
   const [reading, setReading] = useState(false);
   const [understood, setUnderstood] = useState("");
+  const [read, setRead] = useState<{ from: "photo" | "video" | "note"; offer: TaskId[] } | null>(null);
+  const touched = useRef(
+    new Set<"rooms" | "condition" | TaskId>([
+      ...(draft.service !== "reset" || draft.spaceIds.join(",") !== starter.spaceIds.join(",") ? (["rooms"] as const) : []),
+      ...(draft.condition !== starter.condition ? (["condition"] as const) : []),
+    ]),
+  );
   const [noteSource, setNoteSource] = useState<"note" | "model" | "">("");
   const [allSpaces, setAllSpaces] = useState(false);
   const [more, setMore] = useState(false);
@@ -1801,11 +1831,28 @@ function QuotePanel({
     return draft.notes.trim() ? `${prefix} ${draft.notes.trim()}` : prefix;
   }
 
+  function touch(...keys: ("rooms" | "condition" | TaskId)[]) {
+    for (const key of keys) touched.current.add(key);
+  }
+
+  function tapTask(id: TaskId) {
+    touch(id);
+    if (id === "sort" || id === "hang" || id === "unpack" || id === "tune-up") touch("rooms");
+    setDraft((current) => toggleTask(current, id, rates));
+  }
+
+  function startScope(from: "photo" | "video" | "note", offer: TaskId[], named: KeptTask[], seen: Touched) {
+    setDraft((current) => ({ ...current, tasks: startTasks(current.tasks, named, seen) }));
+    setRead({ from, offer });
+  }
+
   function setService(service: ServiceId) {
+    touch("rooms");
     setDraft((current) => ({ ...current, service, spaceIds: defaultSpaces(service) }));
   }
 
   function chooseSpace(id: SpaceId) {
+    touch("rooms");
     setDraft((current) => {
       if (current.service === "whole-home" || current.service === "move-in" || current.service === "dorm") {
         return { ...current, service: "reset", spaceIds: [id] };
@@ -1821,6 +1868,7 @@ function QuotePanel({
   }
 
   function toggleHouse() {
+    touch("rooms");
     setDraft((current) => {
       if (current.service === "whole-home") {
         return {
@@ -1872,10 +1920,12 @@ function QuotePanel({
       setNoteSource("");
       return;
     }
+    const named = tasksFromNote(trimmed);
     if (shots.length === 0 && !modelOn) {
       const fill = readNote(trimmed, towns);
       if (fill.spaceIds?.some((id) => !FIRST_SPACES.includes(id))) setAllSpaces(true);
       onApplyNote(fill);
+      if (named.length > 0) startScope("note", [], named, touched.current);
       setUnderstood(fill.understood);
       setNoteSource("note");
       return;
@@ -1884,10 +1934,14 @@ function QuotePanel({
     try {
       let fill: NoteFill;
       let source: "note" | "model" = "note";
-      const fromThePicture = async () => readSight(await framesOf(shots), fromVideo);
+      let offer: TaskId[] = [];
+      const fromThePicture = async () => {
+        const seen = readSight(await framesOf(shots), fromVideo);
+        offer = scopeFromSight(seen).offer;
+        return sightFill(seen);
+      };
       if (shots.length > 0 && !modelOn) {
-        const seen = await fromThePicture();
-        fill = pictureFill(seen);
+        fill = await fromThePicture();
       } else {
         try {
           const result = await sendJson<{ fill: NoteFill; source: "note" | "model" }>("/api/read", {
@@ -1900,8 +1954,7 @@ function QuotePanel({
           source = result.source;
         } catch (error) {
           if (shots.length > 0) {
-            const seen = await fromThePicture();
-            fill = pictureFill(seen);
+            fill = await fromThePicture();
           } else if (error instanceof TypeError) {
             fill = readNote(trimmed, towns);
           } else {
@@ -1909,9 +1962,12 @@ function QuotePanel({
           }
         }
       }
+      if (shots.length > 0) fill = keepHerTaps(fill, touched.current);
       if (fill.spaceIds?.some((id) => !FIRST_SPACES.includes(id))) setAllSpaces(true);
       onApplyNote(fill);
-      setUnderstood(fill.understood);
+      if (shots.length > 0) startScope(fromVideo ? "video" : "photo", offer, named, touched.current);
+      else if (named.length > 0) startScope("note", [], named, touched.current);
+      setUnderstood(shots.length > 0 && source === "note" ? "" : fill.understood);
       setNoteSource(source);
     } catch (error) {
       setUnderstood(error instanceof Error ? error.message : "That didn't read.");
@@ -2016,6 +2072,34 @@ function QuotePanel({
       </div>
       {reading ? <p className="empty">Reading the room.</p> : null}
       {understood && !reading ? <p className="empty">{understood}</p> : null}
+      {draft.tasks ? (
+        <section aria-label="What Sortlight sees" style={{ marginBottom: 10 }}>
+          <p className="step-label">
+            {read?.from === "video" ? "From the video" : read?.from === "photo" ? "From the photo" : read ? "From what you said" : "The work"}
+          </p>
+          <p className="say">{scopeSentence(draft)}</p>
+          <div className="chips" role="group" aria-label="The work" style={{ marginTop: 12 }}>
+            {TASKS.map((task) => (
+              <button key={task.id} type="button" aria-pressed={tasksOn(draft).includes(task.id)} onClick={() => tapTask(task.id)}>
+                {task.name}
+              </button>
+            ))}
+          </div>
+          {draft.tasks.includes("donate") ? (
+            <p className="prior">
+              Donate. {DONATE_LINE}
+              <button className="text-btn" type="button" onClick={() => tapTask("donate")} aria-label="Remove Donate">
+                Remove
+              </button>
+            </p>
+          ) : read?.offer.includes("donate") ? (
+            <p className="note-line">A lot leaving? Donate adds a quarter day.</p>
+          ) : null}
+          <p className="note-line">
+            {priced.ok ? daysLine(priced.quote, rates) : draft.spaceIds.length === 0 ? "The price waits for a room." : priced.error}
+          </p>
+        </section>
+      ) : null}
 
       {fixedVisit ? null : (
         <>
@@ -2045,11 +2129,25 @@ function QuotePanel({
 
       {roomsOnly ? (
         <div className="stepper visit-step">
-          <button type="button" onClick={() => setDraft({ ...draft, rooms: Math.max(1, draft.rooms - 1) })} aria-label="Fewer rooms">
+          <button
+            type="button"
+            onClick={() => {
+              touch("rooms");
+              setDraft({ ...draft, rooms: Math.max(1, draft.rooms - 1) });
+            }}
+            aria-label="Fewer rooms"
+          >
             −
           </button>
           <strong>{draft.rooms}</strong>
-          <button type="button" onClick={() => setDraft({ ...draft, rooms: Math.min(20, draft.rooms + 1) })} aria-label="More rooms">
+          <button
+            type="button"
+            onClick={() => {
+              touch("rooms");
+              setDraft({ ...draft, rooms: Math.min(20, draft.rooms + 1) });
+            }}
+            aria-label="More rooms"
+          >
             +
           </button>
           <span>rooms</span>
@@ -2064,7 +2162,10 @@ function QuotePanel({
             key={condition.id}
             type="button"
             aria-pressed={draft.condition === condition.id}
-            onClick={() => setDraft({ ...draft, condition: condition.id })}
+            onClick={() => {
+              touch("condition");
+              setDraft({ ...draft, condition: condition.id });
+            }}
           >
             {MESSY[condition.id]}
           </button>
@@ -2079,6 +2180,7 @@ function QuotePanel({
             type="button"
             onClick={() => {
               if (prior.visit?.spaceIds.some((id) => !FIRST_SPACES.includes(id))) setAllSpaces(true);
+              touch("rooms", "condition");
               onUsePrior();
             }}
           >
@@ -3560,6 +3662,7 @@ function toInput(draft: Draft): QuoteInput {
     materials: draft.materials,
     ownedCreditCents: draft.ownedCreditCents,
     town: draft.town,
+    ...(draft.tasks?.includes("donate") ? { donate: true } : {}),
   };
 }
 
@@ -3630,6 +3733,7 @@ function quoteMark(draft: Draft): string {
     town: draft.town.trim(),
     materials: draft.materials,
     ownedCreditCents: draft.ownedCreditCents,
+    tasks: draft.tasks ?? null,
     scheduledOn: draft.scheduledOn,
     notes: draft.notes,
     phone: draft.phone,

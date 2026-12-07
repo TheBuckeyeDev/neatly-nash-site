@@ -101,6 +101,9 @@ export const DAYS_PER_ROOM = 0.75;
 /** A dorm is quoted as one day, and condition cannot push it past a day and a half. */
 export const DORM_CAP_DAYS = 1.5;
 
+/** Donate adds this much time for what leaves the house, only while she keeps it on. */
+export const DONATE_DAYS = 0.25;
+
 export type Settings = {
   businessName: string;
   dayRateCents: number;
@@ -145,6 +148,7 @@ export type QuoteInput = {
   materials: MaterialLine[];
   ownedCreditCents: number;
   town: string;
+  donate?: boolean;
 };
 
 export type QuoteLine = {
@@ -213,8 +217,14 @@ export function priceQuote(input: QuoteInput, settings: Settings): PriceResult {
     lines.push({ label: condition.name, detail: "No change to the days." });
   }
 
+  let worked = base.days * factor;
+  if (input.donate === true) {
+    worked += DONATE_DAYS;
+    lines.push({ label: "Donate", detail: `+${trimNumber(DONATE_DAYS)} day for what leaves.` });
+  }
+
   const pace = clampPace(settings.measuredFactor);
-  let days = base.days * factor * pace;
+  let days = worked * pace;
   const warnings: string[] = [];
   if (pace !== 1) {
     lines.push({
@@ -560,7 +570,7 @@ export function parseQuoteInput(value: unknown): QuoteInput | { error: string } 
     if (label === "" || qty === 0) continue;
     materials.push({ id, label, qty, unitCostCents });
   }
-  return {
+  const parsed: QuoteInput = {
     service: body.service,
     spaceIds,
     rooms: Number.isFinite(rooms) ? Math.round(rooms) : 0,
@@ -569,6 +579,8 @@ export function parseQuoteInput(value: unknown): QuoteInput | { error: string } 
     ownedCreditCents: Number(body.ownedCreditCents ?? 0) || 0,
     town: typeof body.town === "string" ? body.town.trim().slice(0, 80) : "",
   };
+  if (body.donate === true) parsed.donate = true;
+  return parsed;
 }
 
 export function serviceName(id: string): string {

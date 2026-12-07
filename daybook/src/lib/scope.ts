@@ -1,0 +1,225 @@
+// The suggested scope on the estimate: the room, how full it is, and the work.
+// It writes into the draft once. Her taps win after that, and priceQuote is still the only price.
+
+import {
+  DONATE_DAYS,
+  MATERIALS,
+  SPACES,
+  formatMoney,
+  materialUnitCost,
+  suggestMaterials,
+  type ConditionId,
+  type MaterialLine,
+  type Quote,
+  type QuoteInput,
+  type Settings,
+  type SpaceId,
+} from "./pricing";
+import type { NoteFill } from "./note";
+
+export const TASKS = [
+  { id: "sort", name: "Sort" },
+  { id: "contain", name: "Contain" },
+  { id: "hang", name: "Hang" },
+  { id: "label", name: "Label" },
+  { id: "unpack", name: "Unpack" },
+  { id: "donate", name: "Donate" },
+  { id: "tune-up", name: "Tune-up" },
+] as const;
+
+export type TaskId = (typeof TASKS)[number]["id"];
+
+/** Tasks she turns on and off herself. Sort, Hang, Unpack, and Tune-up follow the service and the rooms. */
+export type KeptTask = "contain" | "label" | "donate";
+
+/** Donate starts off. It goes on only when she turns it on. */
+export const STARTING_TASKS: readonly KeptTask[] = ["contain", "label"];
+const KEPT_ORDER: readonly KeptTask[] = ["contain", "label", "donate"];
+
+/** A day is 8 hours until she sets her own. */
+export const HOURS_PER_DAY = 8;
+
+export type ScopeDraft = Pick<QuoteInput, "service" | "spaceIds" | "rooms" | "condition" | "materials"> & {
+  tasks?: KeptTask[];
+};
+
+/** What she has tapped on this estimate. A reading never changes these. */
+export type Touched = ReadonlySet<"rooms" | "condition" | TaskId>;
+
+const CONTAINERS = new Set<string>(["bin-small", "bin-medium", "bin-large", "basket", "dividers", "hooks", "liner"]);
+const HANGING = new Set<SpaceId>(["closet", "kids-closet"]);
+const ROOMS_ONLY = new Set<string>(["whole-home", "move-in", "dorm"]);
+
+export function scopeFromSight(seen: { condition: ConditionId; spaceId: SpaceId | null }): {
+  condition: ConditionId;
+  spaceId: SpaceId | null;
+  offer: TaskId[];
+} {
+  const full = seen.condition === "packed" || seen.condition === "no-system";
+  return { condition: seen.condition, spaceId: seen.spaceId, offer: full ? ["donate"] : [] };
+}
+
+/** An unsure photo still sets the fullness. It clears the room so the price waits for her tap. */
+export function sightFill(seen: { condition: ConditionId; spaceId: SpaceId | null; understood: string }): NoteFill {
+  return {
+    condition: seen.condition,
+    service: "reset",
+    spaceIds: seen.spaceId ? [seen.spaceId] : [],
+    understood: seen.understood,
+  };
+}
+
+/** Drops what a reading would change that she already set herself. */
+export function keepHerTaps(fill: NoteFill, touched: Touched): NoteFill {
+  const kept: NoteFill = { ...fill };
+  if (touched.has("rooms")) {
+    delete kept.service;
+    delete kept.spaceIds;
+    delete kept.rooms;
+  }
+  if (touched.has("condition")) delete kept.condition;
+  return kept;
+}
+
+/** The tasks a reading starts with, plus any she named, minus any she already tapped. */
+export function startTasks(current: KeptTask[] | undefined, named: readonly KeptTask[], touched: Touched): KeptTask[] {
+  const next = new Set<KeptTask>(current ?? STARTING_TASKS);
+  for (const id of named) if (!touched.has(id)) next.add(id);
+  return KEPT_ORDER.filter((id) => next.has(id));
+}
+
+/** Task words in what she typed or said. "They're donating a lot" turns Donate on. */
+export function tasksFromNote(note: string): KeptTask[] {
+  const lower = note.toLowerCase();
+  const named: KeptTask[] = [];
+  if (/\b(contain|containers?|bins)\b/.test(lower)) named.push("contain");
+  if (/\b(label|labels|labeling|labelling)\b/.test(lower)) named.push("label");
+  if (/\b(donat\w*|giveaway|give away)\b/.test(lower)) named.push("donate");
+  return named;
+}
+
+export function tasksOn(draft: ScopeDraft): TaskId[] {
+  const on = new Set<TaskId>();
+  if (draft.service === "move-in") on.add("unpack");
+  else if (draft.service === "tune-up") on.add("tune-up");
+  else on.add("sort");
+  if (!ROOMS_ONLY.has(draft.service) && draft.spaceIds.some((id) => HANGING.has(id))) on.add("hang");
+  for (const id of draft.tasks ?? []) on.add(id);
+  return TASKS.map((task) => task.id).filter((id) => on.has(id));
+}
+
+/** One tap on a task chip. Service and room tasks edit the draft. Contain and Label edit the list. */
+export function toggleTask<T extends ScopeDraft>(draft: T, id: TaskId, settings: Settings): T {
+  return { ...draft, ...taskPatch(draft, id, settings) };
+}
+
+function taskPatch(draft: ScopeDraft, id: TaskId, settings: Settings): Partial<ScopeDraft> {
+  const tasks = draft.tasks ?? [...STARTING_TASKS];
+  const on = tasksOn(draft).includes(id);
+  const resetSpaces = ROOMS_ONLY.has(draft.service) ? [] : draft.spaceIds;
+
+  if (id === "contain" || id === "label" || id === "donate") {
+    const nextTasks = KEPT_ORDER.filter((task) => (task === id ? !on : tasks.includes(task)));
+    if (id === "donate") return { tasks: nextTasks };
+    const base = suggestMaterials(draft, settings);
+    return { tasks: nextTasks, materials: toggleLines(draft.materials, id, !on, base, settings) };
+  }
+  if (id === "sort") return on ? { tasks } : { tasks, service: "reset", spaceIds: resetSpaces };
+  if (id === "unpack") {
+    if (on) return { tasks, service: "reset", spaceIds: [] };
+    return { tasks, service: "move-in", spaceIds: [], rooms: draft.rooms >= 1 ? draft.rooms : 6 };
+  }
+  if (id === "tune-up") {
+    if (on) return { tasks, service: "reset" };
+    return { tasks, service: "tune-up", spaceIds: resetSpaces.slice(0, 1) };
+  }
+  if (on) return { tasks, spaceIds: draft.spaceIds.filter((space) => !HANGING.has(space)) };
+  if (draft.service === "tune-up") return { tasks, spaceIds: ["closet"] };
+  const service = draft.service === "weekday-fix" ? "weekday-fix" : "reset";
+  return { tasks, service, spaceIds: [...resetSpaces.filter((space) => space !== "closet"), "closet"] };
+}
+
+/** The list the spaces suggest, with Contain and Label applied. No tasks yet means no change. */
+export function taskMaterials(lines: MaterialLine[], tasks: readonly KeptTask[] | undefined, settings: Settings): MaterialLine[] {
+  if (!tasks) return lines;
+  let next = tasks.includes("contain") ? lines : lines.filter((line) => !CONTAINERS.has(line.id));
+  next = next.filter((line) => line.id !== "labels");
+  if (tasks.includes("label")) next = [...next, labelsLine(lines, settings)];
+  return next;
+}
+
+function toggleLines(
+  lines: MaterialLine[],
+  id: "contain" | "label",
+  turnOn: boolean,
+  base: MaterialLine[],
+  settings: Settings,
+): MaterialLine[] {
+  if (id === "label") {
+    const without = lines.filter((line) => line.id !== "labels");
+    return turnOn ? [...without, labelsLine(base, settings)] : without;
+  }
+  if (!turnOn) return lines.filter((line) => !CONTAINERS.has(line.id));
+  const missing = base.filter((line) => CONTAINERS.has(line.id) && !lines.some((have) => have.id === line.id));
+  return [...lines, ...missing];
+}
+
+function labelsLine(lines: MaterialLine[], settings: Settings): MaterialLine {
+  const found = lines.find((line) => line.id === "labels");
+  if (found) return { ...found, qty: 1 };
+  const item = MATERIALS.find((material) => material.id === "labels");
+  return { id: "labels", label: item?.name ?? "Labels", qty: 1, unitCostCents: materialUnitCost(settings, "labels") };
+}
+
+const FULLNESS: Record<ConditionId, string> = {
+  "kept-up": "Pretty neat, so the day runs short.",
+  typical: "A normal amount.",
+  "no-system": "Messy, so the day runs a little long.",
+  packed: "Stuffed, so the day runs long.",
+};
+
+/** "Pantry. Stuffed, so the day runs long. Sort, contain, and label." */
+export function scopeSentence(draft: ScopeDraft): string {
+  const room = roomPhrase(draft);
+  const tasks = tasksOn(draft).map((id) => TASKS.find((task) => task.id === id)?.name.toLowerCase() ?? id);
+  const work = capitalize(listOf(tasks));
+  const fullness = draft.service === "dorm" ? "" : ` ${FULLNESS[draft.condition]}`;
+  if (!room) return `Not sure which room. Tap the room.${fullness}`;
+  return `${room}.${fullness} ${work}.`;
+}
+
+function roomPhrase(draft: ScopeDraft): string {
+  if (draft.service === "whole-home") return `The whole house, ${draft.rooms} rooms`;
+  if (draft.service === "move-in") return `Moving in, ${draft.rooms} rooms`;
+  if (draft.service === "dorm") return "A dorm";
+  const names = [...new Set(draft.spaceIds)]
+    .map((id) => SPACES.find((space) => space.id === id))
+    .filter((space): space is (typeof SPACES)[number] => Boolean(space))
+    .map((space) => (space.id === "kitchen" ? "kitchen" : space.name.toLowerCase()));
+  if (draft.service === "tune-up") return names.length > 0 ? `${capitalize(names[0])} tune-up` : "A tune-up";
+  return capitalize(listOf(names));
+}
+
+export function hourlyCents(settings: Pick<Settings, "dayRateCents">, hoursPerDay = HOURS_PER_DAY): number {
+  return Math.round(settings.dayRateCents / hoursPerDay);
+}
+
+/** "1.25 days × $600 · $75 an hour." The days come from priceQuote, the hour from her day rate. */
+export function daysLine(quote: Pick<Quote, "laborDays" | "laborCents">, settings: Pick<Settings, "dayRateCents">): string {
+  const days = Math.round(quote.laborDays * 100) / 100;
+  const unit = days === 1 ? "day" : "days";
+  const rounded = quote.laborCents > Math.round(quote.laborDays * settings.dayRateCents) ? ", rounded up" : "";
+  return `${days} ${unit} × ${formatMoney(settings.dayRateCents)}${rounded} · ${formatMoney(hourlyCents(settings))} an hour`;
+}
+
+export const DONATE_LINE = `+${DONATE_DAYS} day for what leaves.`;
+
+function listOf(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
+}
+
+function capitalize(text: string): string {
+  return text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : text;
+}
