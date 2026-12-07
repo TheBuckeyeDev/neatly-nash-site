@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { openBook } from "./book.ts";
+import { planDay } from "./day.ts";
+import { DEMO_MAYA_JOB, demoShelf } from "./sample.ts";
+
+function memory() {
+  const saved = new Map<string, string>();
+  return {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      saved.set(key, value);
+    },
+  };
+}
+
+test("a first open already has a next step", () => {
+  const shelf = demoShelf("2026-12-07");
+  const leads = shelf.clients.map((person) => ({
+    id: person.id,
+    name: person.name,
+    phone: person.phone,
+    town: person.town,
+    from: person.source === "instagram" ? "From Instagram" : "",
+    reached: person.reached,
+  }));
+  const plan = planDay(shelf.jobs, "2026-12-07", leads);
+  assert.equal(plan.next?.clientName, "Maya Ellis");
+  assert.equal(plan.next?.action, "calendar");
+  assert.equal(plan.waiting.some((card) => card.clientName === "Sam Reyes" && card.action === "call"), true);
+  assert.equal(plan.waiting.some((card) => card.clientName === "Jordan Hale" && card.action === "book"), true);
+});
+
+test("sample data is planted once and does not replace her book", () => {
+  const book = openBook(memory());
+  const planted = book.plantDemo("2026-12-07");
+  assert.equal(planted.clients.length, 3);
+  assert.equal(planted.jobs.length, 2);
+  assert.equal(book.deleteJob(DEMO_MAYA_JOB), true);
+  const again = book.plantDemo("2026-12-07");
+  assert.equal(again.jobs.length, 1);
+  assert.equal(again.jobs.some((job) => job.clientName === "Jordan Hale"), true);
+});
