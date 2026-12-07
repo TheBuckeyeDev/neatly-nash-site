@@ -35,6 +35,7 @@ import { DEMO_SAM } from "../lib/sample";
 import { pipeline, type PipelineStage } from "../lib/pipeline";
 import { deskPosts } from "../lib/posts";
 import { HomeScreen } from "./home";
+import { TuneUpCard } from "./tuneup";
 import { clientBusinessName, icsForQuote, mailtoQuote, smsHello, smsQuote, type Handoff } from "../lib/handoff";
 import { spokenSpan } from "../lib/when";
 import { framesFromVideo, shrinkPhoto } from "../lib/frames";
@@ -83,6 +84,7 @@ import {
   type SpaceId,
 } from "../lib/pricing";
 import { JOB_STATUSES } from "../lib/records";
+import { longDate } from "../lib/tuneup";
 
 export type Tab = "home" | "flat" | "people" | "desk";
 type Face = "today" | "quote";
@@ -218,6 +220,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   const [fromPhoto, setFromPhoto] = useState(false);
   const [savedMark, setSavedMark] = useState("");
   const [openQuote, setOpenQuote] = useState<{ id: string; name: string } | null>(null);
+  const [tuneUpFor, setTuneUpFor] = useState<string | null>(null);
   const [materialsCustom, setMaterialsCustom] = useState(false);
   const [estimateFor, setEstimateFor] = useState<string | null>(null);
   const [photosFor, setPhotosFor] = useState<Record<string, string[]>>({});
@@ -546,7 +549,10 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     else if (action === "done") remember("invoice", job.clientName, `Invoice open for ${formatMoney(job.totalCents)}.`, job.clientId ?? "", job.id);
     else if (action === "pay") remember("invoice", job.clientName, `Paid ${formatMoney(job.totalCents)}.`, job.clientId ?? "", job.id);
     refreshBook();
-    if (action === "done") setBanner(`${job.clientName} is done.`);
+    if (action === "done") {
+      setBanner(`${job.clientName} is done.`);
+      setTuneUpFor(job.id);
+    }
     else if (action === "pay") setBanner(`${job.clientName} paid.`);
     else if (action === "calendar") {
       setBanner(`The visit for ${job.clientName} is on the month.`);
@@ -873,6 +879,24 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     setFace("quote");
   }
 
+  const tuneUpJob = tuneUpFor ? jobs.find((job) => job.id === tuneUpFor) ?? null : null;
+
+  function saveBusinessName(name: string): string | null {
+    if (clientBusinessName(name) === "") return "Use your business's name. Clients see it.";
+    const saved = openBook().saveSettings({ ...rates, businessName: name.trim() });
+    if ("error" in saved) return saved.error;
+    setSettings(saved);
+    return null;
+  }
+
+  function sendTuneUp(job: Job, kind: "text" | "mail", body: string, on: string, cents: number) {
+    const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
+    if (kind === "text" && person) openBook().appendMessage({ clientId: person.id, name: person.name, kind: "text", who: "her", body });
+    remember("estimate", job.clientName, `Tune-up offered for ${longDate(on)}, ${formatMoney(cents)}.`, person?.id ?? job.clientId ?? "", job.id);
+    refreshBook();
+    setBanner(`The tune-up offer for ${job.clientName} is ready to send.`);
+  }
+
   const ownerId = crew.find((member) => member.role === "owner")?.id ?? "";
   const mine = signedIn ? jobs.filter((job) => assignedTo(job, crew) === signedIn) : jobs;
   const dayJobs = withNudges(mine, messages, localToday());
@@ -931,6 +955,18 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
       </header>
 
       {banner ? <p className="banner">{banner}</p> : null}
+      {tuneUpJob ? (
+        <TuneUpCard
+          key={tuneUpJob.id}
+          job={tuneUpJob}
+          settings={rates}
+          today={localToday()}
+          taken={jobs.filter((job) => (job.status === "booked" || job.status === "in_progress") && job.scheduledOn).map((job) => job.scheduledOn ?? "")}
+          onSaveName={saveBusinessName}
+          onSent={(kind, body, on, cents) => sendTuneUp(tuneUpJob, kind, body, on, cents)}
+          onClose={() => setTuneUpFor(null)}
+        />
+      ) : null}
 
       {tool === "calendar" ? (
         <MonthScreen
@@ -1201,6 +1237,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
             if (kind === "call") callClient(person.id);
             else textClient(person.id, `Hi ${person.name.split(" ")[0]}, I can help with that. What day works?`);
           }}
+          onDone={(job) => setTuneUpFor(job.id)}
           onBack={goBack}
         />
       ) : null}
@@ -1252,6 +1289,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
             if (kind === "call") callClient(person.id);
             else textClient(person.id, `Hi ${person.name.split(" ")[0]}, I can help with that. What day works?`);
           }}
+          onDone={(job) => setTuneUpFor(job.id)}
           connections={connections}
         />
       ) : null}
@@ -1283,6 +1321,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
               setJobs={setJobs}
               onQuoteAgain={startFrom}
               onResult={setBanner}
+              onDone={(job) => setTuneUpFor(job.id)}
               connections={connections}
               onOpenConnections={openConnections}
               onImported={() => {
@@ -1331,6 +1370,7 @@ function Today({
   onResult,
   onRemember,
   onReachPerson,
+  onDone,
   onBack,
 }: {
   jobs: Job[];
@@ -1343,6 +1383,7 @@ function Today({
   onResult: (message: string) => void;
   onRemember: (kind: FeedKind, name: string, line: string, clientId?: string, jobId?: string) => void;
   onReachPerson: (person: Person, kind: "text" | "call") => void;
+  onDone: (job: Job) => void;
   onBack: () => void;
 }) {
   const today = localToday();
@@ -1404,7 +1445,10 @@ function Today({
     else if (action === "done") onRemember("invoice", job.clientName, `Invoice open for ${formatMoney(job.totalCents)}.`, job.clientId, job.id);
     else if (action === "pay") onRemember("invoice", job.clientName, `Paid ${formatMoney(job.totalCents)}.`, job.clientId, job.id);
     onRefresh();
-    if (action === "done") onResult(`${job.clientName} is done.`);
+    if (action === "done") {
+      onResult(`${job.clientName} is done.`);
+      onDone(job);
+    }
     else if (action === "pay") onResult(`${job.clientName} paid.`);
     else if (action === "calendar") onResult(`The visit for ${job.clientName} is ready for the calendar.`);
     else onResult(`${job.clientName} is booked for ${spokenDate(saved.job.scheduledOn ?? when)}.`);
@@ -2608,6 +2652,7 @@ function Clients({
   onHome,
   onRemember,
   onReach,
+  onDone,
   connections,
 }: {
   clients: Person[];
@@ -2623,6 +2668,7 @@ function Clients({
   onHome: () => void;
   onRemember: (kind: FeedKind, name: string, line: string, clientId?: string, jobId?: string) => void;
   onReach: (person: Person, kind: "text" | "call") => void;
+  onDone: (job: Job) => void;
   connections: Connections;
   steps: QuoteSteps;
 }) {
@@ -2676,7 +2722,10 @@ function Clients({
     else if (action === "done") onRemember("invoice", job.clientName, `Invoice open for ${formatMoney(job.totalCents)}.`, job.clientId, job.id);
     else if (action === "pay") onRemember("invoice", job.clientName, `Paid ${formatMoney(job.totalCents)}.`, job.clientId, job.id);
     onRefresh();
-    if (action === "done") onResult(`${job.clientName} is done.`);
+    if (action === "done") {
+      onResult(`${job.clientName} is done.`);
+      onDone(job);
+    }
     else if (action === "pay") onResult(`${job.clientName} paid.`);
     else if (action === "calendar") onResult(`The visit for ${job.clientName} is ready for the calendar.`);
     else onResult(`${job.clientName} is booked for ${spokenDate(saved.job.scheduledOn ?? dayAfter(today))}.`);
@@ -3008,6 +3057,7 @@ function JobsPanel({
   onQuoteAgain,
   onOpenConnections,
   onResult,
+  onDone,
 }: {
   jobs: Job[];
   setJobs: Dispatch<SetStateAction<Job[]>>;
@@ -3017,6 +3067,7 @@ function JobsPanel({
   onQuoteAgain: (job: Job) => void;
   onOpenConnections: () => void;
   onResult: (message: string) => void;
+  onDone: (job: Job) => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -3030,7 +3081,10 @@ function JobsPanel({
       if (!saved) throw new Error("That job isn't in the book.");
       if ("error" in saved) throw new Error(saved.error);
       setJobs((current) => current.map((job) => (job.id === id ? saved.job : job)));
-      if (body.status === "done") onResult(`${saved.job.clientName} is done.`);
+      if (body.status === "done") {
+        onResult(`${saved.job.clientName} is done.`);
+        onDone(saved.job);
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "That change didn't save.");
     }
