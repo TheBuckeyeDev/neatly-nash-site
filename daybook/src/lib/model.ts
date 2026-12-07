@@ -88,9 +88,9 @@ export async function readWithModel(
     });
     if (!response.ok) return null;
     const payload = (await response.json()) as { choices?: { message?: { content?: string } }[] };
-    const content = payload.choices?.[0]?.message?.content;
-    if (!content) return null;
-    const parsed = JSON.parse(stripFence(content)) as unknown;
+    const answer = payload.choices?.[0]?.message?.content;
+    if (!answer) return null;
+    const parsed = JSON.parse(stripFence(answer)) as unknown;
     return mergeNote(local, sanitizeModelFill(parsed));
   } catch {
     return null;
