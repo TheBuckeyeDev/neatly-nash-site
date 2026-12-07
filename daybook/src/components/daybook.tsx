@@ -156,6 +156,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   const [face, setFace] = useState<Face>("today");
   const [modelOn, setModelOn] = useState(false);
   const [desk, setDesk] = useState<Desk>("hub");
+  const [deskFrom, setDeskFrom] = useState<Desk>("hub");
   const [settings, setSettings] = useState<Settings>(seed.settings);
   const [connections, setConnections] = useState<Connections>(seed.connections);
   const [jobs, setJobs] = useState<Job[]>(seed.jobs);
@@ -166,6 +167,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   const [crew, setCrew] = useState<CrewMember[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [signedIn, setSignedIn] = useState<string | null>(null);
+  const [returnTo, setReturnTo] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [posted, setPosted] = useState<string[]>([]);
   const [calling, setCalling] = useState<string | null>(null);
@@ -247,8 +249,17 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   }, []);
 
   function openConnections() {
+    setDeskFrom(desk);
     setTab("desk");
     setDesk("connections");
+  }
+
+  function backDesk() {
+    if (desk === "connections" && deskFrom === "book") {
+      setDesk("book");
+      return;
+    }
+    setDesk("hub");
   }
 
   function startFrom(job: Job) {
@@ -293,6 +304,8 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   }
 
   function signAs(memberId: string | null) {
+    if (memberId === null) setReturnTo(signedIn);
+    else setReturnTo(null);
     const shelf = openBook().signIn(memberId);
     setSignedIn(shelf.signedIn);
     setTab("home");
@@ -394,7 +407,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
       return;
     }
     if (tab === "desk" && desk !== "hub") {
-      setDesk("hub");
+      backDesk();
       return;
     }
     showHome();
@@ -788,7 +801,11 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           </button>
         </header>
         {ready ? (
-          <SignIn crew={crew} onSignIn={signAs} />
+          <SignIn
+            crew={crew}
+            onSignIn={signAs}
+            onBack={() => signAs(returnTo ?? crew.find((member) => member.role === "owner")?.id ?? null)}
+          />
         ) : (
           <p className="say">Opening the book.</p>
         )}
@@ -1135,7 +1152,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
         <div className="desk">
           {desk !== "hub" ? (
             <div className="back-row">
-              <button className="text-btn" type="button" onClick={() => setDesk("hub")}>
+              <button className="text-btn" type="button" onClick={backDesk}>
                 Back
               </button>
               <button className="text-btn" type="button" onClick={showHome}>
@@ -1148,6 +1165,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
               booked={jobs.filter((job) => job.status === "booked" || job.status === "in_progress").length}
               onOpen={(place) => openTool(place)}
               onBookings={() => setDesk("book")}
+              onRates={() => setDesk("rates")}
               onHome={showHome}
               onBack={goBack}
             />
@@ -1650,9 +1668,14 @@ function loadFrame(url: string): Promise<ImageBitmap> {
   });
 }
 
-function SignIn({ crew, onSignIn }: { crew: CrewMember[]; onSignIn: (id: string) => void }) {
+function SignIn({ crew, onSignIn, onBack }: { crew: CrewMember[]; onSignIn: (id: string) => void; onBack: () => void }) {
   return (
     <section className="screen">
+      <div className="back-row">
+        <button className="text-btn" type="button" onClick={onBack}>
+          Back
+        </button>
+      </div>
       <h2>Who&apos;s working?</h2>
       <p className="say">Sign in to see your own work.</p>
       <div className="stack">
@@ -2704,12 +2727,14 @@ function BusinessHub({
   booked,
   onOpen,
   onBookings,
+  onRates,
   onHome,
   onBack,
 }: {
   booked: number;
   onOpen: (place: "calendar" | "thread" | "invoice" | "reviews" | "posts" | "team" | "ledger") => void;
   onBookings: () => void;
+  onRates: () => void;
   onHome: () => void;
   onBack: () => void;
 }) {
@@ -2754,6 +2779,10 @@ function BusinessHub({
         <button className="home-tile" type="button" onClick={() => onOpen("ledger")}>
           <h3>Books</h3>
           <p>Money in and out</p>
+        </button>
+        <button className="home-tile" type="button" onClick={onRates}>
+          <h3>Rates</h3>
+          <p>What a day costs</p>
         </button>
       </div>
       <button className="text-btn" type="button" onClick={onHome}>
