@@ -117,7 +117,7 @@ export type Settings = {
 };
 
 export const DEFAULT_SETTINGS: Settings = {
-  businessName: "Neatly Nash",
+  businessName: "Daybook",
   dayRateCents: 60000,
   halfDayMinimum: true,
   roundToCents: 2500,

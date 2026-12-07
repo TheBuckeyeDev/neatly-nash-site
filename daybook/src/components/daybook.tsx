@@ -28,6 +28,7 @@ import { InvoiceScreen, MonthScreen, PostsScreen, ReviewsScreen, ThreadScreen } 
 import { deskPosts } from "../lib/posts";
 import { HomeScreen } from "./home";
 import { icsForQuote, mailtoQuote, smsHello, smsQuote, type Handoff } from "../lib/handoff";
+import { spokenSpan } from "../lib/when";
 import { framesFromVideo, shrinkPhoto } from "../lib/frames";
 import { demoShelf, utcToday } from "../lib/sample";
 import { applyMaterialAdjust, findSource, readNote, type NoteFill } from "../lib/note";
@@ -74,6 +75,8 @@ type Job = {
   lines: { label: string; detail: string }[];
   calendarNote: string | null;
   scheduledOn: string | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
   notes: string;
   laborDays?: number;
   actualDays?: number | null;
@@ -704,17 +707,18 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           today={localToday()}
           jobs={jobs}
           onHome={showHome}
-          onBook={(jobId, date) => {
+          onBook={(jobId, date, startsAt, endsAt) => {
             const job = jobs.find((item) => item.id === jobId);
             if (!job) return;
-            const saved = openBook().updateJob(jobId, { status: "booked", scheduledOn: date });
+            const saved = openBook().updateJob(jobId, { status: "booked", scheduledOn: date, startsAt, endsAt });
             if (!saved || "error" in saved) {
               setBanner(!saved ? "That job isn't in the book." : saved.error);
               return;
             }
-            remember("booking", job.clientName, `Booked for ${spokenDate(date)}.`, job.clientId ?? "", job.id);
+            const span = spokenSpan(startsAt, endsAt);
+            remember("booking", job.clientName, `Booked for ${spokenDate(date)}${span ? `, ${span}` : ""}.`, job.clientId ?? "", job.id);
             refreshBook();
-            setBanner(`${job.clientName} is booked for ${spokenDate(date)}.`);
+            setBanner(`${job.clientName} is booked for ${spokenDate(date)}${span ? `, ${span}` : ""}.`);
           }}
         />
       ) : null}
@@ -743,6 +747,18 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
             setBanner(`The text to ${person.name} is in the thread.`);
           }}
           onCall={callClient}
+          onLeave={(clientId, kind, body) => {
+            const person = clients.find((item) => item.id === clientId);
+            if (!person) return;
+            const saved = openBook().appendMessage({ clientId, name: person.name, kind, who: "her", body });
+            if ("error" in saved) {
+              setBanner(saved.error);
+              return;
+            }
+            remember(kind, person.name, body, clientId);
+            refreshBook();
+          }}
+          businessName={settings.businessName}
           calling={calling === threadFor}
           callNote={callNote}
           onCallNote={setCallNote}
@@ -755,6 +771,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           jobs={jobs.filter((job) => job.status === "done" || ((job.status === "booked" || job.status === "in_progress") && !job.paidOn))}
           selectedId={invoiceFor}
           businessName={settings?.businessName ?? "Daybook"}
+          today={localToday()}
           onOpen={(jobId) => setInvoiceFor(jobId || null)}
           onSend={(jobId, text) => {
             const job = jobs.find((item) => item.id === jobId);
@@ -773,6 +790,18 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           onPaid={(jobId) => {
             const job = jobs.find((item) => item.id === jobId);
             if (job) runStep(job, "pay");
+          }}
+          onCard={(jobId, last4) => {
+            const job = jobs.find((item) => item.id === jobId);
+            if (!job) return;
+            const saved = openBook().updateJob(jobId, { paidOn: localToday(), status: job.status === "quoted" ? "done" : job.status });
+            if (!saved || "error" in saved) {
+              setBanner(!saved ? "That job isn't in the book." : saved.error);
+              return;
+            }
+            remember("invoice", job.clientName, `Paid ${formatMoney(job.totalCents)} by card ····${last4}.`, job.clientId ?? "", jobId);
+            refreshBook();
+            setBanner(`Charged ${formatMoney(job.totalCents)} on card ····${last4}.`);
           }}
           onHome={showHome}
         />
@@ -825,6 +854,8 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
             })(),
           })}
           posted={posted}
+          instagram={connections.instagram}
+          facebook={connections.facebook}
           onPost={postIt}
           onCopy={(line) => void copyLine(line)}
           onHome={showHome}
@@ -845,7 +876,15 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           }}
           onEstimate={() => priceARoom(undefined, true)}
           onCopy={(line) => void copyLine(line)}
-          onOpen={(place, id) => openTool(place, id)}
+          onOpen={(place, id) => {
+            if (place === "estimate") {
+              const job = jobs.find((item) => item.id === id);
+              if (job?.visit) startFrom(job);
+              else priceARoom();
+              return;
+            }
+            openTool(place, id);
+          }}
           onCheck={checkTexts}
           feed={feed}
           messages={messages}
@@ -1399,6 +1438,9 @@ function handoffOf(job: Job): Handoff {
     scheduledOn: job.scheduledOn ?? "",
     spoken: job.spoken,
     totalCents: job.totalCents,
+    businessName: "Daybook",
+    startsAt: job.startsAt ?? undefined,
+    endsAt: job.endsAt ?? undefined,
   };
 }
 
@@ -2588,6 +2630,14 @@ function JobsPanel({
                       defaultValue={job.scheduledOn ?? ""}
                       onChange={(event) => void patch(job.id, { scheduledOn: event.target.value })}
                     />
+                  </label>
+                  <label>
+                    Starts
+                    <input type="time" aria-label={`Starts for ${job.clientName}`} value={job.startsAt ?? ""} onChange={(event) => void patch(job.id, { startsAt: event.target.value })} />
+                  </label>
+                  <label>
+                    Ends
+                    <input type="time" aria-label={`Ends for ${job.clientName}`} value={job.endsAt ?? ""} onChange={(event) => void patch(job.id, { endsAt: event.target.value })} />
                   </label>
                 </div>
                 {job.status === "done" || job.status === "tune_up" ? (

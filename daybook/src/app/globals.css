@@ -306,6 +306,42 @@ button.brand {
 .home-tile h3 { margin: 0 0 4px; font-size: 1rem; }
 .home-tile p { margin: 0; color: var(--muted); font-size: 0.92rem; }
 .home-tile:active { transform: translateY(1px); }
+.book-due { margin: 0; font-family: var(--font-display); font-size: 1.15rem; }
+.book { display: flex; flex-direction: column; gap: 8px; }
+.book-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.book-row strong, .book-row em, .book-row b { display: block; font-style: normal; }
+.book-row strong { font-size: 1rem; }
+.book-row em { margin-top: 2px; color: var(--muted); font-size: 0.88rem; }
+.book-row b { font-family: var(--font-display); font-weight: 600; white-space: nowrap; }
+.door-row { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; }
+.door-row button {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+.card-form { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.publish-sheet { margin-top: 8px; }
 .call-panel { margin-top: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); }
 .call-panel .say { margin-top: 0; }
 .home-board h3 { margin: 0 0 4px; font-size: 1.05rem; }

@@ -1,7 +1,7 @@
 "use client";
 
 import type { BookMessage, FeedItem } from "../lib/book";
-import { commandCenter, type HomeCommand, type HomeJob, type HomeNext } from "../lib/home";
+import { commandCenter, type HomeCommand, type HomeJob, type HomeNext, type HomeRecord } from "../lib/home";
 import type { Person } from "../lib/clients";
 
 export function HomeScreen({
@@ -26,7 +26,7 @@ export function HomeScreen({
   onPaid: (jobId: string) => void;
   onEstimate: () => void;
   onCopy: (line: string) => void;
-  onOpen: (place: "calendar" | "thread" | "invoice" | "reviews" | "posts", id?: string) => void;
+  onOpen: (place: HomeRecord["place"] | "reviews" | "posts", id?: string) => void;
   onCheck: () => void;
   feed?: FeedItem[];
   messages?: BookMessage[];
@@ -65,31 +65,31 @@ export function HomeScreen({
         </article>
       )}
 
-      <div className="home-board">
-        <button className="home-tile" type="button" onClick={() => onOpen("calendar")}>
-          <h3>Calendar</h3>
-          <p>{desk.calendar[0] ? `${desk.calendar[0].name.split(" ")[0]} · ${desk.calendar[0].when}` : "Nothing booked"}</p>
+      <p className="book-due">Due {desk.due}</p>
+      <div className="book">
+        {desk.book.map((row) => (
+          <button className="book-row" type="button" key={row.id} onClick={() => onOpen(row.place, row.openId)}>
+            <span>
+              <strong>{row.name}</strong>
+              <em>{row.line}</em>
+            </span>
+            {row.money ? <b>{row.money}</b> : null}
+          </button>
+        ))}
+      </div>
+      <div className="door-row">
+        <button type="button" onClick={() => (waiting > 0 ? onCheck() : onOpen("thread", desk.inbox[0]?.clientId))}>
+          {waiting > 0 ? `Texts ${waiting}` : "Texts"}
         </button>
-        <button className="home-tile" type="button" onClick={() => (waiting > 0 ? onCheck() : onOpen("thread", desk.inbox[0]?.clientId))}>
-          <h3>Texts</h3>
-          <p>{waiting > 0 ? `${waiting} new` : desk.inbox[0]?.line || "No messages"}</p>
+        <button type="button" onClick={() => onOpen("invoice", desk.invoices.find((row) => !row.paid)?.id)}>
+          Invoice
         </button>
-        <button className="home-tile" type="button" onClick={() => onOpen("invoice", desk.invoices.find((row) => !row.paid)?.id)}>
-          <h3>Invoice</h3>
-          <p>{desk.invoices[0] ? `${desk.invoices[0].name.split(" ")[0]} · ${desk.invoices[0].amount}` : "None open"}</p>
+        <button type="button" onClick={onEstimate}>
+          Estimate
         </button>
-        <button className="home-tile" type="button" onClick={onEstimate}>
-          <h3>Estimate</h3>
-          <p>{desk.estimate ? `${desk.estimate.name.split(" ")[0]} · ${desk.estimate.amount}` : "Price a room"}</p>
-        </button>
-        <button className="home-tile" type="button" onClick={() => onOpen("posts")}>
-          <h3>Marketing</h3>
-          <p>{posted.length > 0 ? `${posted.length} posted` : "3 ready to post"}</p>
-        </button>
-        <button className="home-tile" type="button" onClick={() => onOpen("reviews")}>
-          <h3>Reviews</h3>
-          <p>{desk.review ? desk.review.name.split(" ")[0] : "None yet"}</p>
-        </button>
+        <button type="button" onClick={() => onOpen("posts")}>{posted.length > 0 ? "Posted" : "Marketing"}</button>
+        <button type="button" onClick={() => onOpen("reviews")}>Reviews</button>
+        <button type="button" onClick={() => onOpen("calendar")}>Calendar</button>
       </div>
     </section>
   );

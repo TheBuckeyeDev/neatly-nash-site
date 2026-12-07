@@ -25,10 +25,13 @@ test("mail and a text carry the words and the total", () => {
 test("the calendar file is one all-day visit and escapes commas", () => {
   const file = icsForQuote(handoff);
   assert.ok(file);
-  assert.equal(file?.filename, "neatly-nash-sarah-chen.ics");
+  assert.equal(file?.filename, "daybook-sarah-chen.ics");
   assert.match(file?.body ?? "", /DTSTART;VALUE=DATE:20261215/);
   assert.match(file?.body ?? "", /DTEND;VALUE=DATE:20261216/);
   assert.match(file?.body ?? "", /SUMMARY:The Reset\\, Sarah Chen/);
   assert.match(file?.body ?? "", /LOCATION:Franklin/);
   assert.equal(icsForQuote({ ...handoff, scheduledOn: "" }), null);
+  const timed = icsForQuote({ ...handoff, startsAt: "09:00", endsAt: "17:00" });
+  assert.match(timed?.body ?? "", /DTSTART:20261215T090000/);
+  assert.match(timed?.body ?? "", /DTEND:20261215T170000/);
 });

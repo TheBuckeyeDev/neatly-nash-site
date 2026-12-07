@@ -3,6 +3,7 @@
 import type { BookMessage, FeedItem } from "./book";
 import { sourceLabel, type Person } from "./clients";
 import { googleCalendarUrl, spokenDate } from "./connections";
+import { spokenSpan } from "./when";
 import { planDay, type DayAction } from "./day";
 import { invoiceNumber } from "./invoice";
 import { deskPosts, type DeskPost } from "./posts";
@@ -22,6 +23,8 @@ export type HomeJob = {
   status: string;
   totalCents: number;
   scheduledOn: string | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
   notes: string;
   spoken: string[];
   onCalendar?: boolean;
@@ -39,8 +42,19 @@ export type HomeNext = {
   href: string | null;
 };
 
+export type HomeRecord = {
+  id: string;
+  name: string;
+  line: string;
+  money: string;
+  place: "calendar" | "thread" | "invoice" | "estimate";
+  openId: string;
+};
+
 export type HomeCommand = {
   next: HomeNext | null;
+  due: string;
+  book: HomeRecord[];
   calendar: { id: string; name: string; when: string; detail: string }[];
   inbox: { id: string; name: string; kind: "text" | "call"; line: string; reply: string; clientId: string }[];
   history: { id: string; name: string; when: string; detail: string; state: string }[];
@@ -62,7 +76,7 @@ function firstName(name: string): string {
 }
 
 function stage(job: HomeJob): string {
-  if (job.status === "done" && job.paidOn) return "Paid";
+  if (job.paidOn) return "Paid";
   if (job.status === "done") return "Done";
   if (job.status === "booked" || job.status === "in_progress") return "Booked";
   if (job.status === "quoted" || job.status === "walkthrough") return "Quoted";
@@ -139,7 +153,7 @@ export function commandCenter(
     .map((job) => ({
       id: job.id,
       name: job.clientName,
-      when: spokenDate(job.scheduledOn ?? ""),
+      when: visitWhen(job),
       detail: [room(job), job.town].filter(Boolean).join(" · "),
     }));
 
@@ -190,7 +204,7 @@ export function commandCenter(
     .map((job) => ({
       id: job.id,
       name: job.clientName,
-      when: job.scheduledOn ? spokenDate(job.scheduledOn) : "No day",
+      when: job.scheduledOn ? visitWhen(job) : "No day",
       detail: [room(job), job.town].filter(Boolean).join(" · "),
       state: stage(job),
     }));
@@ -270,5 +284,56 @@ export function commandCenter(
     offerRoom: quoted ? room(quoted).toLowerCase() : "",
   });
 
-  return { next, calendar, inbox, history, invoices, financing, estimate, posts, social, review };
+  const owed = invoices.filter((row) => !row.paid).reduce((sum, row) => {
+    const job = jobs.find((item) => item.id === row.id);
+    return sum + (job?.totalCents ?? 0);
+  }, 0);
+  const due = formatMoney(owed);
+  const named = new Set(jobs.map((job) => job.clientId).filter((id): id is string => Boolean(id)));
+  const people: HomeRecord[] = clients
+    .filter((person) => !named.has(person.id) && !jobs.some((job) => job.clientName === person.name))
+    .map((person) => ({
+      id: person.id,
+      name: person.name,
+      line: person.notes.trim() || "New",
+      money: "",
+      place: "thread" as const,
+      openId: person.id,
+    }));
+  const book = [
+    ...jobs
+      .slice()
+      .sort((a, b) => recordRank(a, today) - recordRank(b, today) || (a.scheduledOn ?? "9999").localeCompare(b.scheduledOn ?? "9999"))
+      .map((job) => ({
+        id: job.id,
+        name: job.clientName,
+        line: [stage(job), job.scheduledOn ? visitWhen(job) : room(job) || job.town].filter(Boolean).join(" · "),
+        money: formatMoney(job.totalCents),
+        place: recordPlace(job),
+        openId: recordPlace(job) === "thread" ? job.clientId || job.id : job.id,
+      })),
+    ...people,
+  ];
+
+  return { next, due, book, calendar, inbox, history, invoices, financing, estimate, posts, social, review };
+}
+
+function visitWhen(job: HomeJob): string {
+  const day = spokenDate(job.scheduledOn ?? "");
+  const span = spokenSpan(job.startsAt, job.endsAt);
+  return span ? `${day} · ${span}` : day;
+}
+
+function recordRank(job: HomeJob, today: string): number {
+  if ((job.status === "booked" || job.status === "in_progress") && job.scheduledOn && job.scheduledOn >= today) return 0;
+  if (job.status === "quoted" || job.status === "walkthrough") return 1;
+  if ((job.status === "done" || job.status === "booked" || job.status === "in_progress") && !job.paidOn) return 2;
+  return 3;
+}
+
+function recordPlace(job: HomeJob): HomeRecord["place"] {
+  if ((job.status === "quoted" || job.status === "walkthrough") && !job.paidOn) return "estimate";
+  if (!job.paidOn && job.totalCents > 0 && (job.status === "done" || job.status === "booked" || job.status === "in_progress")) return "invoice";
+  if (job.scheduledOn) return "calendar";
+  return "thread";
 }

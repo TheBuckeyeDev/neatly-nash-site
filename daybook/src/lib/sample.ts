@@ -49,7 +49,7 @@ function job(
   scheduledOn: string | null,
   quote: Quote,
   input: QuoteInput,
-  extra: { notes?: string; paidOn?: string | null; onCalendar?: boolean } = {},
+  extra: { notes?: string; paidOn?: string | null; onCalendar?: boolean; startsAt?: string | null; endsAt?: string | null } = {},
 ): SavedJob {
   return {
     id,
@@ -68,6 +68,8 @@ function job(
     lines: quote.lines,
     calendarNote: quote.calendarNote,
     scheduledOn,
+    startsAt: extra.startsAt ?? null,
+    endsAt: extra.endsAt ?? null,
     notes: extra.notes ?? "",
     laborDays: quote.laborDays,
     actualDays: null,
@@ -85,6 +87,7 @@ function job(
 export function demoShelf(today: string): DemoShelf {
   const settings: Settings = {
     ...DEFAULT_SETTINGS,
+    businessName: "Daybook",
     serviceTowns: [...DEFAULT_SETTINGS.serviceTowns],
     materialCosts: { ...DEFAULT_SETTINGS.materialCosts },
   };
@@ -176,13 +179,18 @@ export function demoShelf(today: string): DemoShelf {
     connections: { ...DEFAULT_CONNECTIONS },
     clients,
     jobs: [
-      job(DEMO_MAYA_JOB, DEMO_MAYA, "Maya Ellis", "615-555-0142", "Franklin", "booked", plusDays(today, 2), maya, mayaInput),
+      job(DEMO_MAYA_JOB, DEMO_MAYA, "Maya Ellis", "615-555-0142", "Franklin", "booked", plusDays(today, 2), maya, mayaInput, {
+        startsAt: "09:00",
+        endsAt: "17:00",
+      }),
       job(DEMO_JORDAN_JOB, DEMO_JORDAN, "Jordan Hale", "615-555-0188", "Nashville", "quoted", null, jordan, jordanInput, {
         notes: "Estimated from a photo of the closet.",
       }),
       job(DEMO_AVERY_JOB, DEMO_AVERY, "Avery Quinn", "615-555-0160", "Franklin", "done", finishedOn, avery, averyInput, {
         paidOn: finishedOn,
         onCalendar: true,
+        startsAt: "10:00",
+        endsAt: "14:00",
       }),
     ],
   };

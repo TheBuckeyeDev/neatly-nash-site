@@ -177,11 +177,14 @@ export function googleCalendarUrl(handoff: Handoff): string | null {
   const start = `${day[1]}${day[2]}${day[3]}`;
   const endDate = new Date(Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3]) + 1));
   const end = endDate.toISOString().slice(0, 10).replace(/-/g, "");
+  const timed = Boolean(handoff.startsAt && handoff.endsAt);
+  const clock = (value: string) => `${value.replace(":", "")}00`;
+  const dates = timed ? `${start}T${clock(handoff.startsAt ?? "")}/${start}T${clock(handoff.endsAt ?? "")}` : `${start}/${end}`;
   const url = new URL("https://calendar.google.com/calendar/render");
   url.searchParams.set("action", "TEMPLATE");
   const who = handoff.clientName.trim();
   url.searchParams.set("text", `${handoff.serviceName}${who ? `, ${who}` : ""}`.slice(0, 200));
-  url.searchParams.set("dates", `${start}/${end}`);
+  url.searchParams.set("dates", dates);
   url.searchParams.set("details", quoteText(handoff).slice(0, 2000));
   const town = handoff.town.trim();
   if (town) url.searchParams.set("location", town.slice(0, 200));
@@ -204,7 +207,7 @@ export function booksMailto(connections: Connections, handoff: Handoff): string 
   const email = connections.bookkeeperEmail.trim();
   if (!email) return null;
   const who = handoff.clientName.trim() || "A client";
-  const subject = `Neatly Nash — ${who}`;
+  const subject = `${handoff.businessName?.trim() || "Daybook"} — ${who}`;
   return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(quoteText(handoff))}`;
 }
 
@@ -307,7 +310,7 @@ function venmoUrl(handle: string, handoff: Handoff): string | null {
   url.searchParams.set("audience", "private");
   url.searchParams.set("recipients", user);
   url.searchParams.set("amount", dollars(handoff.totalCents));
-  url.searchParams.set("note", `Neatly Nash, ${handoff.serviceName}`.slice(0, 200));
+  url.searchParams.set("note", `${handoff.businessName?.trim() || "Daybook"}, ${handoff.serviceName}`.slice(0, 200));
   return url.toString();
 }
 

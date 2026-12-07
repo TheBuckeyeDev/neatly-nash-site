@@ -5,7 +5,10 @@ import { invoiceDocument, type InvoiceJob } from "../lib/invoice";
 import { monthOf } from "../lib/month";
 import type { DeskPost } from "../lib/posts";
 import { threadFor, type ThreadMessage } from "../lib/thread";
-import { spokenDate } from "../lib/connections";
+import { callUrl, spokenDate } from "../lib/connections";
+import { chargeCard } from "../lib/card";
+import { textOnPhone } from "../lib/handoff";
+import { spokenSpan } from "../lib/when";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -16,10 +19,12 @@ export function MonthScreen({
   onBook,
 }: {
   today: string;
-  jobs: { id: string; clientName: string; scheduledOn: string | null; status: string; town: string; serviceName: string }[];
+  jobs: { id: string; clientName: string; scheduledOn: string | null; startsAt?: string | null; endsAt?: string | null; status: string; town: string; serviceName: string }[];
   onHome: () => void;
-  onBook: (jobId: string, date: string) => void;
+  onBook: (jobId: string, date: string, startsAt: string, endsAt: string) => void;
 }) {
+  const [startsAt, setStartsAt] = useState("09:00");
+  const [endsAt, setEndsAt] = useState("17:00");
   const marks = jobs
     .filter((job) => job.scheduledOn && (job.status === "booked" || job.status === "in_progress" || job.status === "done"))
     .map((job) => ({ date: job.scheduledOn ?? "", name: job.clientName }));
@@ -62,13 +67,25 @@ export function MonthScreen({
         <article className="home-row" key={job.id}>
           <div>
             <h4>{job.clientName}</h4>
-            <p>{[job.serviceName, job.town].filter(Boolean).join(" · ")}</p>
+            <p>{[job.serviceName, job.town, spokenSpan(job.startsAt, job.endsAt)].filter(Boolean).join(" · ")}</p>
           </div>
         </article>
       ))}
-      {waiting.length > 0 ? <p className="step-label">Book onto this day</p> : null}
+      {waiting.length > 0 ? (
+        <div className="card-form">
+          <p className="step-label">Book onto this day</p>
+          <label>
+            Starts
+            <input type="time" aria-label="Starts" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} />
+          </label>
+          <label>
+            Ends
+            <input type="time" aria-label="Ends" value={endsAt} onChange={(event) => setEndsAt(event.target.value)} />
+          </label>
+        </div>
+      ) : null}
       {waiting.map((job) => (
-        <button className="secondary" type="button" key={job.id} onClick={() => onBook(job.id, selected)}>
+        <button className="secondary" type="button" key={job.id} onClick={() => onBook(job.id, selected, startsAt, endsAt)}>
           Book {job.clientName}
         </button>
       ))}
@@ -85,6 +102,8 @@ export function ThreadScreen({
   onDraft,
   onSend,
   onCall,
+  onLeave,
+  businessName = "Daybook",
   calling = false,
   callNote = "",
   onCallNote,
@@ -99,6 +118,8 @@ export function ThreadScreen({
   onDraft: (value: string) => void;
   onSend: (clientId: string, body: string) => void;
   onCall: (clientId: string) => void;
+  onLeave?: (clientId: string, kind: "text" | "call", body: string) => void;
+  businessName?: string;
   calling?: boolean;
   callNote?: string;
   onCallNote?: (value: string) => void;
@@ -183,6 +204,31 @@ export function ThreadScreen({
           Call {person.name.split(" ")[0]}
         </button>
       ) : null}
+      {callUrl(person.phone) ? (
+        <div className="row-actions">
+          <a className="secondary" href={callUrl(person.phone) ?? undefined} onClick={() => onLeave?.(person.id, "call", `Called ${person.name} on the phone.`)}>
+            Call on the phone
+          </a>
+          <a
+            className="secondary"
+            href={
+              textOnPhone(
+                person.phone,
+                draft.trim() || `Hi ${person.name.split(" ")[0]}, this is ${businessName}.`,
+              ) ?? undefined
+            }
+            onClick={() =>
+              onLeave?.(
+                person.id,
+                "text",
+                draft.trim() || `Hi ${person.name.split(" ")[0]}, this is ${businessName}.`,
+              )
+            }
+          >
+            Text on the phone
+          </a>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -191,19 +237,29 @@ export function InvoiceScreen({
   jobs,
   selectedId,
   businessName,
+  today,
   onOpen,
   onSend,
   onPaid,
+  onCard,
   onHome,
 }: {
   jobs: InvoiceJob[];
   selectedId: string | null;
   businessName: string;
+  today: string;
   onOpen: (jobId: string) => void;
   onSend: (jobId: string, text: string) => void;
   onPaid: (jobId: string) => void;
+  onCard: (jobId: string, last4: string) => void;
   onHome: () => void;
 }) {
+  const [taking, setTaking] = useState(false);
+  const [number, setNumber] = useState("");
+  const [expiry, setExpiry] = useState("");
+  const [cvc, setCvc] = useState("");
+  const [zip, setZip] = useState("");
+  const [cardError, setCardError] = useState("");
   const job = jobs.find((item) => item.id === selectedId) ?? null;
   if (!job) {
     return (
@@ -267,11 +323,43 @@ export function InvoiceScreen({
           <button className="secondary" type="button" onClick={() => onSend(job.id, doc.text)}>
             Send the invoice
           </button>
-          <button className="primary" type="button" onClick={() => onPaid(job.id)}>
+          <button className="primary" type="button" onClick={() => setTaking((open) => !open)}>
+            Take a card
+          </button>
+          <button className="text-btn" type="button" onClick={() => onPaid(job.id)}>
             Mark paid
           </button>
         </div>
       )}
+      {taking && !doc.paid ? (
+        <form
+          className="card-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const charged = chargeCard({ number, expiry, cvc, zip }, today);
+            if ("error" in charged) {
+              setCardError(charged.error);
+              return;
+            }
+            onCard(job.id, charged.last4);
+            setNumber("");
+            setExpiry("");
+            setCvc("");
+            setZip("");
+            setCardError("");
+            setTaking(false);
+          }}
+        >
+          <input aria-label="Card number" inputMode="numeric" autoComplete="cc-number" placeholder="Card number" value={number} onChange={(event) => setNumber(event.target.value)} />
+          <input aria-label="Expiry" autoComplete="cc-exp" placeholder="MM/YY" value={expiry} onChange={(event) => setExpiry(event.target.value)} />
+          <input aria-label="Security code" inputMode="numeric" autoComplete="cc-csc" placeholder="CVC" value={cvc} onChange={(event) => setCvc(event.target.value)} />
+          <input aria-label="ZIP" inputMode="numeric" autoComplete="postal-code" placeholder="ZIP" value={zip} onChange={(event) => setZip(event.target.value)} />
+          {cardError ? <p className="warn">{cardError}</p> : null}
+          <button className="primary" type="submit">
+            Charge {doc.total}
+          </button>
+        </form>
+      ) : null}
     </section>
   );
 }
@@ -336,16 +424,35 @@ export function ReviewsScreen({
 export function PostsScreen({
   posts,
   posted,
+  instagram,
+  facebook,
   onPost,
   onCopy,
   onHome,
 }: {
   posts: DeskPost[];
   posted: string[];
+  instagram?: string;
+  facebook?: string;
   onPost: (title: string) => void;
   onCopy: (body: string) => void;
   onHome: () => void;
 }) {
+  const [sheet, setSheet] = useState<DeskPost | null>(null);
+  async function publish(post: DeskPost) {
+    onPost(post.title);
+    const share = navigator.share?.bind(navigator);
+    if (share) {
+      try {
+        await share({ title: post.title, text: post.body });
+        setSheet(null);
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
+    setSheet(post);
+  }
   return (
     <section className="today">
       <div className="back-row">
@@ -362,13 +469,26 @@ export function PostsScreen({
             <p className="say">{post.body}</p>
             {live ? <p className="note-line">Posted.</p> : null}
             <div className="row-actions">
-              <button className="primary" type="button" onClick={() => onPost(post.title)} disabled={live}>
-                {live ? "Posted" : "Post it"}
+              <button className="primary" type="button" onClick={() => void publish(post)}>
+                {live ? "Share it" : "Post it"}
               </button>
               <button className="text-btn" type="button" onClick={() => onCopy(post.body)}>
                 Copy
               </button>
             </div>
+            {sheet?.title === post.title ? (
+              <div className="publish-sheet row-actions">
+                <a className="secondary" href={instagram || "https://www.instagram.com/"} target="_blank" rel="noopener noreferrer">
+                  Instagram
+                </a>
+                <a className="secondary" href={facebook || "https://www.facebook.com/"} target="_blank" rel="noopener noreferrer">
+                  Facebook
+                </a>
+                <a className="secondary" href={`sms:?&body=${encodeURIComponent(post.body)}`}>
+                  Text it
+                </a>
+              </div>
+            ) : null}
           </article>
         );
       })}
