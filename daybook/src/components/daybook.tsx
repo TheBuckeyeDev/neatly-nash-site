@@ -291,6 +291,10 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     return () => window.clearTimeout(timer);
   }, [banner]);
 
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tab, face, tool, desk]);
+
   function openConnections() {
     setDeskFrom(desk);
     setTab("desk");
