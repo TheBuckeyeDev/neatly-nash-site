@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DEFAULT_SETTINGS, suggestMaterials } from "./pricing.ts";
-import { applyMaterialAdjust, mergeNote, readNote, sanitizeModelFill } from "./note.ts";
+import { applyMaterialAdjust, findSource, mergeNote, readNote, sanitizeModelFill } from "./note.ts";
 
 const towns = ["Nashville", "Franklin", "Mount Juliet"];
 
@@ -76,6 +76,17 @@ test("a model answer has to use real services, and the note fills what it skips"
   assert.equal(merged.service, "reset");
   assert.equal(merged.clientName, "Sarah");
   assert.equal(merged.condition, "packed");
+});
+
+test("a lead sentence keeps the name, the number, and where they came from", () => {
+  const fill = readNote("Alex in Franklin, 6155550199, from Instagram. The pantry is stuffed.", towns);
+  assert.equal(fill.clientName, "Alex");
+  assert.equal(fill.town, "Franklin");
+  assert.equal(fill.phone, "615-555-0199");
+  assert.deepEqual(fill.spaceIds, ["pantry"]);
+  assert.equal(fill.condition, "packed");
+  assert.equal(findSource("Alex from Instagram"), "instagram");
+  assert.equal(findSource("referred by a friend"), "friend");
 });
 
 test("an empty note does not invent a job", () => {

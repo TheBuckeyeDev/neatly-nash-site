@@ -34,8 +34,8 @@ test("the soonest visit leads, and a quote waits behind it", () => {
     today,
   );
   assert.equal(plan.next?.clientName, "Sarah");
-  assert.equal(plan.next?.action, "text");
-  assert.equal(plan.next?.label, "Send a text");
+  assert.equal(plan.next?.action, "calendar");
+  assert.equal(plan.next?.label, "Put it on the calendar");
   assert.deepEqual(
     plan.waiting.map((card) => card.clientName),
     ["Maya", "Ann"],
@@ -46,7 +46,7 @@ test("a visit that is today can be marked done, and a finished job leaves the da
   const plan = planDay(
     [
       job({ id: "today", clientName: "Sarah", status: "booked", scheduledOn: today, phone: "6155550199" }),
-      job({ id: "old", clientName: "Jo", status: "done", scheduledOn: "2026-12-01" }),
+      job({ id: "old", clientName: "Jo", status: "done", scheduledOn: "2026-12-01", paidOn: "2026-12-01" }),
     ],
     today,
   );
@@ -56,5 +56,44 @@ test("a visit that is today can be marked done, and a finished job leaves the da
 });
 
 test("an empty book has nothing to do", () => {
-  assert.deepEqual(planDay([], today), { next: null, waiting: [] });
+  assert.deepEqual(planDay([], today), { next: null, waiting: [], owedCents: 0 });
+});
+
+test("a new lead comes before a quote, and a visit that is not on the calendar stays first", () => {
+  const lead = { id: "p", name: "Alex", phone: "6155550188", town: "Franklin", from: "From Instagram", reached: false };
+  const quoted = planDay([job({ id: "quote", clientName: "Maya", status: "quoted" })], today, [lead]);
+  assert.equal(quoted.next?.clientName, "Alex");
+  assert.equal(quoted.next?.action, "call");
+  assert.deepEqual(quoted.waiting.map((card) => card.clientName), ["Maya"]);
+
+  const booked = planDay(
+    [job({ id: "soon", clientName: "Sarah", status: "booked", scheduledOn: "2026-12-08", phone: "6155550199" })],
+    today,
+    [lead],
+  );
+  assert.equal(booked.next?.action, "calendar");
+  assert.equal(booked.waiting[0]?.clientName, "Alex");
+});
+
+test("money owed stays on the day until it is paid", () => {
+  const plan = planDay(
+    [job({ id: "due", clientName: "Alex", status: "done", scheduledOn: "2026-12-05", totalCents: 69000 })],
+    today,
+  );
+  assert.equal(plan.next?.action, "pay");
+  assert.equal(plan.owedCents, 69000);
+  const settled = planDay(
+    [job({ id: "due", clientName: "Alex", status: "done", scheduledOn: "2026-12-05", paidOn: today })],
+    today,
+  );
+  assert.equal(settled.next, null);
+  assert.equal(settled.owedCents, 0);
+});
+
+test("once the visit is on the calendar, the next step is a text", () => {
+  const plan = planDay(
+    [job({ id: "soon", clientName: "Sarah", status: "booked", scheduledOn: "2026-12-08", phone: "6155550199", onCalendar: true })],
+    today,
+  );
+  assert.equal(plan.next?.action, "text");
 });

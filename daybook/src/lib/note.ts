@@ -264,10 +264,10 @@ function spacesFor(service: ServiceId | undefined, mentioned: SpaceId[]): SpaceI
 }
 
 function findCondition(lower: string): ConditionId | undefined {
-  if (/\b(packed|overflowing|buried)\b/.test(lower)) return "packed";
-  if (/\b(no system|nothing has a home|never been organized)\b/.test(lower)) return "no-system";
-  if (/\b(kept up|drifted)\b/.test(lower)) return "kept-up";
-  if (/\b(typical|a normal amount)\b/.test(lower)) return "typical";
+  if (/\b(packed|overflowing|buried|stuffed)\b/.test(lower)) return "packed";
+  if (/\b(no system|nothing has a home|never been organized|messy)\b/.test(lower)) return "no-system";
+  if (/\b(kept up|pretty neat|drifted)\b/.test(lower)) return "kept-up";
+  if (/\b(typical|a normal amount|normal)\b/.test(lower)) return "typical";
   return undefined;
 }
 
@@ -293,6 +293,16 @@ function findTown(lower: string, towns: readonly string[]): string | undefined {
   return best;
 }
 
+export function findSource(note: string): "text" | "instagram" | "facebook" | "google" | "friend" | "" {
+  const lower = note.toLowerCase();
+  if (/\b(instagram|insta)\b/.test(lower)) return "instagram";
+  if (/\bfacebook\b/.test(lower)) return "facebook";
+  if (/\bgoogle\b/.test(lower)) return "google";
+  if (/\b(a friend|my friend|referred|referral)\b/.test(lower)) return "friend";
+  if (/\b(texted|by text|a text)\b/.test(lower)) return "text";
+  return "";
+}
+
 function findClient(text: string, town: string | undefined): string | undefined {
   const named = text.match(/\bfor ([A-Z][a-z]+(?:\s[A-Z][a-z]+){0,2})\b/);
   if (named && !isReserved(named[1])) return named[1];
@@ -300,12 +310,20 @@ function findClient(text: string, town: string | undefined): string | undefined 
     const before = text.match(new RegExp(`\\b([A-Z][a-z]+(?:\\s[A-Z][a-z]+){0,2})\\s+in\\s+${escapeRegExp(town)}\\b`));
     if (before && !isReserved(before[1])) return before[1];
   }
+  const from = text.match(/^([A-Z][a-z]+(?:\s[A-Z][a-z]+){0,2})\s+from\s+(?:instagram|facebook|google|insta|a friend)\b/i);
+  if (from && !isReserved(from[1])) return from[1];
+  const opening = text.match(/^([A-Z][a-z]+(?:\s[A-Z][a-z]+){0,2})\b/);
+  if (opening && findPhone(text) && !isReserved(opening[1])) return opening[1];
   return undefined;
 }
 
 function findPhone(text: string): string | undefined {
   const match = text.match(/(?:\+?1[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?)\d{3}[\s.-]\d{4}/);
-  return match?.[0];
+  if (match) return match[0];
+  const bare = text.match(/(?<!\d)(\d{10})(?!\d)/);
+  if (!bare?.[1]) return undefined;
+  const digits = bare[1];
+  return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
 }
 
 function findDate(lower: string): string | undefined {

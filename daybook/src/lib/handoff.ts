@@ -27,6 +27,12 @@ export function smsQuote(handoff: Handoff): string {
   return `sms:${encodeURIComponent(phone)}?body=${encodeURIComponent(body)}`;
 }
 
+export function smsHello(name: string, phone: string): string {
+  const digits = phone.replace(/[^\d+]/g, "");
+  const first = name.trim().split(/\s+/)[0] || "there";
+  return `sms:${encodeURIComponent(digits)}?body=${encodeURIComponent(`Hi ${first}, this is Neatly Nash.`)}`;
+}
+
 export function icsForQuote(handoff: Handoff): { filename: string; body: string } | null {
   const day = handoff.scheduledOn.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!day) return null;
@@ -58,7 +64,8 @@ export function icsForQuote(handoff: Handoff): { filename: string; body: string 
 
 function quoteBody(handoff: Handoff): string {
   const lines = [...handoff.spoken];
-  if (handoff.totalCents > 0) lines.push(`Client pays ${formatMoney(handoff.totalCents)}.`);
+  const total = formatMoney(handoff.totalCents);
+  if (handoff.totalCents > 0 && !lines.some((line) => line.includes(total))) lines.push(`The total is ${total}.`);
   return lines.join("\n");
 }
 

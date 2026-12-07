@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { latestVisit, matchesJob, openBook, type Visit } from "../lib/book";
-import { accounts, type Person } from "../lib/clients";
+import { LEAD_SOURCES, accounts, sourceLabel, type Person } from "../lib/clients";
 import {
   BIN_AMAZON,
   BIN_STORE,
@@ -24,10 +24,10 @@ import {
   type Connections,
 } from "../lib/connections";
 import { planDay, type DayAction, type DayCard } from "../lib/day";
-import { icsForQuote, mailtoQuote, smsQuote, type Handoff } from "../lib/handoff";
+import { icsForQuote, mailtoQuote, smsHello, smsQuote, type Handoff } from "../lib/handoff";
 import { isNativeApp } from "../lib/native";
 import { framesFromVideo, shrinkPhoto } from "../lib/frames";
-import { applyMaterialAdjust, readNote, type NoteFill } from "../lib/note";
+import { applyMaterialAdjust, findSource, readNote, type NoteFill } from "../lib/note";
 import {
   CONDITIONS,
   DEFAULT_SETTINGS,
@@ -74,6 +74,8 @@ type Job = {
   laborDays?: number;
   actualDays?: number | null;
   clientId?: string;
+  onCalendar?: boolean;
+  paidOn?: string | null;
   visit?: Visit;
 };
 
@@ -349,6 +351,76 @@ export function Daybook() {
     setMaterialsCustom(Boolean(fill.skipMaterials || fill.materialQty));
   }
 
+  async function takeLead(note: string) {
+    const trimmed = note.trim();
+    if (trimmed === "") {
+      setBanner("Start with their name.");
+      return;
+    }
+    let fill = readNote(trimmed, rates.serviceTowns);
+    if (modelOn) {
+      try {
+        const result = await sendJson<{ fill: NoteFill }>("/api/read", { note: trimmed, towns: rates.serviceTowns });
+        if (result.fill?.clientName || result.fill?.spaceIds?.length) fill = { ...fill, ...result.fill };
+      } catch {
+        // The sentence on this phone still works.
+      }
+    }
+    if (!fill.clientName) {
+      setBanner("Start with their name.");
+      return;
+    }
+    const saved = openBook().saveClient({
+      name: fill.clientName,
+      phone: fill.phone ?? "",
+      email: fill.email ?? "",
+      town: fill.town ?? "",
+      source: findSource(trimmed),
+    });
+    if ("error" in saved) {
+      setBanner(saved.error);
+      return;
+    }
+    refreshBook();
+    if (fill.spaceIds?.length || fill.condition || fill.rooms || (fill.service && fill.service !== "reset")) {
+      startFromFill(saved.person, fill);
+      return;
+    }
+    setBanner(`Saved ${saved.person.name}. Call them.`);
+  }
+
+  function startFromFill(person: Person, fill: NoteFill) {
+    const service = fill.service ?? "reset";
+    const spaceIds = fill.spaceIds && fill.spaceIds.length > 0 ? fill.spaceIds : defaultSpaces(service);
+    const rooms = fill.rooms ?? starter.rooms;
+    holdSuggestion.current = true;
+    setMaterialsCustom(Boolean(fill.skipMaterials || fill.materialQty));
+    setDraft({
+      ...starter,
+      clientName: person.name,
+      phone: person.phone || fill.phone || "",
+      email: person.email || fill.email || "",
+      town: person.town || fill.town || "",
+      scheduledOn: fill.scheduledOn ?? "",
+      notes: "",
+      service,
+      spaceIds: [...spaceIds],
+      rooms,
+      condition: fill.condition ?? "typical",
+      materials: applyMaterialAdjust(
+        suggestMaterials({ service, spaceIds, rooms }, rates),
+        { skip: fill.skipMaterials, qty: fill.materialQty },
+        rates,
+      ),
+      ownedCreditCents: fill.ownedCreditCents ?? 0,
+    });
+    setOpenQuote(null);
+    setSavedMark("");
+    setBanner("");
+    setTab("flat");
+    setFace("quote");
+  }
+
   return (
     <main className="app">
       <header className="top">
@@ -379,8 +451,11 @@ export function Daybook() {
       {tab === "flat" && ready && face === "today" ? (
         <Today
           jobs={jobs}
-          setJobs={setJobs}
+          clients={clients}
+          connections={connections}
           onQuote={priceARoom}
+          onSentence={(note) => void takeLead(note)}
+          onRefresh={refreshBook}
           onResult={setBanner}
         />
       ) : null}
@@ -422,6 +497,7 @@ export function Daybook() {
           onQuote={priceARoom}
           onRefresh={refreshBook}
           onResult={setBanner}
+          connections={connections}
         />
       ) : null}
       {tab === "desk" ? (
@@ -449,6 +525,7 @@ export function Daybook() {
               jobs={jobs}
               setJobs={setJobs}
               onQuoteAgain={startFrom}
+              onResult={setBanner}
               connections={connections}
               onOpenConnections={openConnections}
               onImported={() => {
@@ -497,26 +574,48 @@ export function Daybook() {
 
 function Today({
   jobs,
-  setJobs,
+  clients,
+  connections,
   onQuote,
+  onSentence,
+  onRefresh,
   onResult,
 }: {
   jobs: Job[];
-  setJobs: Dispatch<SetStateAction<Job[]>>;
-  onQuote: () => void;
+  clients: Person[];
+  connections: Connections;
+  onQuote: (person?: Person) => void;
+  onSentence: (note: string) => void;
+  onRefresh: () => void;
   onResult: (message: string) => void;
 }) {
   const today = localToday();
-  const plan = useMemo(() => planDay(jobs, today), [jobs, today]);
   const [dates, setDates] = useState<Record<string, string>>({});
-  const glance =
-    plan.next && plan.next.when !== "No date"
-      ? `Next is ${plan.next.clientName}.`
-      : plan.next
-        ? "No day picked yet."
-        : "No jobs yet.";
+  const [line, setLine] = useState("");
+  const [writing, setWriting] = useState(jobs.length === 0 && clients.length === 0);
+  const leads = useMemo(
+    () => clients.map((person) => ({ id: person.id, name: person.name, phone: person.phone, town: person.town, from: sourceLabel(person.source), reached: person.reached })),
+    [clients],
+  );
+  const plan = useMemo(() => planDay(jobs, today, leads), [jobs, today, leads]);
+  const glance = !plan.next
+    ? jobs.length === 0 && clients.length === 0
+      ? "No jobs yet."
+      : "Nothing waiting."
+    : plan.next.action === "call"
+      ? `Call ${plan.next.clientName}.`
+      : plan.next.action === "price"
+        ? `Price a room for ${plan.next.clientName}.`
+        : plan.next.action === "calendar"
+          ? `Put ${plan.next.clientName} on the calendar.`
+          : plan.next.action === "pay"
+            ? `${plan.next.clientName} still owes ${formatMoney(plan.next.cents)}.`
+            : plan.next.when !== "No date"
+              ? `Next is ${plan.next.clientName}.`
+              : "No day picked yet.";
 
   function act(job: Job, action: DayAction) {
+    const when = job.scheduledOn || dates[job.id] || dayAfter(today);
     if (action === "text") {
       onResult(`The text to ${job.clientName} is ready.`);
       window.location.href = smsQuote(handoffOf(job));
@@ -528,23 +627,22 @@ function Today({
       return;
     }
     const saved =
-      action === "done"
-        ? openBook().updateJob(job.id, { status: "done" })
-        : openBook().updateJob(job.id, {
-            status: "booked",
-            scheduledOn: job.scheduledOn || dates[job.id] || dayAfter(today),
-          });
-    if (!saved) {
-      onResult("That job isn't in the book.");
+      action === "calendar"
+        ? openBook().updateJob(job.id, { onCalendar: true })
+        : action === "pay"
+          ? openBook().updateJob(job.id, { paidOn: today })
+          : action === "done"
+            ? openBook().updateJob(job.id, { status: "done" })
+            : openBook().updateJob(job.id, { status: "booked", scheduledOn: when });
+    if (!saved || "error" in saved) {
+      onResult(!saved ? "That job isn't in the book." : saved.error);
       return;
     }
-    if ("error" in saved) {
-      onResult(saved.error);
-      return;
-    }
-    setJobs((current) => current.map((item) => (item.id === job.id ? saved.job : item)));
+    onRefresh();
     if (action === "done") onResult(`${job.clientName} is done.`);
-    else onResult(`${job.clientName} is booked for ${spokenDate(saved.job.scheduledOn ?? dayAfter(today))}.`);
+    else if (action === "pay") onResult(`${job.clientName} paid.`);
+    else if (action === "calendar") onResult(`The visit for ${job.clientName} is ready for the calendar.`);
+    else onResult(`${job.clientName} is booked for ${spokenDate(saved.job.scheduledOn ?? when)}.`);
   }
 
   function savePhone(job: Job, phone: string) {
@@ -558,39 +656,117 @@ function Today({
       onResult(!saved ? "That job isn't in the book." : saved.error);
       return;
     }
-    setJobs((current) => current.map((item) => (item.id === job.id ? saved.job : item)));
+    onRefresh();
     onResult(`The text to ${job.clientName} is ready.`);
     window.location.href = smsQuote(handoffOf(saved.job));
+  }
+
+  function reach(person: Person) {
+    const saved = openBook().saveClient({
+      id: person.id,
+      name: person.name,
+      phone: person.phone,
+      email: person.email,
+      town: person.town,
+      notes: person.notes,
+      source: person.source,
+      reached: true,
+    });
+    if ("error" in saved) {
+      onResult(saved.error);
+      return;
+    }
+    onRefresh();
+  }
+
+  function saveLeadPhone(person: Person, phone: string) {
+    const trimmed = phone.trim();
+    if (trimmed === "") {
+      onResult("Add a phone number first.");
+      return;
+    }
+    const saved = openBook().saveClient({
+      id: person.id,
+      name: person.name,
+      phone: trimmed,
+      email: person.email,
+      town: person.town,
+      notes: person.notes,
+      source: person.source,
+    });
+    if ("error" in saved) {
+      onResult(saved.error);
+      return;
+    }
+    onRefresh();
+    onResult(`Saved. Call ${person.name}.`);
+  }
+
+  function row(card: DayCard, featured: boolean) {
+    if (card.kind === "lead") {
+      const person = clients.find((item) => item.id === card.id);
+      if (!person) return null;
+      return (
+        <LeadRow
+          key={card.id}
+          card={card}
+          person={person}
+          featured={featured}
+          onCall={reach}
+          onQuote={onQuote}
+          onPhone={saveLeadPhone}
+        />
+      );
+    }
+    const job = jobs.find((item) => item.id === card.id) ?? null;
+    return (
+      <DayRow
+        key={card.id}
+        card={card}
+        job={job}
+        connections={connections}
+        date={dates[card.id] ?? job?.scheduledOn ?? dayAfter(today)}
+        onDate={(value) => setDates((current) => ({ ...current, [card.id]: value }))}
+        onAct={act}
+        onPhone={savePhone}
+        lead={featured}
+      />
+    );
   }
 
   return (
     <section className="today">
       <h2>Today</h2>
       <p className="say">{glance}</p>
-      {plan.next ? (
-        <DayRow
-          card={plan.next}
-          job={jobs.find((job) => job.id === plan.next?.id) ?? null}
-          date={dates[plan.next.id] ?? dayAfter(today)}
-          onDate={(value) => setDates((current) => ({ ...current, [plan.next?.id ?? ""]: value }))}
-          onAct={act}
-          onPhone={savePhone}
-          lead
-        />
-      ) : null}
+      {plan.owedCents > 0 && plan.next?.action !== "pay" ? <p className="say say-next">Still owed {formatMoney(plan.owedCents)}.</p> : null}
+      {plan.next ? row(plan.next, true) : null}
       {plan.waiting.length > 0 ? <h3 className="today-wait">Also</h3> : null}
-      {plan.waiting.map((card) => (
-        <DayRow
-          key={card.id}
-          card={card}
-          job={jobs.find((job) => job.id === card.id) ?? null}
-          date={dates[card.id] ?? dayAfter(today)}
-          onDate={(value) => setDates((current) => ({ ...current, [card.id]: value }))}
-          onAct={act}
-          onPhone={savePhone}
-        />
-      ))}
-      <button className="primary today-new" type="button" onClick={onQuote}>
+      {plan.waiting.map((card) => row(card, false))}
+      {writing ? (
+        <form
+          className="intake"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSentence(line);
+            setLine("");
+          }}
+        >
+          <input
+            value={line}
+            onChange={(event) => setLine(event.target.value)}
+            placeholder="Alex in Franklin. Pantry is stuffed."
+            aria-label="Someone new"
+          />
+          <button className="primary" type="submit">
+            Read it
+          </button>
+        </form>
+      ) : (
+        <button className="text-btn" type="button" onClick={() => setWriting(true)}>
+          Someone new
+        </button>
+      )}
+      <button className="primary today-new" type="button" onClick={() => onQuote()}>
         Price a room
       </button>
     </section>
@@ -600,6 +776,7 @@ function Today({
 function DayRow({
   card,
   job,
+  connections,
   date,
   onDate,
   onAct,
@@ -608,6 +785,7 @@ function DayRow({
 }: {
   card: DayCard;
   job: Job | null;
+  connections: Connections;
   date: string;
   onDate: (value: string) => void;
   onAct: (job: Job, action: DayAction) => void;
@@ -618,6 +796,8 @@ function DayRow({
   const [pickDay, setPickDay] = useState(false);
   if (!job) return null;
   const needsNumber = !card.action && !job.phone.trim() && (job.status === "booked" || job.status === "in_progress");
+  const calendarHref = googleCalendarUrl(handoffOf(job));
+  const payHref = paymentUrl(connections, handoffOf(job));
   return (
     <article className={lead ? "day-card day-next" : "day-card"}>
       <div>
@@ -626,10 +806,27 @@ function DayRow({
           {card.detail}
           {card.when === "No date" ? "" : ` · ${card.when}`}
         </p>
-        {job.totalCents !== job.laborCents ? <p>The total is {formatMoney(job.totalCents)}.</p> : null}
+        {card.action !== "pay" && job.totalCents !== job.laborCents ? <p>The total is {formatMoney(job.totalCents)}.</p> : null}
       </div>
-      <strong className="money">{formatMoney(job.laborCents)}</strong>
-      {card.action === "book" && !job.scheduledOn ? (
+      <strong className="money">{formatMoney(card.action === "pay" ? job.totalCents : job.laborCents)}</strong>
+      {card.action === "calendar" && calendarHref ? (
+        <div className="day-act one">
+          <a className="primary" href={calendarHref} target="_blank" rel="noopener noreferrer" onClick={() => onAct(job, "calendar")}>
+            Put it on the calendar
+          </a>
+        </div>
+      ) : card.action === "pay" ? (
+        <div className={payHref ? "day-act" : "day-act one"}>
+          {payHref ? (
+            <a className="secondary" href={payHref} target="_blank" rel="noopener noreferrer">
+              Ask them to pay
+            </a>
+          ) : null}
+          <button className="primary" type="button" onClick={() => onAct(job, "pay")}>
+            They paid
+          </button>
+        </div>
+      ) : card.action === "book" && !job.scheduledOn ? (
         <form
           className="day-act"
           onSubmit={(event) => {
@@ -712,6 +909,72 @@ function DayRow({
           </button>
         </form>
       ) : null}
+    </article>
+  );
+}
+
+function LeadRow({
+  card,
+  person,
+  featured,
+  onCall,
+  onQuote,
+  onPhone,
+}: {
+  card: DayCard;
+  person: Person;
+  featured: boolean;
+  onCall: (person: Person) => void;
+  onQuote: (person: Person) => void;
+  onPhone: (person: Person, phone: string) => void;
+}) {
+  const [phone, setPhone] = useState("");
+  const href = callUrl(person.phone);
+  return (
+    <article className={featured ? "day-card day-next" : "day-card"}>
+      <div>
+        <h3>{person.name}</h3>
+        <p>{card.detail}</p>
+      </div>
+      {card.action === "price" ? (
+        <div className="day-act one">
+          <button className="primary" type="button" onClick={() => onQuote(person)}>
+            Price a room
+          </button>
+        </div>
+      ) : href ? (
+        <div className="day-act">
+          <a className="secondary" href={smsHello(person.name, person.phone)} onClick={() => onCall(person)}>
+            Text
+          </a>
+          <a className="primary" href={href} onClick={() => onCall(person)}>
+            Call them
+          </a>
+        </div>
+      ) : (
+        <form
+          className="day-act"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onPhone(person, phone);
+          }}
+        >
+          <label>
+            Phone
+            <input
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="615-555-0100"
+              aria-label={`Phone for ${person.name}`}
+            />
+          </label>
+          <button className="primary" type="submit">
+            Save
+          </button>
+        </form>
+      )}
     </article>
   );
 }
@@ -1367,6 +1630,7 @@ function Clients({
   onQuote,
   onRefresh,
   onResult,
+  connections,
 }: {
   clients: Person[];
   jobs: Job[];
@@ -1378,6 +1642,7 @@ function Clients({
   onQuote: (person: Person) => void;
   onRefresh: () => void;
   onResult: (message: string) => void;
+  connections: Connections;
 }) {
   const today = localToday();
   const [query, setQuery] = useState("");
@@ -1386,7 +1651,7 @@ function Clients({
   const shown = rows.filter((row) => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (words.length === 0) return true;
-    const hay = [row.person.name, row.person.town, row.person.phone, row.next].join(" ").toLowerCase();
+    const hay = [row.person.name, row.person.town, row.person.phone, sourceLabel(row.person.source), row.next].join(" ").toLowerCase();
     return words.every((word) => hay.includes(word));
   });
   const open = rows.find((row) => row.person.id === openId) ?? null;
@@ -1403,15 +1668,22 @@ function Clients({
       return;
     }
     const saved =
-      action === "done"
-        ? openBook().updateJob(job.id, { status: "done" })
-        : openBook().updateJob(job.id, { status: "booked", scheduledOn: job.scheduledOn || when || dayAfter(today) });
+      action === "calendar"
+        ? openBook().updateJob(job.id, { onCalendar: true })
+        : action === "pay"
+          ? openBook().updateJob(job.id, { paidOn: today })
+          : action === "done"
+            ? openBook().updateJob(job.id, { status: "done" })
+            : openBook().updateJob(job.id, { status: "booked", scheduledOn: job.scheduledOn || when || dayAfter(today) });
     if (!saved || "error" in saved) {
       onResult(!saved ? "That job isn't in the book." : saved.error);
       return;
     }
     onRefresh();
-    onResult(action === "done" ? `${job.clientName} is done.` : `${job.clientName} is booked for ${spokenDate(saved.job.scheduledOn ?? dayAfter(today))}.`);
+    if (action === "done") onResult(`${job.clientName} is done.`);
+    else if (action === "pay") onResult(`${job.clientName} paid.`);
+    else if (action === "calendar") onResult(`The visit for ${job.clientName} is ready for the calendar.`);
+    else onResult(`${job.clientName} is booked for ${spokenDate(saved.job.scheduledOn ?? dayAfter(today))}.`);
   }
 
   function savePhone(job: Job, phone: string) {
@@ -1455,17 +1727,19 @@ function Clients({
           Clients
         </button>
         <h2>{open.person.name}</h2>
-        <p className="say">
-          {[open.person.town, open.next].filter(Boolean).join(" · ")}
-        </p>
+        <p className="say">{[sourceLabel(open.person.source), open.person.town, open.next].filter(Boolean).join(" · ")}</p>
         <div className="row-actions">
           {phone ? (
-            <a className="secondary" href={phone}>
+            <a className="secondary" href={phone} onClick={() => reachPerson(open.person, onRefresh)}>
               Call
             </a>
           ) : null}
           {open.person.phone.trim() ? (
-            <a className="secondary" href={smsQuote(handoffOf(lead ?? jobShell(open.person)))}>
+            <a
+              className="secondary"
+              href={lead ? smsQuote(handoffOf(lead)) : smsHello(open.person.name, open.person.phone)}
+              onClick={() => reachPerson(open.person, onRefresh)}
+            >
               Text
             </a>
           ) : null}
@@ -1477,6 +1751,7 @@ function Clients({
           <DayRow
             card={plan.next}
             job={lead}
+            connections={connections}
             date={lead.scheduledOn || when}
             onDate={setWhen}
             onAct={act}
@@ -1514,10 +1789,10 @@ function Clients({
           <span>
             <h3>{row.person.name}</h3>
             <p>
-              {[row.person.town, row.next].filter(Boolean).join(" · ")}
+              {[sourceLabel(row.person.source), row.person.town, row.next].filter(Boolean).join(" · ")}
             </p>
           </span>
-          {row.openCents > 0 ? <strong>{formatMoney(row.openCents)}</strong> : null}
+          {row.owedCents > 0 ? <strong>{formatMoney(row.owedCents)}</strong> : row.openCents > 0 ? <strong>{formatMoney(row.openCents)}</strong> : null}
         </button>
       ))}
       <button className="primary today-new" type="button" onClick={() => onAdding(true)}>
@@ -1539,12 +1814,13 @@ function ClientForm({
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [town, setTown] = useState("");
+  const [source, setSource] = useState("");
   return (
     <form
       className="today"
       onSubmit={(event) => {
         event.preventDefault();
-        const saved = openBook().saveClient({ name, phone, town });
+        const saved = openBook().saveClient({ name, phone, town, source });
         if ("error" in saved) {
           onResult(saved.error);
           return;
@@ -1568,6 +1844,14 @@ function ClientForm({
         Town
         <input value={town} onChange={(event) => setTown(event.target.value)} placeholder="Franklin" />
       </label>
+      <p className="step-label">How they found you</p>
+      <div className="chips">
+        {LEAD_SOURCES.map((item) => (
+          <button key={item.id} type="button" aria-pressed={source === item.id} onClick={() => setSource(source === item.id ? "" : item.id)}>
+            {item.name}
+          </button>
+        ))}
+      </div>
       <button className="primary" type="submit">
         Save
       </button>
@@ -1575,26 +1859,19 @@ function ClientForm({
   );
 }
 
-function jobShell(person: Person): Job {
-  return {
+function reachPerson(person: Person, onRefresh: () => void) {
+  if (person.reached) return;
+  openBook().saveClient({
     id: person.id,
-    clientName: person.name,
+    name: person.name,
     phone: person.phone,
     email: person.email,
     town: person.town,
-    serviceName: "The job",
-    status: "quoted",
-    laborCents: 0,
-    materialsCents: 0,
-    travelCents: 0,
-    totalCents: 0,
-    spoken: [],
-    lines: [],
-    calendarNote: null,
-    scheduledOn: null,
     notes: person.notes,
-    clientId: person.id,
-  };
+    source: person.source,
+    reached: true,
+  });
+  onRefresh();
 }
 
 function BusinessHub({
@@ -1762,6 +2039,7 @@ function BusinessHub({
         </li>
         <li>
           <h3>Marketing</h3>
+          <p>A lead from Instagram, Google, or Facebook shows up on Today.</p>
           <form
             className="link-row"
             onSubmit={(event) => {
@@ -1832,6 +2110,7 @@ function JobsPanel({
   onImported,
   onQuoteAgain,
   onOpenConnections,
+  onResult,
 }: {
   jobs: Job[];
   setJobs: Dispatch<SetStateAction<Job[]>>;
@@ -1840,6 +2119,7 @@ function JobsPanel({
   onImported: () => void;
   onQuoteAgain: (job: Job) => void;
   onOpenConnections: () => void;
+  onResult: (message: string) => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -1853,6 +2133,7 @@ function JobsPanel({
       if (!saved) throw new Error("That job isn't in the book.");
       if ("error" in saved) throw new Error(saved.error);
       setJobs((current) => current.map((job) => (job.id === id ? saved.job : job)));
+      if (body.status === "done") onResult(`${saved.job.clientName} is done.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "That change didn't save.");
     }

@@ -35,12 +35,17 @@ test("a client can exist before a job, and a blank name is refused", () => {
   assert.equal(made.person.name, "Alex");
   assert.equal(upsertPerson(made.people, { name: "  " }).error, "Add a name first.");
   const rows = accounts(made.people, [], today);
-  assert.equal(rows[0]?.next, "No job yet");
+  assert.equal(rows[0]?.next, "Call them");
   assert.equal(rows[0]?.openCents, 0);
+  assert.equal(rows[0]?.person.source, "");
+  const called = upsertPerson(made.people, { id: made.person.id, name: "Alex", reached: true });
+  assert.equal("person" in called, true);
+  if (!("person" in called)) return;
+  assert.equal(accounts(called.people, [], today)[0]?.next, "Price a room");
 });
 
 test("the client's next step is the open job", () => {
-  const person: Person = { id: "p1", name: "Sarah", phone: "6155550100", email: "", town: "Franklin", notes: "" };
+  const person: Person = { id: "p1", name: "Sarah", phone: "6155550100", email: "", town: "Franklin", notes: "", source: "", reached: true };
   const rows = accounts(
     [person],
     [
@@ -50,7 +55,8 @@ test("the client's next step is the open job", () => {
     today,
   );
   assert.equal(rows.length, 1);
-  assert.equal(rows[0]?.next, "Pick a day");
+  assert.equal(rows[0]?.next, "Ask them to pay");
+  assert.equal(rows[0]?.owedCents, 60000);
   assert.equal(rows[0]?.openCents, 120000);
   assert.equal(rows[0]?.jobs.length, 2);
 });

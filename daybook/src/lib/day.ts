@@ -5,6 +5,7 @@ import { spokenDate } from "./connections";
 export type DayJob = {
   id: string;
   clientName: string;
+  clientId?: string;
   serviceName: string;
   town: string;
   status: string;
@@ -12,12 +13,24 @@ export type DayJob = {
   scheduledOn: string | null;
   phone: string;
   email: string;
+  onCalendar?: boolean;
+  paidOn?: string | null;
 };
 
-export type DayAction = "book" | "text" | "mail" | "done";
+export type DayLead = {
+  id: string;
+  name: string;
+  phone: string;
+  town: string;
+  from: string;
+  reached: boolean;
+};
+
+export type DayAction = "book" | "text" | "mail" | "done" | "calendar" | "pay" | "call" | "price";
 
 export type DayCard = {
   id: string;
+  kind: "job" | "lead";
   clientName: string;
   detail: string;
   when: string;
@@ -28,27 +41,54 @@ export type DayCard = {
 
 const OPEN = new Set(["walkthrough", "quoted"]);
 const ON_CALENDAR = new Set(["booked", "in_progress"]);
-const FINISHED = new Set(["done", "tune_up"]);
 
-export function planDay(jobs: readonly DayJob[], today: string): { next: DayCard | null; waiting: DayCard[] } {
-  const active = jobs.filter((job) => !FINISHED.has(job.status));
-  const upcoming = active
-    .filter((job) => job.scheduledOn && job.scheduledOn >= today)
+export function planDay(
+  jobs: readonly DayJob[],
+  today: string,
+  leads: readonly DayLead[] = [],
+): { next: DayCard | null; waiting: DayCard[]; owedCents: number } {
+  const owedCents = jobs.filter((job) => job.status === "done" && !job.paidOn).reduce((sum, job) => sum + job.totalCents, 0);
+  const active = jobs.filter((job) => !settled(job));
+  const overdue = active
+    .filter((job) => ON_CALENDAR.has(job.status) && job.scheduledOn && job.scheduledOn <= today)
     .slice()
     .sort((a, b) => (a.scheduledOn ?? "").localeCompare(b.scheduledOn ?? ""));
+  const upcoming = active
+    .filter((job) => job.scheduledOn && job.scheduledOn > today)
+    .slice()
+    .sort((a, b) => (a.scheduledOn ?? "").localeCompare(b.scheduledOn ?? ""));
+  const unpaid = active.find((job) => job.status === "done" && !job.paidOn) ?? null;
   const nextJob =
-    upcoming[0] ?? active.find((job) => OPEN.has(job.status)) ?? active.find((job) => ON_CALENDAR.has(job.status)) ?? null;
-  const rest = active.filter((job) => job.id !== nextJob?.id).slice(0, 6);
-  return {
-    next: nextJob ? toCard(nextJob, today) : null,
-    waiting: rest.map((job) => toCard(job, today)),
-  };
+    overdue[0] ??
+    unpaid ??
+    upcoming[0] ??
+    active.find((job) => OPEN.has(job.status)) ??
+    active.find((job) => ON_CALENDAR.has(job.status)) ??
+    null;
+  const rest = active.filter((job) => job.id !== nextJob?.id);
+  let next: DayCard | null = nextJob ? toCard(nextJob, today) : null;
+  let waiting = rest.map((job) => toCard(job, today));
+
+  const fresh = leads.filter((lead) => !lead.reached && lead.phone.trim() !== "" && !hasWork(lead, jobs));
+  const toPrice = leads.filter((lead) => (lead.reached || lead.phone.trim() === "") && !hasWork(lead, jobs));
+  const leadCards = [...fresh.map(callCard), ...toPrice.map(priceCard)];
+  const hold = next?.action === "done" || next?.action === "pay" || next?.action === "calendar";
+  if (!hold && leadCards[0]) {
+    if (next) waiting = [next, ...waiting];
+    next = leadCards[0];
+    waiting = [...leadCards.slice(1), ...waiting];
+  } else if (leadCards.length > 0) {
+    waiting = [...leadCards, ...waiting];
+  }
+
+  return { next, waiting: waiting.slice(0, 6), owedCents };
 }
 
 function toCard(job: DayJob, today: string): DayCard {
   const step = actionFor(job, today);
   return {
     id: job.id,
+    kind: "job",
     clientName: job.clientName,
     detail: [job.serviceName, job.town].filter(Boolean).join(" · "),
     when: job.scheduledOn ? spokenDate(job.scheduledOn) : "No date",
@@ -58,10 +98,48 @@ function toCard(job: DayJob, today: string): DayCard {
   };
 }
 
+function callCard(lead: DayLead): DayCard {
+  return {
+    id: lead.id,
+    kind: "lead",
+    clientName: lead.name,
+    detail: [lead.from, lead.town].filter(Boolean).join(" · ") || "New lead",
+    when: "No date",
+    cents: 0,
+    action: "call",
+    label: "Call them",
+  };
+}
+
+function priceCard(lead: DayLead): DayCard {
+  return {
+    id: lead.id,
+    kind: "lead",
+    clientName: lead.name,
+    detail: [lead.from, lead.town].filter(Boolean).join(" · ") || "New lead",
+    when: "No date",
+    cents: 0,
+    action: lead.phone.trim() ? "price" : "call",
+    label: lead.phone.trim() ? "Price a room" : "Add a phone",
+  };
+}
+
 function actionFor(job: DayJob, today: string): { action: DayAction; label: string } | null {
   if (OPEN.has(job.status)) return { action: "book", label: "Book" };
   if (ON_CALENDAR.has(job.status) && job.scheduledOn && job.scheduledOn <= today) return { action: "done", label: "It's done" };
+  if (ON_CALENDAR.has(job.status) && job.scheduledOn && !job.onCalendar) return { action: "calendar", label: "Put it on the calendar" };
+  if (job.status === "done" && !job.paidOn) return { action: "pay", label: "They paid" };
   if (job.phone.trim()) return { action: "text", label: "Send a text" };
   if (job.email.trim()) return { action: "mail", label: "Send an email" };
   return null;
+}
+
+function settled(job: DayJob): boolean {
+  if (job.status === "tune_up") return true;
+  return job.status === "done" && Boolean(job.paidOn);
+}
+
+function hasWork(lead: DayLead, jobs: readonly DayJob[]): boolean {
+  const key = lead.name.trim().toLowerCase().replace(/\s+/g, " ");
+  return jobs.some((job) => job.clientId === lead.id || job.clientName.trim().toLowerCase().replace(/\s+/g, " ") === key);
 }
