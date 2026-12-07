@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { openBook } from "./book.ts";
-import { RANGE_LABEL, cleanRequests, draftRange, estimateFill, proposeTie, rangeBasis, rangeText, type DraftRange } from "./capture.ts";
+import { RANGE_LABEL, cleanRequests, draftRange, estimateFill, proposeTie, rangeBasis, rangeText, requestScope, type DraftRange } from "./capture.ts";
 import { commandCenter } from "./home.ts";
 import { DEFAULT_SETTINGS } from "./pricing.ts";
 import { DEMO_JORDAN, DEMO_JORDAN_JOB, DEMO_SAM, demoShelf } from "./sample.ts";
@@ -81,6 +81,14 @@ test("the on-site estimate starts from the photo scope, labeled as a guess", () 
   assert.deepEqual(fill.spaceIds, ["pantry"]);
   assert.equal(fill.condition, "packed");
   assert.equal(fill.understood, RANGE_LABEL);
+});
+
+test("the scope card starts from their photos with Donate only offered", () => {
+  const stuffed = range(draftRange({ service: "reset", spaceIds: ["pantry"], condition: "packed", understood: "" }, DEFAULT_SETTINGS));
+  assert.deepEqual(requestScope({ body: "", draft: stuffed }), { tasks: ["contain", "label"], offer: ["donate"] });
+  const neat = range(draftRange({ service: "reset", spaceIds: ["closet"], condition: "typical", understood: "" }, DEFAULT_SETTINGS));
+  assert.deepEqual(requestScope({ body: "We're donating a lot", draft: neat }), { tasks: ["contain", "label"], offer: ["donate"] });
+  assert.deepEqual(requestScope({ body: "Just the closet", draft: neat }), { tasks: ["contain", "label"], offer: [] });
 });
 
 test("the tie comes only from people in her book", () => {

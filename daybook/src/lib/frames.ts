@@ -4,13 +4,19 @@
 const MAX_EDGE = 1280;
 const MAX_VIDEO_SECONDS = 120;
 
-export async function shrinkPhoto(file: File): Promise<string> {
+/** Repainting the pixels on a canvas is what leaves the camera's location behind. */
+export async function shrinkPhoto(file: File, edge = MAX_EDGE): Promise<string> {
   if (!file.type.startsWith("image/")) throw new Error("That file isn't a photo.");
   const bitmap = await createImageBitmap(file);
   try {
-    return paint(bitmap.width, bitmap.height, (context, width, height) => {
-      context.drawImage(bitmap, 0, 0, width, height);
-    });
+    return paint(
+      bitmap.width,
+      bitmap.height,
+      (context, width, height) => {
+        context.drawImage(bitmap, 0, 0, width, height);
+      },
+      edge,
+    );
   } finally {
     bitmap.close();
   }
@@ -55,8 +61,9 @@ function paint(
   sourceWidth: number,
   sourceHeight: number,
   draw: (context: CanvasRenderingContext2D, width: number, height: number) => void,
+  edge = MAX_EDGE,
 ): string {
-  const scale = Math.min(1, MAX_EDGE / Math.max(sourceWidth, sourceHeight, 1));
+  const scale = Math.min(1, edge / Math.max(sourceWidth, sourceHeight, 1));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(sourceWidth * scale));
   canvas.height = Math.max(1, Math.round(sourceHeight * scale));
