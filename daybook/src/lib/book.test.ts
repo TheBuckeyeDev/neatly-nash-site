@@ -241,3 +241,15 @@ test("a broken book opens with the starter rates", () => {
   assert.equal(book.load().settings.dayRateCents, DEFAULT_SETTINGS.dayRateCents);
   assert.equal(book.load().jobs.length, 0);
 });
+
+test("a new book has no business name, and the app's old name is not kept as hers", () => {
+  const book = openBook(memory());
+  assert.equal(book.load().settings.businessName, "");
+  assert.equal(DEFAULT_SETTINGS.businessName, "");
+  const blank = book.saveSettings({ ...DEFAULT_SETTINGS, businessName: "Sortlight", dayRateCents: 70000 });
+  assert.equal("error" in blank, false);
+  assert.equal(book.load().settings.businessName, "");
+  assert.equal(book.load().settings.dayRateCents, 70000);
+  book.saveSettings({ ...DEFAULT_SETTINGS, businessName: " Neatly Nash " });
+  assert.equal(book.load().settings.businessName, "Neatly Nash");
+});

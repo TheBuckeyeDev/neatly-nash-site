@@ -2,6 +2,7 @@
 
 import { formatMoney, SPACES } from "./pricing";
 import { spokenDate } from "./connections";
+import { clientBusinessName } from "./handoff";
 
 export type InvoiceJob = {
   id: string;
@@ -48,7 +49,7 @@ export function invoiceDocument(job: InvoiceJob, business: string): InvoiceDocum
   const first = job.clientName.trim().split(/\s+/)[0] || "there";
   return {
     number,
-    business: business.trim() || "Sortlight",
+    business: clientBusinessName(business),
     billTo: job.clientName,
     town: job.town,
     room,

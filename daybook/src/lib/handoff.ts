@@ -17,12 +17,25 @@ export type Handoff = {
   endsAt?: string;
 };
 
-function businessOf(handoff: Handoff): string {
-  return handoff.businessName?.trim() || "Sortlight";
+// Earlier builds saved the app's own name as her business. A client never sees it.
+const PRODUCT_NAMES = new Set(["sortlight", "daybook"]);
+
+/** Her business name as a client should see it, or "" when she hasn't set one. */
+export function clientBusinessName(value: string | undefined): string {
+  const name = value?.trim() ?? "";
+  return PRODUCT_NAMES.has(name.toLowerCase()) ? "" : name;
+}
+
+export function helloText(name: string, business?: string): string {
+  const first = name.trim().split(/\s+/)[0] || "there";
+  const from = clientBusinessName(business);
+  return from ? `Hi ${first}, this is ${from}.` : `Hi ${first}.`;
 }
 
 export function mailtoQuote(handoff: Handoff): string {
-  const subject = `${businessOf(handoff)} quote for ${handoff.clientName || "you"}`;
+  const business = clientBusinessName(handoff.businessName);
+  const who = handoff.clientName || "you";
+  const subject = business ? `${business} quote for ${who}` : `Quote for ${who}`;
   const body = quoteBody(handoff);
   const to = handoff.email.trim();
   return `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
@@ -34,10 +47,9 @@ export function smsQuote(handoff: Handoff): string {
   return `sms:${encodeURIComponent(phone)}?body=${encodeURIComponent(body)}`;
 }
 
-export function smsHello(name: string, phone: string, business = "Sortlight"): string {
+export function smsHello(name: string, phone: string, business = ""): string {
   const digits = phone.replace(/[^\d+]/g, "");
-  const first = name.trim().split(/\s+/)[0] || "there";
-  return `sms:${encodeURIComponent(digits)}?body=${encodeURIComponent(`Hi ${first}, this is ${business}.`)}`;
+  return `sms:${encodeURIComponent(digits)}?body=${encodeURIComponent(helloText(name, business))}`;
 }
 
 export function textOnPhone(phone: string, body: string): string | null {

@@ -6,8 +6,8 @@ import { monthOf } from "../lib/month";
 import type { DeskPost } from "../lib/posts";
 import { threadFor, type ThreadMessage } from "../lib/thread";
 import { callUrl, spokenDate } from "../lib/connections";
-import { chargeCard } from "../lib/card";
-import { textOnPhone } from "../lib/handoff";
+import { recordCardPayment } from "../lib/card";
+import { helloText, textOnPhone } from "../lib/handoff";
 import { spokenSpan } from "../lib/when";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
@@ -108,7 +108,7 @@ export function ThreadScreen({
   onSend,
   onCall,
   onLeave,
-  businessName = "Sortlight",
+  businessName = "",
   calling = false,
   callNote = "",
   onCallNote,
@@ -224,14 +224,14 @@ export function ThreadScreen({
             href={
               textOnPhone(
                 person.phone,
-                draft.trim() || `Hi ${person.name.split(" ")[0]}, this is ${businessName}.`,
+                draft.trim() || helloText(person.name, businessName),
               ) ?? undefined
             }
             onClick={() =>
               onLeave?.(
                 person.id,
                 "text",
-                draft.trim() || `Hi ${person.name.split(" ")[0]}, this is ${businessName}.`,
+                draft.trim() || helloText(person.name, businessName),
               )
             }
           >
@@ -247,30 +247,31 @@ export function InvoiceScreen({
   jobs,
   selectedId,
   businessName,
-  today,
   onOpen,
   onSend,
   onPaid,
   onCard,
+  payLink,
+  onName,
+  onConnections,
   onHome,
   onBack,
 }: {
   jobs: InvoiceJob[];
   selectedId: string | null;
   businessName: string;
-  today: string;
   onOpen: (jobId: string) => void;
   onSend: (jobId: string, text: string) => void;
   onPaid: (jobId: string) => void;
   onCard: (jobId: string, last4: string) => void;
+  payLink: (jobId: string) => string | null;
+  onName: () => void;
+  onConnections: () => void;
   onHome: () => void;
   onBack: () => void;
 }) {
-  const [taking, setTaking] = useState(false);
-  const [number, setNumber] = useState("");
-  const [expiry, setExpiry] = useState("");
-  const [cvc, setCvc] = useState("");
-  const [zip, setZip] = useState("");
+  const [recording, setRecording] = useState(false);
+  const [last4, setLast4] = useState("");
   const [cardError, setCardError] = useState("");
   const job = jobs.find((item) => item.id === selectedId) ?? null;
   if (!job) {
@@ -304,6 +305,7 @@ export function InvoiceScreen({
     );
   }
   const doc = invoiceDocument(job, businessName);
+  const pay = payLink(job.id);
   return (
     <section className="today">
       <div className="back-row">
@@ -315,7 +317,13 @@ export function InvoiceScreen({
         </button>
       </div>
       <article className="invoice-sheet">
-        <p className="step-label">{doc.business}</p>
+        {doc.business ? (
+          <p className="step-label">{doc.business}</p>
+        ) : (
+          <button className="text-btn" type="button" onClick={onName}>
+            Add your business name so it's on the invoice
+          </button>
+        )}
         <h2>Invoice {doc.number}</h2>
         <p>
           {doc.billTo}
@@ -338,40 +346,50 @@ export function InvoiceScreen({
           <button className="secondary" type="button" onClick={() => onSend(job.id, doc.text)}>
             Send the invoice
           </button>
-          <button className="primary" type="button" onClick={() => setTaking((open) => !open)}>
-            Take a card
+          {pay ? (
+            <a className="primary" href={pay} target="_blank" rel="noopener noreferrer">
+              Ask them to pay {doc.total}
+            </a>
+          ) : null}
+          <button className="text-btn" type="button" onClick={() => setRecording((open) => !open)}>
+            Record a card payment
           </button>
           <button className="text-btn" type="button" onClick={() => onPaid(job.id)}>
             Mark paid
           </button>
         </div>
       )}
-      {taking && !doc.paid ? (
+      {doc.paid ? null : pay ? (
+        <p className="note-line">Sortlight doesn't charge cards. Your pay link takes the payment.</p>
+      ) : (
+        <p className="note-line">
+          Sortlight doesn't charge cards, and no pay link is set up.{" "}
+          <button className="text-btn" type="button" onClick={onConnections}>
+            Add your Venmo, Cash App, Stripe, or Square link
+          </button>
+        </p>
+      )}
+      {recording && !doc.paid ? (
         <form
           className="card-form"
           onSubmit={(event) => {
             event.preventDefault();
-            const charged = chargeCard({ number, expiry, cvc, zip }, today);
-            if ("error" in charged) {
-              setCardError(charged.error);
+            const recorded = recordCardPayment({ last4 });
+            if ("error" in recorded) {
+              setCardError(recorded.error);
               return;
             }
-            onCard(job.id, charged.last4);
-            setNumber("");
-            setExpiry("");
-            setCvc("");
-            setZip("");
+            onCard(job.id, recorded.last4);
+            setLast4("");
             setCardError("");
-            setTaking(false);
+            setRecording(false);
           }}
         >
-          <input aria-label="Card number" inputMode="numeric" autoComplete="cc-number" placeholder="Card number" value={number} onChange={(event) => setNumber(event.target.value)} />
-          <input aria-label="Expiry" autoComplete="cc-exp" placeholder="MM/YY" value={expiry} onChange={(event) => setExpiry(event.target.value)} />
-          <input aria-label="Security code" inputMode="numeric" autoComplete="cc-csc" placeholder="CVC" value={cvc} onChange={(event) => setCvc(event.target.value)} />
-          <input aria-label="ZIP" inputMode="numeric" autoComplete="postal-code" placeholder="ZIP" value={zip} onChange={(event) => setZip(event.target.value)} />
+          <p className="note-line">Take the card in your reader or pay link first. This only writes it in the book.</p>
+          <input aria-label="Last four on the card" inputMode="numeric" maxLength={4} placeholder="Last four" value={last4} onChange={(event) => setLast4(event.target.value)} />
           {cardError ? <p className="warn">{cardError}</p> : null}
           <button className="primary" type="submit">
-            Charge {doc.total}
+            Record {doc.total} paid by card
           </button>
         </form>
       ) : null}

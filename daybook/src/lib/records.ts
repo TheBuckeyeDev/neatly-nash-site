@@ -1,10 +1,11 @@
+import { clientBusinessName } from "./handoff";
 import { DEFAULT_SETTINGS, MATERIALS, defaultMaterialCosts, type Settings } from "./pricing";
 
 export function parseSettings(value: unknown): Settings | { error: string } {
   if (!value || typeof value !== "object") return { error: "Rates were empty." };
   const body = value as Record<string, unknown>;
-  const businessName = cleanText(body.businessName, 80);
-  if (businessName === "") return { error: "The business needs a name." };
+  // Blank means she hasn't named the business yet. The app asks her instead of filling one in.
+  const businessName = clientBusinessName(cleanText(body.businessName, 80));
 
   const dayRateCents = whole(body.dayRateCents);
   if (dayRateCents < 10000 || dayRateCents > 500000) {
@@ -80,7 +81,7 @@ export function settingsFromRow(row: {
     towns = [];
   }
   return {
-    businessName: row.business_name,
+    businessName: clientBusinessName(row.business_name),
     dayRateCents: row.day_rate_cents,
     halfDayMinimum: row.half_day_minimum,
     roundToCents: row.round_to_cents,

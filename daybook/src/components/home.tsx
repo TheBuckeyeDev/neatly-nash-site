@@ -19,6 +19,7 @@ export function HomeScreen({
   who = "",
   report,
   onSwitch,
+  onName,
 }: {
   jobs: HomeJob[];
   clients: Person[];
@@ -38,6 +39,8 @@ export function HomeScreen({
   who?: string;
   report?: { open: string; lines: string[] };
   onSwitch?: () => void;
+  /** Set while her business has no name. Clients would otherwise see a quote with no name on it. */
+  onName?: () => void;
 }) {
   const desk: HomeCommand = commandCenter(jobs, clients, today, feed, messages);
   return (
@@ -51,6 +54,14 @@ export function HomeScreen({
         ) : null}
       </div>
       {who ? <p className="say">Signed in as {who}.</p> : null}
+      {onName ? (
+        <article className="home-next">
+          <p className="say">Clients see your business name on quotes and invoices. It isn't set yet.</p>
+          <button className="secondary" type="button" onClick={onName}>
+            Add your business name
+          </button>
+        </article>
+      ) : null}
       {report ? (
         <div className="report" aria-label="Open dollars">
           <p className="book-due">Open {report.open}</p>
