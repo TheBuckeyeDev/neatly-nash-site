@@ -457,6 +457,32 @@ label.file-btn input { display: none; }
 .row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 .tools { margin-top: 4px; }
 .tools .row-actions { margin-top: 8px; }
+.picture { margin: 0 0 18px; }
+.picture p { margin: 6px 0 0; color: var(--muted); }
+.desk-figure {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(2.8rem, 14vw, 4.5rem);
+  line-height: 0.85;
+  letter-spacing: -0.04em;
+  color: var(--bark);
+}
+.connect { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.connect h3 { margin: 0 0 6px; font-size: 1.15rem; font-weight: 500; }
+.connect p { margin: 0 0 10px; color: var(--muted); }
+.connect .chips { margin-bottom: 12px; }
+.shops { list-style: none; margin: 12px 0 0; padding: 0; }
+.shops li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.shops span { flex: 1 1 140px; }
+.shops a { color: var(--tan-eyebrow); }
 
 .checks { display: grid; gap: 10px; }
 .checks label { display: flex; gap: 8px; align-items: flex-start; }
