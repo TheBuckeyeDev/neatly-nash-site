@@ -30,8 +30,10 @@ import { LedgerScreen } from "./ledger";
 import { TeamScreen } from "./team";
 import { EstimateScreen } from "./estimate";
 import { depositCents, nudgeText, withNudges } from "../lib/estimate";
+import { ProductRunPanel } from "./run";
 import { assignedTo, workflow, type CrewMember } from "../lib/crew";
 import type { Expense } from "../lib/ledger";
+import type { ProductRun } from "../lib/run";
 import { DEMO_SAM } from "../lib/sample";
 import { pipeline, type PipelineStage } from "../lib/pipeline";
 import { deskPosts } from "../lib/posts";
@@ -127,6 +129,7 @@ type Job = {
   sentAt?: string | null;
   nudgedAt?: string | null;
   nudge?: boolean;
+  run?: ProductRun;
 };
 
 type QuoteSteps = {
@@ -1348,6 +1351,8 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
               onResult={setBanner}
               onDone={(job) => setTuneUpFor(job.id)}
               connections={connections}
+              settings={rates}
+              onRunSaved={refreshBook}
               onOpenConnections={openConnections}
               onImported={() => {
                 const shelf = openBook().load();
@@ -3080,10 +3085,14 @@ function JobsPanel({
   onOpenConnections,
   onResult,
   onDone,
+  settings,
+  onRunSaved,
 }: {
   jobs: Job[];
   setJobs: Dispatch<SetStateAction<Job[]>>;
   connections: Connections;
+  settings: Settings;
+  onRunSaved: () => void;
   onUsePace: (factor: number) => void;
   onImported: () => void;
   onQuoteAgain: (job: Job) => void;
@@ -3261,6 +3270,7 @@ function JobsPanel({
                   </ol>
                 ) : null}
                 {job.calendarNote ? <p className="note">{job.calendarNote}</p> : null}
+                <ProductRunPanel job={job} settings={settings} today={localToday()} onSaved={onRunSaved} />
                 <div className="row-actions">
                   <button
                     className="secondary"

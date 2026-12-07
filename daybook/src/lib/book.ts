@@ -21,6 +21,7 @@ import { cleanPeople, ensurePeople, upsertPerson, type Person } from "./clients"
 import { DEFAULT_CONNECTIONS, cleanConnections, connectionProblem, type Connections } from "./connections";
 import { cleanCrew, type CrewMember } from "./crew";
 import { cleanExpense, cleanExpenses, type Expense } from "./ledger";
+import { billedCents, cleanRun, runFromMaterials, spentCents, type ProductRun } from "./run";
 import { demoCrew, demoExpenses, demoMessages, demoShelf, demoWaiting, untouchedDemo, DEMO_SAM } from "./sample";
 import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } from "./records";
 import { cleanClock, clocksInOrder } from "./when";
@@ -56,6 +57,7 @@ export type SavedJob = {
   depositOn?: string | null;
   sentAt?: string | null;
   nudgedAt?: string | null;
+  run?: ProductRun;
 };
 
 export type Visit = {
@@ -310,6 +312,11 @@ export function openBook(memory: Memory = browserMemory()) {
         replaceId && /^[0-9a-f-]{36}$/i.test(replaceId)
           ? shelf.jobs.find((job) => job.id === replaceId && job.status === "quoted")
           : undefined;
+      const run = keepRun(
+        previous?.run,
+        runFromMaterials(input.materials, input.ownedCreditCents, shelf.settings.binMarkupBps, quote.materialsCents),
+      );
+      const materialsCents = billedCents(run);
       const job: SavedJob = {
         id: previous?.id ?? crypto.randomUUID(),
         clientName,
@@ -319,9 +326,9 @@ export function openBook(memory: Memory = browserMemory()) {
         serviceName: serviceName(input.service),
         status: "quoted",
         laborCents: quote.laborCents,
-        materialsCents: quote.materialsCents,
+        materialsCents,
         travelCents: quote.travelCents,
-        totalCents: quote.totalCents,
+        totalCents: quote.laborCents + materialsCents + quote.travelCents,
         spoken: quote.spoken,
         lines: quote.lines,
         calendarNote: quote.calendarNote,
@@ -341,6 +348,7 @@ export function openBook(memory: Memory = browserMemory()) {
           condition: input.condition,
           ...(input.donate === true ? { donate: true } : {}),
         },
+        run,
       };
       const linked = upsertPerson(shelf.clients, {
         id: previous?.clientId,
@@ -466,6 +474,42 @@ export function openBook(memory: Memory = browserMemory()) {
       shelf.jobs = next;
       write(memory, shelf);
       return true;
+    },
+    saveRun(id: string, value: unknown, today: string): { job: SavedJob } | { error: string } | null {
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+      const run = cleanRun(value);
+      if (!run) return { error: "That list didn't save." };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) return { error: "The list needs today's date." };
+      const shelf = read(memory);
+      const index = shelf.jobs.findIndex((job) => job.id === id);
+      const existing = shelf.jobs[index];
+      if (!existing) return null;
+      const spent = spentCents(run);
+      const expenseId = run.expenseId ?? (spent > 0 ? crypto.randomUUID() : null);
+      if (expenseId && spent > 0) {
+        const kept = shelf.expenses.find((item) => item.id === expenseId);
+        const expense: Expense = {
+          id: expenseId,
+          date: kept?.date ?? today,
+          memo: `Materials, ${existing.clientName}`.slice(0, 80),
+          cents: spent,
+          category: "supplies",
+        };
+        shelf.expenses = [expense, ...shelf.expenses.filter((item) => item.id !== expenseId)].slice(0, 80);
+      } else if (expenseId) {
+        shelf.expenses = shelf.expenses.filter((item) => item.id !== expenseId);
+      }
+      const saved: ProductRun = { ...run, expenseId: spent > 0 ? expenseId : null };
+      const materialsCents = billedCents(saved);
+      const job: SavedJob = {
+        ...existing,
+        run: saved,
+        materialsCents,
+        totalCents: existing.laborCents + materialsCents + existing.travelCents,
+      };
+      shelf.jobs[index] = job;
+      write(memory, shelf);
+      return { job };
     },
     saveExpense(value: unknown): { expense: Expense } | { error: string } {
       const expense = cleanExpense(value);
@@ -599,13 +643,25 @@ function normalizeJob(job: SavedJob): SavedJob {
   const depositOn = typeof job.depositOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(job.depositOn) ? job.depositOn : null;
   const sentAt = cleanStamp(job.sentAt);
   const nudgedAt = cleanStamp(job.nudgedAt);
-  if (!visit) {
-    const rest = { ...job, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt };
-    delete rest.visit;
-    if (!clientId) delete rest.clientId;
-    return rest;
-  }
-  return { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt };
+  const run = cleanRun(job.run);
+  const rest: SavedJob = { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt, run };
+  if (!visit) delete rest.visit;
+  if (!visit && !clientId) delete rest.clientId;
+  if (!run) delete rest.run;
+  return rest;
+}
+
+/** Saving the same estimate again keeps the run, so a list she already sent stays sent. */
+function keepRun(previous: ProductRun | undefined, next: ProductRun): ProductRun {
+  if (!previous) return next;
+  const same =
+    previous.ownedCreditCents === next.ownedCreditCents &&
+    previous.items.length === next.items.length &&
+    previous.items.every((item, index) => {
+      const other = next.items[index];
+      return other && item.id === other.id && item.qty === other.qty && item.unitCostCents === other.unitCostCents;
+    });
+  return same ? { ...previous, markupBps: next.markupBps, quotedCents: next.quotedCents } : next;
 }
 
 function cleanStamp(value: unknown): string | null {
