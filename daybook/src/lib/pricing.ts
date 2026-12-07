@@ -171,6 +171,8 @@ export type Quote = {
   spoken: string[];
   warnings: string[];
   calendarNote: string | null;
+  /** Why finished jobs moved the days, for the line on the card. */
+  paceNote: string | null;
 };
 
 export type PriceResult = { ok: true; quote: Quote } | { ok: false; error: string };
@@ -197,7 +199,8 @@ export function defaultSpaces(service: ServiceId): SpaceId[] {
   return [];
 }
 
-export function priceQuote(input: QuoteInput, settings: Settings): PriceResult {
+/** A kind's pace, when given, takes the place of `settings.measuredFactor` for this quote. */
+export function priceQuote(input: QuoteInput, settings: Settings, measured: KindPace | null = null): PriceResult {
   if (!isServiceId(input.service)) return { ok: false, error: "Pick a service." };
   const condition = CONDITIONS.find((item) => item.id === input.condition);
   if (!condition) return { ok: false, error: "Pick how full the space is." };
@@ -206,9 +209,8 @@ export function priceQuote(input: QuoteInput, settings: Settings): PriceResult {
   if ("error" in base) return { ok: false, error: base.error };
 
   const lines: QuoteLine[] = base.parts.map((part) => ({ label: part, detail: "" }));
-  let factor = condition.factor;
+  const factor = conditionFactor(input.service, condition);
   if (input.service === "tune-up") {
-    factor = 1 + (condition.factor - 1) * 0.5;
     lines.push({
       label: condition.name,
       detail: "A tune-up only moves halfway with how full the space is.",
@@ -228,14 +230,16 @@ export function priceQuote(input: QuoteInput, settings: Settings): PriceResult {
     lines.push({ label: "Donate", detail: `+${trimNumber(DONATE_DAYS)} day for what leaves.` });
   }
 
-  const pace = clampPace(settings.measuredFactor);
+  const pace = clampPace(measured ? measured.factor : settings.measuredFactor);
   let days = worked * pace;
   const warnings: string[] = [];
-  if (pace !== 1) {
-    lines.push({
-      label: "From finished jobs",
-      detail: `×${trimNumber(pace)} from how long the work has taken.`,
-    });
+  let paceNote: string | null = null;
+  if (measured) {
+    paceNote = paceSentence({ ...measured, factor: pace });
+    lines.push({ label: `From ${measured.jobs} finished ${measured.name}`, detail: paceNote });
+  } else if (pace !== 1) {
+    paceNote = `×${trimNumber(pace)} from how long the work has taken.`;
+    lines.push({ label: "From finished jobs", detail: paceNote });
   }
 
   if (settings.halfDayMinimum && days > 0 && days < 0.5) {
@@ -301,11 +305,16 @@ export function priceQuote(input: QuoteInput, settings: Settings): PriceResult {
       spoken,
       warnings,
       calendarNote: calendarNote(input.service, days),
+      paceNote,
     },
   };
 }
 
-function baseDays(input: QuoteInput): { days: number; parts: string[] } | { error: string } {
+function conditionFactor(service: ServiceId, condition: (typeof CONDITIONS)[number]): number {
+  return service === "tune-up" ? 1 + (condition.factor - 1) * 0.5 : condition.factor;
+}
+
+function baseDays(input: VisitShape): { days: number; parts: string[] } | { error: string } {
   if (input.service === "whole-home" || input.service === "move-in") {
     if (!Number.isInteger(input.rooms) || input.rooms < 1 || input.rooms > 20) {
       return { error: "Enter how many rooms, from 1 to 20." };
@@ -516,6 +525,141 @@ export function paceFromJobs(jobs: readonly { laborDays?: number; actualDays?: n
   }
   if (quoted <= 0) return null;
   return clampPace(actual / quoted);
+}
+
+/** A kind of work starts pricing from its own finished jobs once there are this many. */
+export const PACE_AFTER_JOBS = 3;
+
+export type VisitShape = Pick<QuoteInput, "service" | "spaceIds" | "rooms" | "condition" | "donate">;
+
+export type PacedJob = { visit?: VisitShape; actualDays?: number | null };
+
+/** How one kind of work has run: actual days over the days the tables first gave. */
+export type KindPace = { kind: string; name: string; jobs: number; factor: number };
+
+const CONDITION_WORD: Record<ConditionId, string> = {
+  "kept-up": "neat",
+  typical: "typical",
+  "no-system": "messy",
+  packed: "stuffed",
+};
+
+const SPACE_WORDS: Record<SpaceId, [one: string, many: string]> = {
+  pantry: ["pantry", "pantries"],
+  closet: ["closet", "closets"],
+  "kids-closet": ["kids' closet", "kids' closets"],
+  playroom: ["playroom", "playrooms"],
+  kitchen: ["kitchen", "kitchens"],
+  garage: ["garage", "garages"],
+  mudroom: ["mudroom", "mudrooms"],
+  office: ["office", "offices"],
+  other: ["other room", "other rooms"],
+  "drop-zone": ["drop zone", "drop zones"],
+  laundry: ["laundry room", "laundry rooms"],
+  linen: ["linen closet", "linen closets"],
+  bedroom: ["bedroom", "bedrooms"],
+  lunch: ["lunch station", "lunch stations"],
+};
+
+const SERVICE_WORDS: Record<ServiceId, string> = {
+  reset: "resets",
+  "weekday-fix": "weekday fixes",
+  "whole-home": "whole homes",
+  "move-in": "move-ins",
+  dorm: "dorm rooms",
+  "tune-up": "tune-ups",
+};
+
+/** The space and how full it was. A reset of a pantry and a closet is its own kind. */
+export function paceKind(visit: VisitShape): { kind: string; name: string } | null {
+  if (!isServiceId(visit.service) || !isConditionId(visit.condition)) return null;
+  const how = CONDITION_WORD[visit.condition];
+  const picked = Array.isArray(visit.spaceIds) ? new Set<string>(visit.spaceIds) : new Set<string>();
+  const ordered = SPACES.filter((space) => picked.has(space.id)).map((space) => space.id);
+  if (visit.service === "reset") {
+    if (ordered.length === 0) return null;
+    const name =
+      ordered.length === 1 ? SPACE_WORDS[ordered[0]][1] : `${listWords(ordered.map((id) => SPACE_WORDS[id][0]))} resets`;
+    return { kind: `reset|${ordered.join("+")}|${visit.condition}`, name: `${how} ${name}` };
+  }
+  if (visit.service === "tune-up") {
+    const first = pickedSpaces(Array.isArray(visit.spaceIds) ? visit.spaceIds : [])[0];
+    if (first) return { kind: `tune-up|${first.id}|${visit.condition}`, name: `${how} ${SPACE_WORDS[first.id][0]} tune-ups` };
+  }
+  return { kind: `${visit.service}|${visit.condition}`, name: `${how} ${SERVICE_WORDS[visit.service]}` };
+}
+
+/** The days the tables give, with Donate's quarter day, before any pace, minimum, or rounding. */
+export function firstGuessDays(visit: VisitShape): number | null {
+  if (!isServiceId(visit.service)) return null;
+  const condition = CONDITIONS.find((item) => item.id === visit.condition);
+  if (!condition) return null;
+  const base = baseDays(visit);
+  if ("error" in base) return null;
+  return base.days * conditionFactor(visit.service, condition) + (visit.donate === true ? DONATE_DAYS : 0);
+}
+
+/** Every kind of work with a finished job, including kinds still short of `PACE_AFTER_JOBS`. */
+export function paceByKind(jobs: readonly PacedJob[]): Map<string, KindPace> {
+  const sums = new Map<string, { name: string; jobs: number; actual: number; guess: number }>();
+  for (const job of jobs) {
+    if (!job.visit || typeof job.actualDays !== "number" || !(job.actualDays > 0)) continue;
+    const kind = paceKind(job.visit);
+    const guess = firstGuessDays(job.visit);
+    if (!kind || guess === null || !(guess > 0)) continue;
+    const sum = sums.get(kind.kind) ?? { name: kind.name, jobs: 0, actual: 0, guess: 0 };
+    sum.jobs += 1;
+    sum.actual += job.actualDays;
+    sum.guess += guess;
+    sums.set(kind.kind, sum);
+  }
+  const paces = new Map<string, KindPace>();
+  for (const [kind, sum] of sums) {
+    paces.set(kind, { kind, name: sum.name, jobs: sum.jobs, factor: clampPace(sum.actual / sum.guess) });
+  }
+  return paces;
+}
+
+/** The pace for this visit's kind of work, or null until enough of that kind are finished. */
+export function paceFor(visit: VisitShape, jobs: readonly PacedJob[]): KindPace | null {
+  const kind = paceKind(visit);
+  if (!kind) return null;
+  const pace = paceByKind(jobs).get(kind.kind);
+  return pace && pace.jobs >= PACE_AFTER_JOBS ? pace : null;
+}
+
+export function paceSentence(pace: KindPace): string {
+  const run = pace.factor === 1 ? "you run right on your first guess" : `you run ${trimNumber(pace.factor)}× your first guess`;
+  return `From ${pace.jobs} finished ${pace.name}, ${run}.`;
+}
+
+/** The prefill for "How long did it take?": the booked hours for a one-day visit, otherwise the quoted days. */
+export function bookedDays(
+  job: { laborDays?: number; startsAt?: string | null; endsAt?: string | null },
+  hoursPerDay = 8,
+): number {
+  const quoted = typeof job.laborDays === "number" && job.laborDays > 0 ? Math.min(20, quarterUp(job.laborDays)) : 1;
+  const hours = clockHours(job.startsAt, job.endsAt);
+  if (quoted > 1 || hours === null || !(hoursPerDay > 0)) return quoted;
+  return Math.min(20, Math.max(0.25, Math.round((hours / hoursPerDay) * 4) / 4));
+}
+
+function clockHours(start?: string | null, end?: string | null): number | null {
+  const from = clockMinutes(start);
+  const to = clockMinutes(end);
+  if (from === null || to === null || to <= from) return null;
+  return (to - from) / 60;
+}
+
+function clockMinutes(value?: string | null): number | null {
+  const match = typeof value === "string" ? value.match(/^(\d{1,2}):(\d{2})$/) : null;
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+function listWords(words: string[]): string {
+  if (words.length <= 2) return words.join(" and ");
+  return `${words.slice(0, -1).join(", ")}, and ${words[words.length - 1]}`;
 }
 
 function quarterUp(days: number): number {

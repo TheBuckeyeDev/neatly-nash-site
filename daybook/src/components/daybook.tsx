@@ -70,12 +70,17 @@ import {
   DEFAULT_SETTINGS,
   MATERIALS,
   SERVICES,
+  PACE_AFTER_JOBS,
   SPACES,
+  bookedDays,
   clientPromise,
   defaultSpaces,
   formatDays,
   formatMoney,
+  paceByKind,
+  paceFor,
   paceFromJobs,
+  paceKind,
   priceQuote,
   suggestMaterials,
   type ConditionId,
@@ -219,6 +224,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   const [addingClient, setAddingClient] = useState(false);
   const [draft, setDraft] = useState<Draft>(starter);
   const [banner, setBanner] = useState("");
+  const [howLong, setHowLong] = useState<{ job: Job; days: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [fromPhoto, setFromPhoto] = useState(false);
   const [savedMark, setSavedMark] = useState("");
@@ -554,13 +560,41 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     refreshBook();
     if (action === "done") {
       setBanner(`${job.clientName} is done.`);
-      setTuneUpFor(job.id);
-    }
-    else if (action === "pay") setBanner(`${job.clientName} paid.`);
+      jobFinished(saved.job);
+    } else if (action === "pay") setBanner(`${job.clientName} paid.`);
     else if (action === "calendar") {
       setBanner(`The visit for ${job.clientName} is on the month.`);
       setTool("calendar");
     } else setBanner(`${job.clientName} is booked for ${spokenDate(saved.job.scheduledOn ?? when)}.`);
+  }
+
+  function askHowLong(job: Job) {
+    setHowLong({ job, days: typeof job.actualDays === "number" ? job.actualDays : bookedDays(job) });
+  }
+
+  function jobFinished(job: Job) {
+    askHowLong(job);
+    setTuneUpFor(job.id);
+  }
+
+  function saveHowLong() {
+    if (!howLong) return;
+    const saved = openBook().updateJob(howLong.job.id, { actualDays: howLong.days });
+    setHowLong(null);
+    if (!saved || "error" in saved) {
+      setBanner(!saved ? "That job isn't in the book." : saved.error);
+      return;
+    }
+    refreshBook();
+    const kind = saved.job.visit ? paceKind(saved.job.visit) : null;
+    const learned = kind ? paceByKind(openBook().load().jobs).get(kind.kind) : undefined;
+    const took = `${saved.job.clientName} took ${formatDays(howLong.days)}.`;
+    if (!learned) setBanner(took);
+    else if (learned.jobs >= PACE_AFTER_JOBS) setBanner(`${took} The next quote for ${learned.name} uses ${learned.factor}×.`);
+    else {
+      const left = PACE_AFTER_JOBS - learned.jobs;
+      setBanner(`${took} After ${left} more, the quote for ${learned.name} learns your pace.`);
+    }
   }
 
   function runNext(step: HomeNext) {
@@ -711,7 +745,8 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   const prior = latestVisit(jobs, draft.clientName, openQuote?.id ?? null);
   const offerPrior = prior && !sameVisit(draft, prior) ? prior : null;
   const input = useMemo(() => toInput(draft), [draft]);
-  const priced = useMemo(() => priceQuote(input, rates), [input, rates]);
+  const pace = useMemo(() => paceFor(input, jobs), [input, jobs]);
+  const priced = useMemo(() => priceQuote(input, rates, pace), [input, rates, pace]);
   const suggestion = useMemo(
     () =>
       taskMaterials(
@@ -958,6 +993,15 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
       </header>
 
       {banner ? <p className="banner">{banner}</p> : null}
+      {howLong ? (
+        <HowLong
+          job={howLong.job}
+          days={howLong.days}
+          onDays={(days) => setHowLong({ ...howLong, days })}
+          onSave={saveHowLong}
+          onSkip={() => setHowLong(null)}
+        />
+      ) : null}
       {tuneUpJob ? (
         <TuneUpCard
           key={tuneUpJob.id}
@@ -1236,11 +1280,11 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           onRefresh={refreshBook}
           onResult={setBanner}
           onRemember={remember}
+          onDone={jobFinished}
           onReachPerson={(person, kind) => {
             if (kind === "call") callClient(person.id);
             else textClient(person.id, `Hi ${person.name.split(" ")[0]}, I can help with that. What day works?`);
           }}
-          onDone={(job) => setTuneUpFor(job.id)}
           onBack={goBack}
         />
       ) : null}
@@ -1288,11 +1332,11 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           onResult={setBanner}
           onHome={showHome}
           onRemember={remember}
+          onDone={jobFinished}
           onReach={(person, kind) => {
             if (kind === "call") callClient(person.id);
             else textClient(person.id, `Hi ${person.name.split(" ")[0]}, I can help with that. What day works?`);
           }}
-          onDone={(job) => setTuneUpFor(job.id)}
           connections={connections}
         />
       ) : null}
@@ -1374,8 +1418,8 @@ function Today({
   onRefresh,
   onResult,
   onRemember,
-  onReachPerson,
   onDone,
+  onReachPerson,
   onBack,
 }: {
   jobs: Job[];
@@ -1387,8 +1431,8 @@ function Today({
   onRefresh: () => void;
   onResult: (message: string) => void;
   onRemember: (kind: FeedKind, name: string, line: string, clientId?: string, jobId?: string) => void;
-  onReachPerson: (person: Person, kind: "text" | "call") => void;
   onDone: (job: Job) => void;
+  onReachPerson: (person: Person, kind: "text" | "call") => void;
   onBack: () => void;
 }) {
   const today = localToday();
@@ -1452,9 +1496,8 @@ function Today({
     onRefresh();
     if (action === "done") {
       onResult(`${job.clientName} is done.`);
-      onDone(job);
-    }
-    else if (action === "pay") onResult(`${job.clientName} paid.`);
+      onDone(saved.job);
+    } else if (action === "pay") onResult(`${job.clientName} paid.`);
     else if (action === "calendar") onResult(`The visit for ${job.clientName} is ready for the calendar.`);
     else onResult(`${job.clientName} is booked for ${spokenDate(saved.job.scheduledOn ?? when)}.`);
   }
@@ -2185,6 +2228,7 @@ function QuotePanel({
       {priced.ok ? (
         <div className="say-block">
           <p className="say">{priced.quote.spoken[0]}</p>
+          {priced.quote.paceNote && !draft.tasks ? <p className="note-line">{priced.quote.paceNote}</p> : null}
         </div>
       ) : (
         <p className="warn">{priced.error}</p>
@@ -2246,6 +2290,7 @@ function QuotePanel({
           <p className="note-line">
             {priced.ok ? daysLine(priced.quote, rates) : draft.spaceIds.length === 0 ? "The price waits for a room." : priced.error}
           </p>
+          {priced.ok && priced.quote.paceNote ? <p className="note-line">{priced.quote.paceNote}</p> : null}
         </section>
       ) : null}
 
@@ -2656,8 +2701,8 @@ function Clients({
   onResult,
   onHome,
   onRemember,
-  onReach,
   onDone,
+  onReach,
   connections,
 }: {
   clients: Person[];
@@ -2672,8 +2717,8 @@ function Clients({
   onResult: (message: string) => void;
   onHome: () => void;
   onRemember: (kind: FeedKind, name: string, line: string, clientId?: string, jobId?: string) => void;
-  onReach: (person: Person, kind: "text" | "call") => void;
   onDone: (job: Job) => void;
+  onReach: (person: Person, kind: "text" | "call") => void;
   connections: Connections;
   steps: QuoteSteps;
 }) {
@@ -2729,9 +2774,8 @@ function Clients({
     onRefresh();
     if (action === "done") {
       onResult(`${job.clientName} is done.`);
-      onDone(job);
-    }
-    else if (action === "pay") onResult(`${job.clientName} paid.`);
+      onDone(saved.job);
+    } else if (action === "pay") onResult(`${job.clientName} paid.`);
     else if (action === "calendar") onResult(`The visit for ${job.clientName} is ready for the calendar.`);
     else onResult(`${job.clientName} is booked for ${spokenDate(saved.job.scheduledOn ?? dayAfter(today))}.`);
   }
@@ -3937,6 +3981,51 @@ function quoteMark(draft: Draft): string {
     phone: draft.phone,
     email: draft.email,
   });
+}
+
+function HowLong({
+  job,
+  days,
+  onDays,
+  onSave,
+  onSkip,
+}: {
+  job: Job;
+  days: number;
+  onDays: (days: number) => void;
+  onSave: () => void;
+  onSkip: () => void;
+}) {
+  const span = spokenSpan(job.startsAt, job.endsAt);
+  const booked = [
+    typeof job.laborDays === "number" ? `Quoted at ${formatDays(job.laborDays)}.` : "",
+    span ? `Booked ${span}.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <section className="note" aria-label={`How long ${job.clientName}'s visit took`}>
+      <p style={{ margin: 0 }}>How long did it take?</p>
+      <div className="stepper visit-step">
+        <button type="button" aria-label="Shorter than that" onClick={() => onDays(Math.max(0.25, days - 0.25))}>
+          −
+        </button>
+        <strong>{formatDays(days)}</strong>
+        <button type="button" aria-label="Longer than that" onClick={() => onDays(Math.min(20, days + 0.25))}>
+          +
+        </button>
+      </div>
+      {booked ? <p className="note-line">{booked}</p> : null}
+      <div className="row-actions">
+        <button className="primary" type="button" onClick={onSave}>
+          That's it
+        </button>
+        <button className="secondary" type="button" onClick={onSkip}>
+          Not now
+        </button>
+      </div>
+    </section>
+  );
 }
 
 function Pace({ jobs, onUsePace }: { jobs: Job[]; onUsePace: (factor: number) => void }) {

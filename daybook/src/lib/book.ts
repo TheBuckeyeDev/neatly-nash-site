@@ -3,6 +3,7 @@
 import {
   CONDITIONS,
   SPACES,
+  paceFor,
   parseQuoteInput,
   priceQuote,
   serviceName,
@@ -64,6 +65,7 @@ export type Visit = {
   spaceIds: SpaceId[];
   rooms: number;
   condition: ConditionId;
+  donate?: boolean;
 };
 
 export type FeedKind = "booking" | "text" | "call" | "estimate" | "invoice" | "review";
@@ -302,7 +304,7 @@ export function openBook(memory: Memory = browserMemory()) {
       const input = parseQuoteInput(record.input);
       if ("error" in input) return input;
       const shelf = read(memory);
-      const priced = priceQuote(input, shelf.settings);
+      const priced = priceQuote(input, shelf.settings, paceFor(input, shelf.jobs));
       if (!priced.ok) return { error: priced.error };
 
       const quote = priced.quote;
@@ -344,6 +346,7 @@ export function openBook(memory: Memory = browserMemory()) {
           spaceIds: input.spaceIds,
           rooms: input.rooms,
           condition: input.condition,
+          ...(input.donate === true ? { donate: true } : {}),
         },
         run,
       };
@@ -701,7 +704,7 @@ function cleanVisit(value: unknown): Visit | undefined {
   if (!Array.isArray(body.spaceIds) || !body.spaceIds.every((id) => typeof id === "string" && isSpaceId(id))) {
     return undefined;
   }
-  return { service, condition, rooms, spaceIds: body.spaceIds };
+  return { service, condition, rooms, spaceIds: body.spaceIds, ...(body.donate === true ? { donate: true } : {}) };
 }
 
 function cleanFeed(value: unknown): FeedItem[] {
