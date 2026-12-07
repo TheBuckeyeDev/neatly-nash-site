@@ -3491,9 +3491,11 @@ function JobsPanel({
                   }}
                 />
                 </details>
-                <button className="text-btn" type="button" onClick={() => void remove(job)}>
-                  Remove
-                </button>
+                <div className="job-remove">
+                  <button className="text-btn" type="button" onClick={() => void remove(job)}>
+                    Remove this job
+                  </button>
+                </div>
               </div>
             ) : null}
           </article>
