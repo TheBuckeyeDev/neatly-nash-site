@@ -1,7 +1,7 @@
 // Keeps the phone installable. API calls always go to the network.
 // Fonts and icons can be reused when the driveway signal drops mid-quote.
 
-const CACHE = "sortlight-static-v1";
+const CACHE = "sortlight-static-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());

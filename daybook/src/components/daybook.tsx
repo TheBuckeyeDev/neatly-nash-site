@@ -1667,7 +1667,9 @@ function loadFrame(url: string): Promise<ImageBitmap> {
 function Mark({ large = false }: { large?: boolean }) {
   return (
     <span className={large ? "mark large" : "mark"}>
-      <span className="mark-name">Sortlight</span>
+      <span className="mark-name">
+        Sort<span className="light">light</span>
+      </span>
       <span className="mark-rule" aria-hidden="true" />
       <span className="mark-business">neatly nash</span>
     </span>
