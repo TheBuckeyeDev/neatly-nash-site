@@ -795,9 +795,8 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     return (
       <main className="app">
         <header className="top">
-          <button className="brand" type="button" aria-label="Home">
-            <span className="mark" aria-hidden="true">DB</span>
-            <span className="word">Daybook</span>
+          <button className="brand" type="button" aria-label="Neatly Nash Daybook">
+            <Wordmark />
           </button>
         </header>
         {ready ? (
@@ -816,9 +815,8 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   return (
     <main className="app">
       <header className="top">
-        <button className="brand" type="button" onClick={showHome} aria-label="Home">
-          <span className="mark" aria-hidden="true">DB</span>
-          <span className="word">Daybook</span>
+        <button className="brand" type="button" onClick={showHome} aria-label="Neatly Nash Daybook, home">
+          <Wordmark />
         </button>
         <nav className="tabs" aria-label="Sections">
           {sections.map(([id, label]) => (
@@ -1666,6 +1664,24 @@ function loadFrame(url: string): Promise<ImageBitmap> {
     image.onerror = () => reject(new Error("That photo didn't load."));
     image.src = url;
   });
+}
+
+function Wordmark() {
+  return (
+    <span className="brand-lockup">
+      <span className="neatly word">{letters("neatly")}</span>
+      <span className="nash word">{letters("nash")}</span>
+      <span className="daybook word">{letters("daybook")}</span>
+    </span>
+  );
+}
+
+function letters(word: string) {
+  return Array.from(word).map((letter, index) => (
+    <span key={`${word}-${index}`} aria-hidden="true">
+      {letter}
+    </span>
+  ));
 }
 
 function SignIn({ crew, onSignIn, onBack }: { crew: CrewMember[]; onSignIn: (id: string) => void; onBack: () => void }) {
