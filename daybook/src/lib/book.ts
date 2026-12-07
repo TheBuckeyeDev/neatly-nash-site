@@ -18,7 +18,9 @@ import {
 } from "./pricing";
 import { cleanPeople, ensurePeople, upsertPerson, type Person } from "./clients";
 import { DEFAULT_CONNECTIONS, cleanConnections, connectionProblem, type Connections } from "./connections";
-import { demoMessages, demoShelf, demoWaiting, untouchedDemo, DEMO_SAM } from "./sample";
+import { cleanCrew, type CrewMember } from "./crew";
+import { cleanExpense, cleanExpenses, type Expense } from "./ledger";
+import { demoCrew, demoExpenses, demoMessages, demoShelf, demoWaiting, untouchedDemo, DEMO_SAM } from "./sample";
 import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } from "./records";
 import { cleanClock, clocksInOrder } from "./when";
 
@@ -49,6 +51,7 @@ export type SavedJob = {
   clientId?: string;
   onCalendar?: boolean;
   paidOn?: string | null;
+  assigneeId?: string | null;
 };
 
 export type Visit = {
@@ -91,6 +94,9 @@ type Shelf = {
   messages: BookMessage[];
   waiting: BookMessage[];
   posted: string[];
+  crew: CrewMember[];
+  expenses: Expense[];
+  signedIn: string | null;
 };
 
 type Memory = {
@@ -105,7 +111,16 @@ export function openBook(memory: Memory = browserMemory()) {
     },
     plantDemo(today: string): Shelf {
       if (!memory.getItem(STORAGE_KEY)) {
-        write(memory, { ...demoShelf(today), feed: [], messages: demoMessages(), waiting: demoWaiting(), posted: [] });
+        write(memory, {
+          ...demoShelf(today),
+          feed: [],
+          messages: demoMessages(),
+          waiting: demoWaiting(),
+          posted: [],
+          crew: demoCrew(),
+          expenses: demoExpenses(today),
+          signedIn: null,
+        });
         return read(memory);
       }
       const shelf = read(memory);
@@ -122,6 +137,9 @@ export function openBook(memory: Memory = browserMemory()) {
               ? shelf.waiting
               : demoWaiting(),
           posted: shelf.posted,
+          crew: shelf.crew.length > 0 ? shelf.crew : demoCrew(),
+          expenses: shelf.expenses.length > 0 ? shelf.expenses : demoExpenses(today),
+          signedIn: shelf.signedIn,
         });
         return read(memory);
       }
@@ -232,6 +250,14 @@ export function openBook(memory: Memory = browserMemory()) {
       shelf.messages = [...shelf.messages, message].slice(-200);
       write(memory, shelf);
       return { message };
+    },
+    enqueue(value: unknown): { message: BookMessage } | { error: string } {
+      const saved = readMessage(value);
+      if ("error" in saved) return saved;
+      const shelf = read(memory);
+      shelf.waiting = [...shelf.waiting, saved.message].slice(-40);
+      write(memory, shelf);
+      return { message: saved.message };
     },
     deliver(): { message: BookMessage } | { error: string } {
       const shelf = read(memory);
@@ -350,6 +376,7 @@ export function openBook(memory: Memory = browserMemory()) {
       if (actual && typeof actual === "object") return actual;
       const paid = record.paidOn === undefined ? existing.paidOn ?? null : cleanDate(record.paidOn);
       if (paid && typeof paid === "object") return paid;
+      const assigneeId = record.assigneeId === undefined ? existing.assigneeId ?? null : cleanMember(record.assigneeId);
       const job: SavedJob = {
         ...existing,
         clientName,
@@ -357,6 +384,7 @@ export function openBook(memory: Memory = browserMemory()) {
         email,
         notes,
         status: status satisfies JobStatus,
+        assigneeId,
         scheduledOn: scheduled,
         startsAt,
         endsAt,
@@ -401,7 +429,19 @@ export function openBook(memory: Memory = browserMemory()) {
       const clients = ensurePeople(cleanPeople(body.clients), jobs);
       const feed = cleanFeed((body as { feed?: unknown }).feed);
       const messages = cleanMessages((body as { messages?: unknown }).messages);
-      write(memory, { settings, jobs, connections, clients, feed, messages, waiting: cleanMessages((body as { waiting?: unknown }).waiting), posted: cleanPosted((body as { posted?: unknown }).posted) });
+      write(memory, {
+        settings,
+        jobs,
+        connections,
+        clients,
+        feed,
+        messages,
+        waiting: cleanMessages((body as { waiting?: unknown }).waiting),
+        posted: cleanPosted((body as { posted?: unknown }).posted),
+        crew: cleanCrew((body as { crew?: unknown }).crew),
+        expenses: cleanExpenses((body as { expenses?: unknown }).expenses),
+        signedIn: cleanMember((body as { signedIn?: unknown }).signedIn),
+      });
       return { jobs: jobs.length };
     },
     deleteJob(id: string): boolean {
@@ -412,6 +452,20 @@ export function openBook(memory: Memory = browserMemory()) {
       shelf.jobs = next;
       write(memory, shelf);
       return true;
+    },
+    saveExpense(value: unknown): { expense: Expense } | { error: string } {
+      const expense = cleanExpense(value);
+      if ("error" in expense) return expense;
+      const shelf = read(memory);
+      shelf.expenses = [expense, ...shelf.expenses.filter((item) => item.id !== expense.id)].slice(0, 80);
+      write(memory, shelf);
+      return { expense };
+    },
+    signIn(memberId: string | null): Shelf {
+      const shelf = read(memory);
+      shelf.signedIn = memberId && shelf.crew.some((member) => member.id === memberId) ? memberId : null;
+      write(memory, shelf);
+      return shelf;
     },
   };
 }
@@ -439,9 +493,21 @@ function freshSettings(): Settings {
 
 function read(memory: Memory): Shelf {
   const raw = memory.getItem(STORAGE_KEY);
-  if (!raw) return { settings: freshSettings(), jobs: [], connections: { ...DEFAULT_CONNECTIONS }, clients: [], feed: [], messages: [], waiting: [], posted: [] };
+  if (!raw) return emptyShelf();
   try {
-    const parsed = JSON.parse(raw) as { settings?: unknown; jobs?: unknown; connections?: unknown; clients?: unknown; feed?: unknown; messages?: unknown; waiting?: unknown; posted?: unknown };
+    const parsed = JSON.parse(raw) as {
+      settings?: unknown;
+      jobs?: unknown;
+      connections?: unknown;
+      clients?: unknown;
+      feed?: unknown;
+      messages?: unknown;
+      waiting?: unknown;
+      posted?: unknown;
+      crew?: unknown;
+      expenses?: unknown;
+      signedIn?: unknown;
+    };
     const settings = parseSettings(parsed.settings);
     const jobs = Array.isArray(parsed.jobs) ? parsed.jobs.filter(isSavedJob).map(normalizeJob) : [];
     return {
@@ -453,10 +519,29 @@ function read(memory: Memory): Shelf {
       messages: cleanMessages(parsed.messages),
       waiting: cleanMessages(parsed.waiting),
       posted: cleanPosted(parsed.posted),
+      crew: cleanCrew(parsed.crew),
+      expenses: cleanExpenses(parsed.expenses),
+      signedIn: cleanMember(parsed.signedIn),
     };
   } catch {
-    return { settings: freshSettings(), jobs: [], connections: { ...DEFAULT_CONNECTIONS }, clients: [], feed: [], messages: [], waiting: [], posted: [] };
+    return emptyShelf();
   }
+}
+
+function emptyShelf(): Shelf {
+  return {
+    settings: freshSettings(),
+    jobs: [],
+    connections: { ...DEFAULT_CONNECTIONS },
+    clients: [],
+    feed: [],
+    messages: [],
+    waiting: [],
+    posted: [],
+    crew: cleanCrew(undefined),
+    expenses: [],
+    signedIn: null,
+  };
 }
 
 function write(memory: Memory, shelf: Shelf) {
@@ -496,13 +581,39 @@ function normalizeJob(job: SavedJob): SavedJob {
   const clientId = typeof job.clientId === "string" && /^[0-9a-f-]{36}$/i.test(job.clientId) ? job.clientId : undefined;
   const onCalendar = job.onCalendar === true;
   const paidOn = typeof job.paidOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(job.paidOn) ? job.paidOn : null;
+  const assigneeId = cleanMember(job.assigneeId);
   if (!visit) {
-    const rest = { ...job, clientId, onCalendar, paidOn };
+    const rest = { ...job, clientId, onCalendar, paidOn, assigneeId };
     delete rest.visit;
     if (!clientId) delete rest.clientId;
     return rest;
   }
-  return { ...job, visit, clientId, onCalendar, paidOn };
+  return { ...job, visit, clientId, onCalendar, paidOn, assigneeId };
+}
+
+function cleanMember(value: unknown): string | null {
+  return typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value) ? value : null;
+}
+
+function readMessage(value: unknown): { message: BookMessage } | { error: string } {
+  if (!value || typeof value !== "object") return { error: "Nothing to keep." };
+  const record = value as Record<string, unknown>;
+  const name = cleanPerson(record.name, 120);
+  const body = cleanPerson(record.body, 2000);
+  const kind = record.kind === "call" ? "call" : record.kind === "text" ? "text" : "";
+  const who = record.who === "her" ? "her" : record.who === "them" ? "them" : "";
+  if (name === "" || body === "" || kind === "" || who === "") return { error: "Add a name first." };
+  return {
+    message: {
+      id: crypto.randomUUID(),
+      clientId: typeof record.clientId === "string" ? record.clientId : "",
+      name,
+      kind,
+      who,
+      body,
+      at: new Date().toISOString(),
+    },
+  };
 }
 
 function cleanVisit(value: unknown): Visit | undefined {

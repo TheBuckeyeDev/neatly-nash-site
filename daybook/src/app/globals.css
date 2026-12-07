@@ -72,7 +72,19 @@ button.brand {
   padding: 0;
   text-align: left;
 }
-.back-row { display: flex; gap: 18px; align-items: center; }
+.back-row {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--paper);
+  padding: 4px 0;
+}
+.stack { display: flex; flex-direction: column; gap: 10px; max-width: 22rem; }
+.stack .primary { width: 100%; }
+.report { margin: 8px 0 14px; }
 .month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 8px; }
 .month-dow { text-align: center; color: var(--muted); font-size: 0.75rem; }
 .month-grid button {

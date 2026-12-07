@@ -16,6 +16,9 @@ export function HomeScreen({
   messages = [],
   waiting = 0,
   posted = [],
+  who = "",
+  report,
+  onSwitch,
 }: {
   jobs: HomeJob[];
   clients: Person[];
@@ -26,17 +29,34 @@ export function HomeScreen({
   onPaid: (jobId: string) => void;
   onEstimate: () => void;
   onCopy: (line: string) => void;
-  onOpen: (place: HomeRecord["place"] | "reviews" | "posts", id?: string) => void;
+  onOpen: (place: HomeRecord["place"] | "reviews" | "posts" | "team" | "ledger", id?: string) => void;
   onCheck: () => void;
   feed?: FeedItem[];
   messages?: BookMessage[];
   waiting?: number;
   posted?: string[];
+  who?: string;
+  report?: { open: string; lines: string[] };
+  onSwitch?: () => void;
 }) {
   const desk: HomeCommand = commandCenter(jobs, clients, today, feed, messages);
   return (
     <section className="home">
-      <h2>Home</h2>
+      <div className="back-row">
+        <h2>Home</h2>
+        {who ? (
+          <button className="text-btn" type="button" onClick={onSwitch}>
+            Switch
+          </button>
+        ) : null}
+      </div>
+      {who ? <p className="say">Signed in as {who}.</p> : null}
+      {report ? (
+        <div className="report" aria-label="Open dollars">
+          <p className="book-due">Open {report.open}</p>
+          <p className="say">{report.lines.join(" · ")}</p>
+        </div>
+      ) : null}
       {desk.next ? (
         <article className="home-next">
           <p className="step-label">Daybook picked this</p>
@@ -90,6 +110,8 @@ export function HomeScreen({
         <button type="button" onClick={() => onOpen("posts")}>{posted.length > 0 ? "Posted" : "Marketing"}</button>
         <button type="button" onClick={() => onOpen("reviews")}>Reviews</button>
         <button type="button" onClick={() => onOpen("calendar")}>Calendar</button>
+        <button type="button" onClick={() => onOpen("team")}>Team</button>
+        <button type="button" onClick={() => onOpen("ledger")}>Books</button>
       </div>
     </section>
   );

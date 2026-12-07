@@ -25,6 +25,12 @@ import {
 import { planDay, type DayAction, type DayCard } from "../lib/day";
 import type { HomeNext } from "../lib/home";
 import { InvoiceScreen, MonthScreen, PostsScreen, ReviewsScreen, ThreadScreen } from "./desk";
+import { LedgerScreen } from "./ledger";
+import { TeamScreen } from "./team";
+import { assignedTo, workflow, type CrewMember } from "../lib/crew";
+import type { Expense } from "../lib/ledger";
+import { DEMO_SAM } from "../lib/sample";
+import { pipeline, type PipelineStage } from "../lib/pipeline";
 import { deskPosts } from "../lib/posts";
 import { HomeScreen } from "./home";
 import { icsForQuote, mailtoQuote, smsHello, smsQuote, type Handoff } from "../lib/handoff";
@@ -58,7 +64,7 @@ import { JOB_STATUSES } from "../lib/records";
 export type Tab = "home" | "flat" | "people" | "desk";
 type Face = "today" | "quote";
 type Desk = "hub" | "book" | "connections" | "rates";
-type Tool = "calendar" | "thread" | "invoice" | "reviews" | "posts";
+type Tool = "calendar" | "thread" | "invoice" | "reviews" | "posts" | "team" | "ledger";
 
 type Job = {
   id: string;
@@ -84,6 +90,7 @@ type Job = {
   clientId?: string;
   onCalendar?: boolean;
   paidOn?: string | null;
+  assigneeId?: string | null;
   visit?: Visit;
 };
 
@@ -149,6 +156,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   const [face, setFace] = useState<Face>("today");
   const [modelOn, setModelOn] = useState(false);
   const [desk, setDesk] = useState<Desk>("hub");
+  const [deskFrom, setDeskFrom] = useState<Desk>("hub");
   const [settings, setSettings] = useState<Settings>(seed.settings);
   const [connections, setConnections] = useState<Connections>(seed.connections);
   const [jobs, setJobs] = useState<Job[]>(seed.jobs);
@@ -156,6 +164,11 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   const [feed, setFeed] = useState<FeedItem[]>([]);
   const [messages, setMessages] = useState<BookMessage[]>([]);
   const [waiting, setWaiting] = useState<BookMessage[]>([]);
+  const [crew, setCrew] = useState<CrewMember[]>([]);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [signedIn, setSignedIn] = useState<string | null>(null);
+  const [returnTo, setReturnTo] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
   const [posted, setPosted] = useState<string[]>([]);
   const [calling, setCalling] = useState<string | null>(null);
   const [callNote, setCallNote] = useState("");
@@ -189,6 +202,43 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     setMessages(shelf.messages);
     setWaiting(shelf.waiting);
     setPosted(shelf.posted);
+    setCrew(shelf.crew);
+    setExpenses(shelf.expenses);
+    setSignedIn(shelf.signedIn);
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    let sentNew = false;
+    const arrive = () => {
+      const book = openBook();
+      const saved = book.deliver();
+      if ("error" in saved) {
+        if (!sentNew) {
+          sentNew = true;
+          book.enqueue({
+            clientId: DEMO_SAM,
+            name: "Sam Reyes",
+            kind: "text",
+            who: "them",
+            body: "I can be there Thursday at 4.",
+          });
+        }
+        return;
+      }
+      book.remember({ kind: "text", name: saved.message.name, line: saved.message.body, clientId: saved.message.clientId });
+      const shelf = book.load();
+      setMessages(shelf.messages);
+      setWaiting(shelf.waiting);
+      setFeed(shelf.feed);
+      setBanner(`${saved.message.name} texted. ${saved.message.body}`);
+    };
+    const first = window.setTimeout(arrive, 1200);
+    const timer = window.setInterval(arrive, 3500);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+    };
   }, []);
 
   useEffect(() => {
@@ -199,8 +249,17 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   }, []);
 
   function openConnections() {
+    setDeskFrom(desk);
     setTab("desk");
     setDesk("connections");
+  }
+
+  function backDesk() {
+    if (desk === "connections" && deskFrom === "book") {
+      setDesk("book");
+      return;
+    }
+    setDesk("hub");
   }
 
   function startFrom(job: Job) {
@@ -239,6 +298,19 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     setMessages(shelf.messages);
     setWaiting(shelf.waiting);
     setPosted(shelf.posted);
+    setCrew(shelf.crew);
+    setExpenses(shelf.expenses);
+    setSignedIn(shelf.signedIn);
+  }
+
+  function signAs(memberId: string | null) {
+    if (memberId === null) setReturnTo(signedIn);
+    else setReturnTo(null);
+    const shelf = openBook().signIn(memberId);
+    setSignedIn(shelf.signedIn);
+    setTab("home");
+    setTool(null);
+    setFace("today");
   }
 
   function remember(kind: FeedKind, name: string, line: string, clientId = "", jobId = "") {
@@ -335,7 +407,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
       return;
     }
     if (tab === "desk" && desk !== "hub") {
-      setDesk("hub");
+      backDesk();
       return;
     }
     showHome();
@@ -708,6 +780,39 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     setFace("quote");
   }
 
+  const ownerId = crew.find((member) => member.role === "owner")?.id ?? "";
+  const mine = signedIn ? jobs.filter((job) => assignedTo(job, crew) === signedIn) : jobs;
+  const onJobs = (person: Person, list: Job[]) => list.some((job) => job.clientId === person.id || job.clientName === person.name);
+  const visibleClients = !signedIn
+    ? clients
+    : signedIn === ownerId
+      ? clients.filter((person) => onJobs(person, mine) || !onJobs(person, jobs))
+      : clients.filter((person) => onJobs(person, mine));
+  const board = workflow(jobs, crew);
+  const who = crew.find((member) => member.id === signedIn);
+
+  if (!signedIn) {
+    return (
+      <main className="app">
+        <header className="top">
+          <button className="brand" type="button" aria-label="Home">
+            <span className="mark" aria-hidden="true">DB</span>
+            <span className="word">Daybook</span>
+          </button>
+        </header>
+        {ready ? (
+          <SignIn
+            crew={crew}
+            onSignIn={signAs}
+            onBack={() => signAs(returnTo ?? crew.find((member) => member.role === "owner")?.id ?? null)}
+          />
+        ) : (
+          <p className="say">Opening the book.</p>
+        )}
+      </main>
+    );
+  }
+
   return (
     <main className="app">
       <header className="top">
@@ -878,6 +983,42 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           onBack={goBack}
         />
       ) : null}
+      {tool === "team" ? (
+        <TeamScreen
+          jobs={jobs}
+          crew={crew}
+          onAssign={(jobId, memberId) => {
+            const saved = openBook().updateJob(jobId, { assigneeId: memberId });
+            if (!saved || "error" in saved) {
+              setBanner(!saved ? "That visit isn't in the book." : saved.error);
+              return;
+            }
+            const who = crew.find((member) => member.id === memberId)?.name ?? "the crew";
+            refreshBook();
+            setBanner(`${saved.job.clientName} is with ${who}.`);
+          }}
+          onBack={goBack}
+          onHome={showHome}
+        />
+      ) : null}
+      {tool === "ledger" ? (
+        <LedgerScreen
+          jobs={jobs}
+          expenses={expenses}
+          today={localToday()}
+          onAdd={(expense) => {
+            const saved = openBook().saveExpense(expense);
+            if ("error" in saved) {
+              setBanner(saved.error);
+              return;
+            }
+            refreshBook();
+            setBanner(`Recorded ${saved.expense.memo}.`);
+          }}
+          onBack={goBack}
+          onHome={showHome}
+        />
+      ) : null}
       {tool === "posts" ? (
         <PostsScreen
           posts={deskPosts({
@@ -906,8 +1047,8 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
 
       {tool === null && tab === "home" ? (
         <HomeScreen
-          jobs={jobs}
-          clients={clients}
+          jobs={mine}
+          clients={visibleClients}
           today={localToday()}
           onNext={runNext}
           onText={textClient}
@@ -932,13 +1073,19 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           messages={messages}
           waiting={waiting.length}
           posted={posted}
+          who={who?.name ?? ""}
+          report={{
+            open: formatMoney(board.openCents),
+            lines: board.people.map((person) => `${person.name} ${formatMoney(person.cents)}`),
+          }}
+          onSwitch={() => signAs(null)}
         />
       ) : null}
 
       {tool === null && tab === "flat" && face === "today" ? (
         <Today
-          jobs={jobs}
-          clients={clients}
+          jobs={mine}
+          clients={visibleClients}
           connections={connections}
           onQuote={priceARoom}
           onSentence={(note) => void takeLead(note)}
@@ -982,8 +1129,8 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
       ) : null}
       {tool === null && tab === "people" ? (
         <Clients
-          clients={clients}
-          jobs={jobs}
+          clients={visibleClients}
+          jobs={signedIn === ownerId ? jobs : mine}
           openId={openPerson}
           adding={addingClient}
           onOpen={setOpenPerson}
@@ -1005,7 +1152,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
         <div className="desk">
           {desk !== "hub" ? (
             <div className="back-row">
-              <button className="text-btn" type="button" onClick={() => setDesk("hub")}>
+              <button className="text-btn" type="button" onClick={backDesk}>
                 Back
               </button>
               <button className="text-btn" type="button" onClick={showHome}>
@@ -1018,6 +1165,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
               booked={jobs.filter((job) => job.status === "booked" || job.status === "in_progress").length}
               onOpen={(place) => openTool(place)}
               onBookings={() => setDesk("book")}
+              onRates={() => setDesk("rates")}
               onHome={showHome}
               onBack={goBack}
             />
@@ -1520,6 +1668,32 @@ function loadFrame(url: string): Promise<ImageBitmap> {
   });
 }
 
+function SignIn({ crew, onSignIn, onBack }: { crew: CrewMember[]; onSignIn: (id: string) => void; onBack: () => void }) {
+  return (
+    <section className="screen">
+      <div className="back-row">
+        <button className="text-btn" type="button" onClick={onBack}>
+          Back
+        </button>
+      </div>
+      <h2>Who&apos;s working?</h2>
+      <p className="say">Sign in to see your own work.</p>
+      <div className="stack">
+        {crew.map((member) => (
+          <button className="primary" key={member.id} type="button" onClick={() => onSignIn(member.id)}>
+            {member.name}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function pictureFill(seen: ReturnType<typeof readSight>): NoteFill {
+  if (!seen.spaceId) return { understood: seen.understood };
+  return { condition: seen.condition, spaceIds: [seen.spaceId], service: "reset", understood: seen.understood };
+}
+
 async function framesOf(urls: string[]): Promise<SightSample[]> {
   const samples: SightSample[] = [];
   for (const url of urls) {
@@ -1697,7 +1871,7 @@ function QuotePanel({
       const fromThePicture = async () => readSight(await framesOf(shots), fromVideo);
       if (shots.length > 0 && !modelOn) {
         const seen = await fromThePicture();
-        fill = { condition: seen.condition, understood: seen.understood };
+        fill = pictureFill(seen);
       } else {
         try {
           const result = await sendJson<{ fill: NoteFill; source: "note" | "model" }>("/api/read", {
@@ -1711,7 +1885,7 @@ function QuotePanel({
         } catch (error) {
           if (shots.length > 0) {
             const seen = await fromThePicture();
-            fill = { condition: seen.condition, understood: seen.understood };
+            fill = pictureFill(seen);
           } else if (error instanceof TypeError) {
             fill = readNote(trimmed, towns);
           } else {
@@ -2235,10 +2409,14 @@ function Clients({
 }) {
   const today = localToday();
   const [query, setQuery] = useState("");
+  const [stage, setStage] = useState<PipelineStage | "">("");
+  const book = useMemo(() => pipeline(clients, jobs), [clients, jobs]);
+  const inStage = stage === "" ? null : new Set(book.stages.find((item) => item.id === stage)?.people.map((person) => person.id) ?? []);
   const [when, setWhen] = useState(dayAfter(today));
   const [said, setSaid] = useState("");
   const rows = useMemo(() => accounts(clients, jobs, today), [clients, jobs, today]);
   const shown = rows.filter((row) => {
+    if (inStage && !inStage.has(row.person.id)) return false;
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (words.length === 0) return true;
     const hay = [row.person.name, row.person.town, row.person.phone, sourceLabel(row.person.source), row.next].join(" ").toLowerCase();
@@ -2428,7 +2606,14 @@ function Clients({
         </button>
       </div>
       <h2>Clients</h2>
-      <p className="say">{rows.length === 0 ? "No one is in the book yet." : `${rows.length} in the book.`}</p>
+      <p className="say">{book.count === 0 ? "No one is in the book yet." : `${book.count} in the book. ${formatMoney(book.openCents)} open.`}</p>
+      <div className="door-row" role="group" aria-label="Stages">
+        {book.stages.map((item) => (
+          <button key={item.id} type="button" aria-pressed={stage === item.id} onClick={() => setStage(stage === item.id ? "" : item.id)}>
+            {item.name} {item.count}
+          </button>
+        ))}
+      </div>
       <label className="find">
         <span className="sr">Find a client</span>
         <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name or town" aria-label="Find a client" />
@@ -2542,12 +2727,14 @@ function BusinessHub({
   booked,
   onOpen,
   onBookings,
+  onRates,
   onHome,
   onBack,
 }: {
   booked: number;
-  onOpen: (place: "calendar" | "thread" | "invoice" | "reviews" | "posts") => void;
+  onOpen: (place: "calendar" | "thread" | "invoice" | "reviews" | "posts" | "team" | "ledger") => void;
   onBookings: () => void;
+  onRates: () => void;
   onHome: () => void;
   onBack: () => void;
 }) {
@@ -2584,6 +2771,18 @@ function BusinessHub({
         <button className="home-tile" type="button" onClick={() => onOpen("reviews")}>
           <h3>Reviews</h3>
           <p>Ask and keep them</p>
+        </button>
+        <button className="home-tile" type="button" onClick={() => onOpen("team")}>
+          <h3>Team</h3>
+          <p>Pass the visit</p>
+        </button>
+        <button className="home-tile" type="button" onClick={() => onOpen("ledger")}>
+          <h3>Books</h3>
+          <p>Money in and out</p>
+        </button>
+        <button className="home-tile" type="button" onClick={onRates}>
+          <h3>Rates</h3>
+          <p>What a day costs</p>
         </button>
       </div>
       <button className="text-btn" type="button" onClick={onHome}>
