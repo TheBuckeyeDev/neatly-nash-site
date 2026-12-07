@@ -16,6 +16,7 @@ import {
   type Settings,
   type SpaceId,
 } from "./pricing";
+import { DEFAULT_CONNECTIONS, cleanConnections, connectionProblem, type Connections } from "./connections";
 import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } from "./records";
 
 const STORAGE_KEY = "neatly-nash-daybook";
@@ -49,7 +50,7 @@ export type Visit = {
   condition: ConditionId;
 };
 
-type Shelf = { settings: Settings; jobs: SavedJob[] };
+type Shelf = { settings: Settings; jobs: SavedJob[]; connections: Connections };
 
 type Memory = {
   getItem(key: string): string | null;
@@ -68,6 +69,15 @@ export function openBook(memory: Memory = browserMemory()) {
       shelf.settings = parsed;
       write(memory, shelf);
       return parsed;
+    },
+    saveConnections(value: unknown): Connections | { error: string } {
+      const problem = connectionProblem(value);
+      if (problem) return { error: problem };
+      const connections = cleanConnections(value);
+      const shelf = read(memory);
+      shelf.connections = connections;
+      write(memory, shelf);
+      return connections;
     },
     saveJob(body: unknown, replaceId?: string | null): { job: SavedJob } | { error: string } {
       if (!body || typeof body !== "object") return { error: "The job was empty." };
@@ -162,15 +172,17 @@ export function openBook(memory: Memory = browserMemory()) {
       try {
         parsed = JSON.parse(raw) as unknown;
       } catch {
-        return { error: "That file isn't a Flat book." };
+        return { error: "That file isn't a Daybook file." };
       }
-      if (!parsed || typeof parsed !== "object") return { error: "That file isn't a Flat book." };
-      const body = parsed as { settings?: unknown; jobs?: unknown };
+      if (!parsed || typeof parsed !== "object") return { error: "That file isn't a Daybook file." };
+      const body = parsed as { settings?: unknown; jobs?: unknown; connections?: unknown };
       const settings = parseSettings(body.settings);
       if ("error" in settings) return settings;
       if (!Array.isArray(body.jobs)) return { error: "That file has no jobs." };
       const jobs = body.jobs.filter(isSavedJob).slice(0, 200);
-      write(memory, { settings, jobs });
+      const existing = read(memory);
+      const connections = body.connections === undefined ? existing.connections : cleanConnections(body.connections);
+      write(memory, { settings, jobs, connections });
       return { jobs: jobs.length };
     },
     deleteJob(id: string): boolean {
@@ -208,14 +220,18 @@ function freshSettings(): Settings {
 
 function read(memory: Memory): Shelf {
   const raw = memory.getItem(STORAGE_KEY);
-  if (!raw) return { settings: freshSettings(), jobs: [] };
+  if (!raw) return { settings: freshSettings(), jobs: [], connections: { ...DEFAULT_CONNECTIONS } };
   try {
-    const parsed = JSON.parse(raw) as { settings?: unknown; jobs?: unknown };
+    const parsed = JSON.parse(raw) as { settings?: unknown; jobs?: unknown; connections?: unknown };
     const settings = parseSettings(parsed.settings);
     const jobs = Array.isArray(parsed.jobs) ? parsed.jobs.filter(isSavedJob).map(normalizeJob) : [];
-    return { settings: "error" in settings ? freshSettings() : settings, jobs };
+    return {
+      settings: "error" in settings ? freshSettings() : settings,
+      jobs,
+      connections: cleanConnections(parsed.connections),
+    };
   } catch {
-    return { settings: freshSettings(), jobs: [] };
+    return { settings: freshSettings(), jobs: [], connections: { ...DEFAULT_CONNECTIONS } };
   }
 }
 

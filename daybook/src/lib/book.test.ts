@@ -106,6 +106,26 @@ test("a day rate outside her range is refused", () => {
   assert.equal("error" in saved, true);
 });
 
+test("connections stay with the book, and an older copy does not wipe them", () => {
+  const book = openBook(memory());
+  const saved = book.saveConnections({ payWith: "venmo", venmo: "@neatlynash", clientTool: "dubsado" });
+  assert.equal("error" in saved, false);
+  if ("error" in saved) return;
+  assert.equal(saved.venmo, "neatlynash");
+  assert.equal(saved.clientTool, "dubsado");
+  book.saveJob({ clientName: "Sarah", input });
+  assert.equal(book.load().connections.venmo, "neatlynash");
+
+  const copy = JSON.parse(book.exportJson()) as { connections?: unknown };
+  delete copy.connections;
+  const other = openBook(memory());
+  other.saveConnections({ payWith: "cash", cashTag: "neatly" });
+  const brought = other.importJson(JSON.stringify(copy));
+  assert.equal("jobs" in brought, true);
+  assert.equal(other.load().connections.cashTag, "neatly");
+  assert.equal(other.load().connections.payWith, "cash");
+});
+
 test("a broken book opens with the starter rates", () => {
   const store = memory();
   store.setItem("neatly-nash-daybook", "{");

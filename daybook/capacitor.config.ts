@@ -2,7 +2,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
   appId: "com.neatlynash.daybook",
-  appName: "Flat",
+  appName: "Daybook",
   webDir: "mobile/www",
   ios: {
     contentInset: "automatic",

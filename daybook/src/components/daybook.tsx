@@ -2,6 +2,22 @@
 
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { latestVisit, matchesJob, openBook, type Visit } from "../lib/book";
+import {
+  CLIENT_TOOLS,
+  DEFAULT_CONNECTIONS,
+  PAY_TOOLS,
+  booksCsv,
+  booksMailto,
+  clientBrief,
+  clientHome,
+  deskPicture,
+  googleCalendarUrl,
+  paymentUrl,
+  spokenDate,
+  supplyLinks,
+  suppliesFromLines,
+  type Connections,
+} from "../lib/connections";
 import { icsForQuote, mailtoQuote, smsQuote, type Handoff } from "../lib/handoff";
 import { isNativeApp } from "../lib/native";
 import { framesFromVideo, shrinkPhoto } from "../lib/frames";
@@ -29,7 +45,7 @@ import {
 import { JOB_STATUSES } from "../lib/records";
 
 type Tab = "flat" | "desk";
-type Desk = "book" | "rates";
+type Desk = "book" | "connections" | "rates";
 
 type Job = {
   id: string;
@@ -89,6 +105,7 @@ export function Daybook() {
   const [tab, setTab] = useState<Tab>("flat");
   const [desk, setDesk] = useState<Desk>("book");
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [connections, setConnections] = useState<Connections>(DEFAULT_CONNECTIONS);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [draft, setDraft] = useState<Draft>(starter);
   const [banner, setBanner] = useState("");
@@ -107,9 +124,15 @@ export function Daybook() {
   useEffect(() => {
     const shelf = openBook().load();
     setSettings(shelf.settings);
+    setConnections(shelf.connections);
     setJobs(shelf.jobs);
     setNativeApp(isNativeApp());
   }, []);
+
+  function openConnections() {
+    setTab("desk");
+    setDesk("connections");
+  }
 
   function startFrom(job: Job) {
     if (!job.visit) return;
@@ -232,16 +255,16 @@ export function Daybook() {
             <span className="neatly">neatly</span>
             <span className="nash">nash</span>
           </h1>
-          <p className="brand-mark">Flat</p>
-          {tab === "desk" ? <p className="lede">The book, the rates, and how long the work actually took.</p> : null}
+          <p className="brand-mark">Daybook</p>
+          {tab === "desk" ? <p className="lede">The book, the tools you already use, and the rates.</p> : null}
           <p className="install-hint">
-            {nativeApp ? "Flat is on this phone. The book stays here." : "Add Flat to your home screen to open it like an app."}
+            {nativeApp ? "Daybook is on this phone. The book stays here." : "Add Daybook to your home screen to open it like an app."}
           </p>
         </div>
         <nav className="tabs" aria-label="Sections">
           {(
             [
-              ["flat", "Flat"],
+              ["flat", "Daybook"],
               ["desk", "Desk"],
             ] as const
           ).map(([id, label]) => (
@@ -277,6 +300,8 @@ export function Daybook() {
           onUsePrior={() => {
             if (offerPrior) startFrom(offerPrior);
           }}
+          connections={connections}
+          onOpenConnections={openConnections}
         />
       ) : null}
       {tab === "desk" ? (
@@ -284,6 +309,9 @@ export function Daybook() {
           <div className="chips" role="tablist" aria-label="Desk">
             <button type="button" aria-pressed={desk === "book"} onClick={() => setDesk("book")}>
               The book
+            </button>
+            <button type="button" aria-pressed={desk === "connections"} onClick={() => setDesk("connections")}>
+              Connections
             </button>
             <button type="button" aria-pressed={desk === "rates"} onClick={() => setDesk("rates")}>
               Rates
@@ -294,9 +322,12 @@ export function Daybook() {
               jobs={jobs}
               setJobs={setJobs}
               onQuoteAgain={startFrom}
+              connections={connections}
+              onOpenConnections={openConnections}
               onImported={() => {
                 const shelf = openBook().load();
                 setSettings(shelf.settings);
+                setConnections(shelf.connections);
                 setJobs(shelf.jobs);
                 setBanner("The book is back on this phone.");
               }}
@@ -313,13 +344,23 @@ export function Daybook() {
               }}
             />
           ) : null}
+          {desk === "connections" ? (
+            <ConnectionsPanel
+              connections={connections}
+              jobs={jobs}
+              onSaved={(next) => {
+                setConnections(next);
+                setBanner("Connections saved. A job can open those tools with the price filled in.");
+              }}
+            />
+          ) : null}
           {desk === "rates" && settings ? <RatesPanel settings={settings} setSettings={setSettings} /> : null}
         </div>
       ) : null}
       <nav className="tabbar" aria-label="Sections">
         {(
           [
-            ["flat", "Flat"],
+            ["flat", "Daybook"],
             ["desk", "Desk"],
           ] as const
         ).map(([id, label]) => (
@@ -349,6 +390,8 @@ function QuotePanel({
   savedMark,
   prior,
   onUsePrior,
+  connections,
+  onOpenConnections,
 }: {
   draft: Draft;
   setDraft: Dispatch<SetStateAction<Draft>>;
@@ -365,6 +408,8 @@ function QuotePanel({
   savedMark: string;
   prior: Job | null;
   onUsePrior: () => void;
+  connections: Connections;
+  onOpenConnections: () => void;
 }) {
   const roomsOnly = draft.service === "whole-home" || draft.service === "move-in";
   const fixedVisit = draft.service === "dorm";
@@ -842,6 +887,9 @@ function QuotePanel({
         </div>
         {priced.ok ? (
           <ToolLinks
+            connections={connections}
+            supplies={draft.materials.filter((item) => item.qty > 0).map((item) => ({ name: item.label, qty: item.qty }))}
+            onOpenConnections={onOpenConnections}
             handoff={{
               clientName: draft.clientName.trim(),
               email: draft.email,
@@ -870,15 +918,19 @@ function QuotePanel({
 function JobsPanel({
   jobs,
   setJobs,
+  connections,
   onUsePace,
   onImported,
   onQuoteAgain,
+  onOpenConnections,
 }: {
   jobs: Job[];
   setJobs: Dispatch<SetStateAction<Job[]>>;
+  connections: Connections;
   onUsePace: (factor: number) => void;
   onImported: () => void;
   onQuoteAgain: (job: Job) => void;
+  onOpenConnections: () => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -907,7 +959,7 @@ function JobsPanel({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "flat-book.json";
+    link.download = "daybook.json";
     link.click();
     URL.revokeObjectURL(url);
     setMessage("A copy of the book downloaded. Keep that file somewhere besides this phone.");
@@ -925,6 +977,7 @@ function JobsPanel({
   return (
     <section className="panel jobs">
       <h2>The book</h2>
+      <BookPicture jobs={jobs} />
       <Pace jobs={jobs} onUsePace={onUsePace} />
       <div className="row-actions">
         <button className="secondary" type="button" onClick={downloadBook}>
@@ -1085,6 +1138,9 @@ function JobsPanel({
                   </button>
                 </div>
                 <ToolLinks
+                  connections={connections}
+                  supplies={suppliesFromLines(job.lines).map((item) => ({ name: item.name, qty: item.qty }))}
+                  onOpenConnections={onOpenConnections}
                   handoff={{
                     clientName: job.clientName,
                     email: job.email,
@@ -1105,9 +1161,24 @@ function JobsPanel({
   );
 }
 
-function ToolLinks({ handoff }: { handoff: Handoff }) {
+function ToolLinks({
+  handoff,
+  connections,
+  supplies,
+  onOpenConnections,
+}: {
+  handoff: Handoff;
+  connections: Connections;
+  supplies: { name: string; qty: number }[];
+  onOpenConnections: () => void;
+}) {
   const [message, setMessage] = useState("");
   const file = icsForQuote(handoff);
+  const google = googleCalendarUrl(handoff);
+  const pay = paymentUrl(connections, handoff);
+  const books = booksMailto(connections, handoff);
+  const shops = supplyLinks(supplies);
+  const clientTool = CLIENT_TOOLS.find((tool) => tool.id === connections.clientTool)?.name ?? "HoneyBook";
 
   function downloadCalendar() {
     if (!file) {
@@ -1124,6 +1195,15 @@ function ToolLinks({ handoff }: { handoff: Handoff }) {
     setMessage("Calendar file downloaded. Open it to add the visit.");
   }
 
+  async function copyBrief() {
+    try {
+      await navigator.clipboard.writeText(clientBrief(handoff));
+      setMessage(`Copied. Paste it into a new ${clientTool} project.`);
+    } catch {
+      setMessage("The brief didn't copy. You can still open the tool.");
+    }
+  }
+
   return (
     <div className="tools">
       <div className="row-actions">
@@ -1133,12 +1213,280 @@ function ToolLinks({ handoff }: { handoff: Handoff }) {
         <a className="secondary" href={smsQuote(handoff)}>
           Text
         </a>
+        {google ? (
+          <a className="secondary" href={google} target="_blank" rel="noopener noreferrer">
+            Google Calendar
+          </a>
+        ) : (
+          <button className="secondary" type="button" onClick={() => setMessage("Add a date first. Then it can go on Google Calendar.")}>
+            Google Calendar
+          </button>
+        )}
         <button className="secondary" type="button" onClick={downloadCalendar}>
-          Add to calendar
+          This phone
+        </button>
+        {pay ? (
+          <a className="secondary" href={pay} target="_blank" rel="noopener noreferrer">
+            Request {formatMoney(handoff.totalCents)}
+          </a>
+        ) : (
+          <button className="secondary" type="button" onClick={onOpenConnections}>
+            Connect pay
+          </button>
+        )}
+        {books ? (
+          <a className="secondary" href={books}>
+            Send to the books
+          </a>
+        ) : (
+          <button className="secondary" type="button" onClick={onOpenConnections}>
+            Add bookkeeper
+          </button>
+        )}
+        <a className="secondary" href={clientHome(connections)} target="_blank" rel="noopener noreferrer">
+          Open {clientTool}
+        </a>
+        <button className="secondary" type="button" onClick={() => void copyBrief()}>
+          Copy the brief
         </button>
       </div>
+      {shops.length > 0 ? (
+        <ul className="shops">
+          {shops.map((item) => (
+            <li key={item.name}>
+              <span>
+                {item.name}
+                {item.qty > 1 ? `, ${item.qty}` : ""}
+              </span>
+              <a href={item.containerStore} target="_blank" rel="noopener noreferrer">
+                Container Store
+              </a>
+              <a href={item.amazon} target="_blank" rel="noopener noreferrer">
+                Amazon
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {message ? <p className="empty">{message}</p> : null}
     </div>
+  );
+}
+
+function BookPicture({ jobs }: { jobs: Job[] }) {
+  if (jobs.length === 0) return null;
+  const picture = deskPicture(jobs, todayIso());
+  const waiting = picture.quotedCount > 0;
+  const finishedCents = jobs
+    .filter((job) => job.status === "done" || job.status === "tune_up")
+    .reduce((total, job) => total + job.totalCents, 0);
+  const lead = waiting ? picture.quotedCents : picture.bookedCount > 0 ? picture.bookedCents : finishedCents;
+  return (
+    <div className="picture">
+      <p className="desk-figure">{formatMoney(lead)}</p>
+      <p>
+        {waiting
+          ? `${picture.quotedCount} waiting on a yes.`
+          : picture.bookedCount > 0
+            ? `${picture.bookedCount} booked.`
+            : `${picture.finishedCount} finished.`}
+        {waiting && picture.bookedCount > 0 ? ` ${formatMoney(picture.bookedCents)} is booked.` : ""}
+      </p>
+      {picture.next ? (
+        <p>
+          Next, {picture.next.clientName}, {picture.next.serviceName}, {spokenDate(picture.next.scheduledOn ?? "")}.
+        </p>
+      ) : (
+        <p>No visit on the calendar yet.</p>
+      )}
+    </div>
+  );
+}
+
+function todayIso(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+function ConnectionsPanel({
+  connections,
+  jobs,
+  onSaved,
+}: {
+  connections: Connections;
+  jobs: Job[];
+  onSaved: (connections: Connections) => void;
+}) {
+  const [draft, setDraft] = useState(connections);
+  const [message, setMessage] = useState("");
+  const clientName = CLIENT_TOOLS.find((tool) => tool.id === draft.clientTool)?.name ?? "HoneyBook";
+
+  useEffect(() => {
+    setDraft(connections);
+  }, [connections]);
+
+  function save(event: React.FormEvent) {
+    event.preventDefault();
+    const saved = openBook().saveConnections(draft);
+    if ("error" in saved) {
+      setMessage(saved.error);
+      return;
+    }
+    onSaved(saved);
+    setDraft(saved);
+    setMessage("Saved on this phone.");
+  }
+
+  function downloadBooks() {
+    const blob = new Blob([booksCsv(jobs)], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "daybook-books.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+    setMessage("The books file downloaded. QuickBooks or Wave can open it.");
+  }
+
+  return (
+    <form className="panel rates" onSubmit={save}>
+      <h2>Connections</h2>
+      <p className="lede">
+        Daybook stays where you price the work. These open the other tools with the job already filled in. Nothing signs in, and no password is stored.
+      </p>
+
+      <section className="connect">
+        <h3>Calendar, mail, and text</h3>
+        <p>Ready. Google Calendar, the calendar on this phone, mail, and messages open from a job.</p>
+      </section>
+
+      <section className="connect">
+        <h3>Pay</h3>
+        <p>Venmo and Cash App request the exact total. Stripe and Square open the payment link you already use.</p>
+        <div className="chips" role="group" aria-label="How she pays">
+          {PAY_TOOLS.map((tool) => (
+            <button
+              key={tool.id}
+              type="button"
+              aria-pressed={draft.payWith === tool.id}
+              onClick={() => setDraft({ ...draft, payWith: draft.payWith === tool.id ? "" : tool.id })}
+            >
+              {tool.name}
+            </button>
+          ))}
+        </div>
+        {draft.payWith === "venmo" ? (
+          <label>
+            Venmo username
+            <input
+              value={draft.venmo}
+              onChange={(event) => setDraft({ ...draft, venmo: event.target.value })}
+              placeholder="neatlynash"
+              autoCapitalize="none"
+              autoCorrect="off"
+            />
+          </label>
+        ) : null}
+        {draft.payWith === "cash" ? (
+          <label>
+            Cash App tag
+            <input
+              value={draft.cashTag}
+              onChange={(event) => setDraft({ ...draft, cashTag: event.target.value })}
+              placeholder="neatlynash"
+              autoCapitalize="none"
+              autoCorrect="off"
+            />
+          </label>
+        ) : null}
+        {draft.payWith === "stripe" ? (
+          <label>
+            Stripe payment link
+            <input
+              value={draft.stripeLink}
+              onChange={(event) => setDraft({ ...draft, stripeLink: event.target.value })}
+              placeholder="https://buy.stripe.com/..."
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+            />
+          </label>
+        ) : null}
+        {draft.payWith === "square" ? (
+          <label>
+            Square link
+            <input
+              value={draft.squareLink}
+              onChange={(event) => setDraft({ ...draft, squareLink: event.target.value })}
+              placeholder="https://square.link/..."
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+            />
+          </label>
+        ) : null}
+      </section>
+
+      <section className="connect">
+        <h3>Books</h3>
+        <p>QuickBooks and Wave can open the file. Or send one job to your bookkeeper.</p>
+        <label>
+          Bookkeeper email
+          <input
+            type="email"
+            value={draft.bookkeeperEmail}
+            onChange={(event) => setDraft({ ...draft, bookkeeperEmail: event.target.value })}
+            placeholder="books@example.com"
+            autoComplete="email"
+          />
+        </label>
+        <div className="row-actions">
+          <button className="secondary" type="button" onClick={downloadBooks}>
+            Download the books file
+          </button>
+        </div>
+      </section>
+
+      <section className="connect">
+        <h3>Clients</h3>
+        <p>HoneyBook or Dubsado opens, and the brief is ready to paste into a new project.</p>
+        <div className="chips" role="group" aria-label="Client tool">
+          {CLIENT_TOOLS.map((tool) => (
+            <button
+              key={tool.id}
+              type="button"
+              aria-pressed={draft.clientTool === tool.id}
+              onClick={() => setDraft({ ...draft, clientTool: tool.id, clientUrl: "" })}
+            >
+              {tool.name}
+            </button>
+          ))}
+        </div>
+        <label>
+          {clientName} address
+          <input
+            value={draft.clientUrl}
+            onChange={(event) => setDraft({ ...draft, clientUrl: event.target.value })}
+            placeholder={clientHome({ ...draft, clientUrl: "" })}
+            inputMode="url"
+            autoCapitalize="none"
+            autoCorrect="off"
+          />
+        </label>
+      </section>
+
+      <section className="connect">
+        <h3>Supplies</h3>
+        <p>Ready. Container Store and Amazon open from the bins and labels on a quote.</p>
+      </section>
+
+      {message ? <p className="note">{message}</p> : null}
+      <button className="primary" type="submit">
+        Save connections
+      </button>
+    </form>
   );
 }
 
