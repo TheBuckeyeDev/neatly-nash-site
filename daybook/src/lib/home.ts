@@ -1,10 +1,13 @@
 // The home screen is the business, read from the book. The next step is chosen here.
 
-import type { FeedItem } from "./book";
+import type { BookMessage, FeedItem } from "./book";
 import { sourceLabel, type Person } from "./clients";
 import { googleCalendarUrl, spokenDate } from "./connections";
 import { planDay, type DayAction } from "./day";
+import { invoiceNumber } from "./invoice";
+import { deskPosts, type DeskPost } from "./posts";
 import { formatMoney, SPACES } from "./pricing";
+import { latestThreads } from "./thread";
 
 const WRITTEN = new Set(["instagram", "facebook", "text", "google"]);
 
@@ -44,7 +47,7 @@ export type HomeCommand = {
   invoices: { id: string; name: string; amount: string; detail: string; paid: boolean; text: string }[];
   financing: { id: string; name: string; amount: string; plan: string; text: string } | null;
   estimate: { id: string; name: string; amount: string; from: string; detail: string } | null;
-  marketing: string;
+  posts: DeskPost[];
   social: { name: string; where: string; line: string } | null;
   review: { name: string; line: string; ask: string } | null;
 };
@@ -82,6 +85,7 @@ export function commandCenter(
   clients: readonly Person[],
   today: string,
   feed: readonly FeedItem[] = [],
+  messages: readonly BookMessage[] = [],
 ): HomeCommand {
   const leads = clients.map((person) => ({
     id: person.id,
@@ -153,9 +157,18 @@ export function commandCenter(
       },
     ];
   });
-  const seen = new Set(logged.map((item) => item.clientId).filter((id) => id !== ""));
+  const fromThreads = latestThreads(messages).map((message) => ({
+    id: message.id,
+    clientId: message.clientId,
+    name: message.name,
+    kind: message.kind,
+    line: message.body,
+    reply: `Hi ${firstName(message.name)}, I can help with that. What day works?`,
+  }));
+  const seen = new Set([...fromThreads, ...logged].map((item) => item.clientId).filter((id) => id !== ""));
   const inbox = [
-    ...logged,
+    ...fromThreads,
+    ...logged.filter((item) => !item.clientId || !fromThreads.some((row) => row.clientId === item.clientId)),
     ...clients
       .filter((person) => !person.reached && person.phone.trim() !== "" && !seen.has(person.id))
       .map((person) => {
@@ -192,7 +205,7 @@ export function commandCenter(
         id: job.id,
         name: job.clientName,
         amount,
-        detail: paid ? `Paid ${spokenDate(job.paidOn ?? "")}` : `Due ${when}`,
+        detail: `${invoiceNumber(job.id)} · ${paid ? `Paid ${spokenDate(job.paidOn ?? "")}` : `Due ${when}`}`,
         paid,
         text: `Hi ${firstName(job.clientName)}, the visit is ${amount}, due ${when}.`,
       };
@@ -231,9 +244,6 @@ export function commandCenter(
     : null;
 
   const visit = jobs.find((job) => (job.status === "booked" || job.status === "in_progress") && job.scheduledOn);
-  const marketing = visit
-    ? `A ${visit.town} ${room(visit).toLowerCase() || "home"}. One day.`
-    : "One day in a home. That's the work.";
 
   const posted = clients.find((person) => person.source === "instagram" || person.source === "facebook");
   const social = posted
@@ -249,6 +259,16 @@ export function commandCenter(
     : reviewer && reviewer.notes.trim()
       ? { name: reviewer.name, line: reviewer.notes.trim(), ask }
       : null;
+  const posts = deskPosts({
+    town: visit?.town ?? "",
+    room: visit ? room(visit).toLowerCase() : "",
+    when: visit?.scheduledOn ? spokenDate(visit.scheduledOn) : "",
+    reviewName: review?.name ?? "",
+    reviewLine: review?.line ?? "",
+    offerName: financing?.name ?? "",
+    offerAmount: financing?.amount ?? "",
+    offerRoom: quoted ? room(quoted).toLowerCase() : "",
+  });
 
-  return { next, calendar, inbox, history, invoices, financing, estimate, marketing, social, review };
+  return { next, calendar, inbox, history, invoices, financing, estimate, posts, social, review };
 }

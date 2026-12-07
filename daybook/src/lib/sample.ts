@@ -188,6 +188,43 @@ export function demoShelf(today: string): DemoShelf {
   };
 }
 
+export function demoMessages() {
+  return [
+    {
+      id: "c3333333-3333-4333-8333-333333333301",
+      clientId: DEMO_SAM,
+      name: "Sam Reyes",
+      kind: "text" as const,
+      who: "them" as const,
+      body: "I saw the pantry post. Can you come to Brentwood?",
+      at: "2026-12-06T15:04:00.000Z",
+    },
+    {
+      id: "e5555555-5555-4555-8555-555555555501",
+      clientId: DEMO_DREW,
+      name: "Drew Patel",
+      kind: "call" as const,
+      who: "them" as const,
+      body: "Called about the garage. No day yet.",
+      at: "2026-12-06T18:12:00.000Z",
+    },
+  ];
+}
+
+export function demoWaiting() {
+  return [
+    {
+      id: "c3333333-3333-4333-8333-333333333302",
+      clientId: DEMO_SAM,
+      name: "Sam Reyes",
+      kind: "text" as const,
+      who: "them" as const,
+      body: "Thursday after school is best.",
+      at: "2026-12-07T14:05:00.000Z",
+    },
+  ];
+}
+
 export function untouchedDemo(shelf: { jobs: { id: string }[]; clients: { id: string }[] }): boolean {
   const jobs = shelf.jobs.map((item) => item.id).sort();
   const clients = shelf.clients.map((item) => item.id).sort();

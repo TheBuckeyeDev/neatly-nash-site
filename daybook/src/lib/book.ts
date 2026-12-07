@@ -18,7 +18,7 @@ import {
 } from "./pricing";
 import { cleanPeople, ensurePeople, upsertPerson, type Person } from "./clients";
 import { DEFAULT_CONNECTIONS, cleanConnections, connectionProblem, type Connections } from "./connections";
-import { demoShelf, untouchedDemo } from "./sample";
+import { demoMessages, demoShelf, demoWaiting, untouchedDemo, DEMO_SAM } from "./sample";
 import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } from "./records";
 
 const STORAGE_KEY = "neatly-nash-daybook";
@@ -69,7 +69,26 @@ export type FeedItem = {
 
 const FEED_KINDS = new Set<FeedKind>(["booking", "text", "call", "estimate", "invoice", "review"]);
 
-type Shelf = { settings: Settings; jobs: SavedJob[]; connections: Connections; clients: Person[]; feed: FeedItem[] };
+export type BookMessage = {
+  id: string;
+  clientId: string;
+  name: string;
+  kind: "text" | "call";
+  who: "them" | "her";
+  body: string;
+  at: string;
+};
+
+type Shelf = {
+  settings: Settings;
+  jobs: SavedJob[];
+  connections: Connections;
+  clients: Person[];
+  feed: FeedItem[];
+  messages: BookMessage[];
+  waiting: BookMessage[];
+  posted: string[];
+};
 
 type Memory = {
   getItem(key: string): string | null;
@@ -83,14 +102,40 @@ export function openBook(memory: Memory = browserMemory()) {
     },
     plantDemo(today: string): Shelf {
       if (!memory.getItem(STORAGE_KEY)) {
-        write(memory, { ...demoShelf(today), feed: [] });
+        write(memory, { ...demoShelf(today), feed: [], messages: demoMessages(), waiting: demoWaiting(), posted: [] });
         return read(memory);
       }
       const shelf = read(memory);
       if (untouchedDemo(shelf)) {
         const next = demoShelf(today);
-        write(memory, { ...next, settings: shelf.settings, connections: shelf.connections, feed: shelf.feed });
+        write(memory, {
+          ...next,
+          settings: shelf.settings,
+          connections: shelf.connections,
+          feed: shelf.feed,
+          messages: shelf.messages.length > 0 ? shelf.messages : demoMessages(),
+          waiting:
+            shelf.waiting.length > 0 || shelf.messages.some((message) => message.body.includes("Thursday after school"))
+              ? shelf.waiting
+              : demoWaiting(),
+          posted: shelf.posted,
+        });
+        return read(memory);
       }
+      let planted = false;
+      if (shelf.messages.length === 0 && shelf.clients.some((person) => person.id === DEMO_SAM)) {
+        shelf.messages = demoMessages();
+        planted = true;
+      }
+      if (
+        shelf.waiting.length === 0 &&
+        shelf.clients.some((person) => person.id === DEMO_SAM) &&
+        !shelf.messages.some((message) => message.body.includes("Thursday after school"))
+      ) {
+        shelf.waiting = demoWaiting();
+        planted = true;
+      }
+      if (planted) write(memory, shelf);
       return read(memory);
     },
     saveSettings(value: unknown): Settings | { error: string } {
@@ -162,6 +207,46 @@ export function openBook(memory: Memory = browserMemory()) {
       shelf.feed = [item, ...shelf.feed].slice(0, 40);
       write(memory, shelf);
       return { item };
+    },
+    appendMessage(value: unknown): { message: BookMessage } | { error: string } {
+      if (!value || typeof value !== "object") return { error: "Nothing to keep." };
+      const record = value as Record<string, unknown>;
+      const name = cleanPerson(record.name, 120);
+      const body = cleanPerson(record.body, 2000);
+      const kind = record.kind === "call" ? "call" : record.kind === "text" ? "text" : "";
+      const who = record.who === "her" ? "her" : record.who === "them" ? "them" : "";
+      if (name === "" || body === "" || kind === "" || who === "") return { error: "Add a name first." };
+      const shelf = read(memory);
+      const message: BookMessage = {
+        id: crypto.randomUUID(),
+        clientId: typeof record.clientId === "string" ? record.clientId : "",
+        name,
+        kind,
+        who,
+        body,
+        at: new Date().toISOString(),
+      };
+      shelf.messages = [...shelf.messages, message].slice(-200);
+      write(memory, shelf);
+      return { message };
+    },
+    deliver(): { message: BookMessage } | { error: string } {
+      const shelf = read(memory);
+      const next = shelf.waiting[0];
+      if (!next) return { error: "No new texts." };
+      const message = { ...next, at: new Date().toISOString() };
+      shelf.waiting = shelf.waiting.slice(1);
+      shelf.messages = [...shelf.messages, message].slice(-200);
+      write(memory, shelf);
+      return { message };
+    },
+    markPosted(title: string): { posted: string[] } | { error: string } {
+      const name = title.trim();
+      if (name === "") return { error: "Nothing to post." };
+      const shelf = read(memory);
+      shelf.posted = shelf.posted.includes(name) ? shelf.posted : [...shelf.posted, name].slice(-20);
+      write(memory, shelf);
+      return { posted: shelf.posted };
     },
     saveJob(body: unknown, replaceId?: string | null): { job: SavedJob } | { error: string } {
       if (!body || typeof body !== "object") return { error: "The job was empty." };
@@ -296,7 +381,8 @@ export function openBook(memory: Memory = browserMemory()) {
       const connections = body.connections === undefined ? existing.connections : cleanConnections(body.connections);
       const clients = ensurePeople(cleanPeople(body.clients), jobs);
       const feed = cleanFeed((body as { feed?: unknown }).feed);
-      write(memory, { settings, jobs, connections, clients, feed });
+      const messages = cleanMessages((body as { messages?: unknown }).messages);
+      write(memory, { settings, jobs, connections, clients, feed, messages, waiting: cleanMessages((body as { waiting?: unknown }).waiting), posted: cleanPosted((body as { posted?: unknown }).posted) });
       return { jobs: jobs.length };
     },
     deleteJob(id: string): boolean {
@@ -334,9 +420,9 @@ function freshSettings(): Settings {
 
 function read(memory: Memory): Shelf {
   const raw = memory.getItem(STORAGE_KEY);
-  if (!raw) return { settings: freshSettings(), jobs: [], connections: { ...DEFAULT_CONNECTIONS }, clients: [], feed: [] };
+  if (!raw) return { settings: freshSettings(), jobs: [], connections: { ...DEFAULT_CONNECTIONS }, clients: [], feed: [], messages: [], waiting: [], posted: [] };
   try {
-    const parsed = JSON.parse(raw) as { settings?: unknown; jobs?: unknown; connections?: unknown; clients?: unknown; feed?: unknown };
+    const parsed = JSON.parse(raw) as { settings?: unknown; jobs?: unknown; connections?: unknown; clients?: unknown; feed?: unknown; messages?: unknown; waiting?: unknown; posted?: unknown };
     const settings = parseSettings(parsed.settings);
     const jobs = Array.isArray(parsed.jobs) ? parsed.jobs.filter(isSavedJob).map(normalizeJob) : [];
     return {
@@ -345,9 +431,12 @@ function read(memory: Memory): Shelf {
       connections: cleanConnections(parsed.connections),
       clients: ensurePeople(cleanPeople(parsed.clients), jobs),
       feed: cleanFeed(parsed.feed),
+      messages: cleanMessages(parsed.messages),
+      waiting: cleanMessages(parsed.waiting),
+      posted: cleanPosted(parsed.posted),
     };
   } catch {
-    return { settings: freshSettings(), jobs: [], connections: { ...DEFAULT_CONNECTIONS }, clients: [], feed: [] };
+    return { settings: freshSettings(), jobs: [], connections: { ...DEFAULT_CONNECTIONS }, clients: [], feed: [], messages: [], waiting: [], posted: [] };
   }
 }
 
@@ -433,6 +522,36 @@ function cleanFeed(value: unknown): FeedItem[] {
     });
   }
   return items.slice(0, 40);
+}
+
+function cleanPosted(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === "string" && item.trim() !== "").map((item) => item.trim().slice(0, 80)).slice(-20);
+}
+
+function cleanMessages(value: unknown): BookMessage[] {
+  if (!Array.isArray(value)) return [];
+  const messages: BookMessage[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const body = item as Record<string, unknown>;
+    const id = typeof body.id === "string" && /^[0-9a-f-]{36}$/i.test(body.id) ? body.id : "";
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const text = typeof body.body === "string" ? body.body.trim() : "";
+    const kind = body.kind === "call" || body.kind === "text" ? body.kind : "";
+    const who = body.who === "her" || body.who === "them" ? body.who : "";
+    if (!id || name === "" || text === "" || kind === "" || who === "") continue;
+    messages.push({
+      id,
+      clientId: typeof body.clientId === "string" ? body.clientId : "",
+      name: name.slice(0, 120),
+      kind,
+      who,
+      body: text.slice(0, 2000),
+      at: typeof body.at === "string" ? body.at : "",
+    });
+  }
+  return messages.slice(-200);
 }
 
 function isSavedJob(value: unknown): value is SavedJob {
