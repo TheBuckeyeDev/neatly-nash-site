@@ -85,6 +85,10 @@ export function ThreadScreen({
   onDraft,
   onSend,
   onCall,
+  calling = false,
+  callNote = "",
+  onCallNote,
+  onEnd,
   onHome,
 }: {
   people: { id: string; name: string; phone: string }[];
@@ -95,6 +99,10 @@ export function ThreadScreen({
   onDraft: (value: string) => void;
   onSend: (clientId: string, body: string) => void;
   onCall: (clientId: string) => void;
+  calling?: boolean;
+  callNote?: string;
+  onCallNote?: (value: string) => void;
+  onEnd?: (clientId: string, note: string) => void;
   onHome: () => void;
 }) {
   const person = people.find((item) => item.id === openId) ?? null;
@@ -156,7 +164,21 @@ export function ThreadScreen({
           Send
         </button>
       </form>
-      {person.phone.trim() ? (
+      {calling ? (
+        <form
+          className="call-panel"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onEnd?.(person.id, callNote);
+          }}
+        >
+          <p className="say">On a call with {person.name.split(" ")[0]}.</p>
+          <input aria-label="What they said" value={callNote} onChange={(event) => onCallNote?.(event.target.value)} placeholder="What they said" />
+          <button className="primary" type="submit">
+            End the call
+          </button>
+        </form>
+      ) : person.phone.trim() ? (
         <button className="text-btn" type="button" onClick={() => onCall(person.id)}>
           Call {person.name.split(" ")[0]}
         </button>
@@ -311,7 +333,19 @@ export function ReviewsScreen({
   );
 }
 
-export function PostsScreen({ posts, onCopy, onHome }: { posts: DeskPost[]; onCopy: (body: string) => void; onHome: () => void }) {
+export function PostsScreen({
+  posts,
+  posted,
+  onPost,
+  onCopy,
+  onHome,
+}: {
+  posts: DeskPost[];
+  posted: string[];
+  onPost: (title: string) => void;
+  onCopy: (body: string) => void;
+  onHome: () => void;
+}) {
   return (
     <section className="today">
       <div className="back-row">
@@ -320,15 +354,24 @@ export function PostsScreen({ posts, onCopy, onHome }: { posts: DeskPost[]; onCo
         </button>
       </div>
       <h2>Marketing</h2>
-      {posts.map((post) => (
-        <article key={post.title}>
-          <h3>{post.title}</h3>
-          <p className="say">{post.body}</p>
-          <button className="secondary" type="button" onClick={() => onCopy(post.body)}>
-            Copy
-          </button>
-        </article>
-      ))}
+      {posts.map((post) => {
+        const live = posted.includes(post.title);
+        return (
+          <article key={post.title}>
+            <h3>{post.title}</h3>
+            <p className="say">{post.body}</p>
+            {live ? <p className="note-line">Posted.</p> : null}
+            <div className="row-actions">
+              <button className="primary" type="button" onClick={() => onPost(post.title)} disabled={live}>
+                {live ? "Posted" : "Post it"}
+              </button>
+              <button className="text-btn" type="button" onClick={() => onCopy(post.body)}>
+                Copy
+              </button>
+            </div>
+          </article>
+        );
+      })}
     </section>
   );
 }

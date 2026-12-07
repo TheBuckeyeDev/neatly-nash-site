@@ -210,6 +210,27 @@ test("a text, a call, and a review stay on the book", () => {
   assert.equal(book.remember({ kind: "other", name: "Nina", line: "No." }).error, "That isn't something Home tracks.");
 });
 
+test("a waiting text arrives, and a post is kept", () => {
+  const book = openBook(memory());
+  book.plantDemo("2026-12-07");
+  const before = book.load();
+  assert.equal(before.waiting.length, 1);
+  assert.equal(before.messages.some((message) => message.body.includes("Thursday after school")), false);
+  const delivered = book.deliver();
+  assert.equal("message" in delivered, true);
+  if (!("message" in delivered)) return;
+  assert.match(delivered.message.body, /Thursday after school/);
+  assert.equal(book.load().waiting.length, 0);
+  assert.equal(book.load().messages.some((message) => message.body.includes("Thursday after school")), true);
+  assert.equal("error" in book.deliver(), true);
+  const posted = book.markPosted("This week");
+  assert.equal("posted" in posted, true);
+  if (!("posted" in posted)) return;
+  assert.deepEqual(posted.posted, ["This week"]);
+  book.markPosted("This week");
+  assert.deepEqual(book.load().posted, ["This week"]);
+});
+
 test("a broken book opens with the starter rates", () => {
   const store = memory();
   store.setItem("neatly-nash-daybook", "{");

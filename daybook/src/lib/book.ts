@@ -18,7 +18,7 @@ import {
 } from "./pricing";
 import { cleanPeople, ensurePeople, upsertPerson, type Person } from "./clients";
 import { DEFAULT_CONNECTIONS, cleanConnections, connectionProblem, type Connections } from "./connections";
-import { demoMessages, demoShelf, untouchedDemo, DEMO_SAM } from "./sample";
+import { demoMessages, demoShelf, demoWaiting, untouchedDemo, DEMO_SAM } from "./sample";
 import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } from "./records";
 
 const STORAGE_KEY = "neatly-nash-daybook";
@@ -79,7 +79,16 @@ export type BookMessage = {
   at: string;
 };
 
-type Shelf = { settings: Settings; jobs: SavedJob[]; connections: Connections; clients: Person[]; feed: FeedItem[]; messages: BookMessage[] };
+type Shelf = {
+  settings: Settings;
+  jobs: SavedJob[];
+  connections: Connections;
+  clients: Person[];
+  feed: FeedItem[];
+  messages: BookMessage[];
+  waiting: BookMessage[];
+  posted: string[];
+};
 
 type Memory = {
   getItem(key: string): string | null;
@@ -93,7 +102,7 @@ export function openBook(memory: Memory = browserMemory()) {
     },
     plantDemo(today: string): Shelf {
       if (!memory.getItem(STORAGE_KEY)) {
-        write(memory, { ...demoShelf(today), feed: [], messages: demoMessages() });
+        write(memory, { ...demoShelf(today), feed: [], messages: demoMessages(), waiting: demoWaiting(), posted: [] });
         return read(memory);
       }
       const shelf = read(memory);
@@ -105,13 +114,28 @@ export function openBook(memory: Memory = browserMemory()) {
           connections: shelf.connections,
           feed: shelf.feed,
           messages: shelf.messages.length > 0 ? shelf.messages : demoMessages(),
+          waiting:
+            shelf.waiting.length > 0 || shelf.messages.some((message) => message.body.includes("Thursday after school"))
+              ? shelf.waiting
+              : demoWaiting(),
+          posted: shelf.posted,
         });
         return read(memory);
       }
+      let planted = false;
       if (shelf.messages.length === 0 && shelf.clients.some((person) => person.id === DEMO_SAM)) {
         shelf.messages = demoMessages();
-        write(memory, shelf);
+        planted = true;
       }
+      if (
+        shelf.waiting.length === 0 &&
+        shelf.clients.some((person) => person.id === DEMO_SAM) &&
+        !shelf.messages.some((message) => message.body.includes("Thursday after school"))
+      ) {
+        shelf.waiting = demoWaiting();
+        planted = true;
+      }
+      if (planted) write(memory, shelf);
       return read(memory);
     },
     saveSettings(value: unknown): Settings | { error: string } {
@@ -205,6 +229,24 @@ export function openBook(memory: Memory = browserMemory()) {
       shelf.messages = [...shelf.messages, message].slice(-200);
       write(memory, shelf);
       return { message };
+    },
+    deliver(): { message: BookMessage } | { error: string } {
+      const shelf = read(memory);
+      const next = shelf.waiting[0];
+      if (!next) return { error: "No new texts." };
+      const message = { ...next, at: new Date().toISOString() };
+      shelf.waiting = shelf.waiting.slice(1);
+      shelf.messages = [...shelf.messages, message].slice(-200);
+      write(memory, shelf);
+      return { message };
+    },
+    markPosted(title: string): { posted: string[] } | { error: string } {
+      const name = title.trim();
+      if (name === "") return { error: "Nothing to post." };
+      const shelf = read(memory);
+      shelf.posted = shelf.posted.includes(name) ? shelf.posted : [...shelf.posted, name].slice(-20);
+      write(memory, shelf);
+      return { posted: shelf.posted };
     },
     saveJob(body: unknown, replaceId?: string | null): { job: SavedJob } | { error: string } {
       if (!body || typeof body !== "object") return { error: "The job was empty." };
@@ -340,7 +382,7 @@ export function openBook(memory: Memory = browserMemory()) {
       const clients = ensurePeople(cleanPeople(body.clients), jobs);
       const feed = cleanFeed((body as { feed?: unknown }).feed);
       const messages = cleanMessages((body as { messages?: unknown }).messages);
-      write(memory, { settings, jobs, connections, clients, feed, messages });
+      write(memory, { settings, jobs, connections, clients, feed, messages, waiting: cleanMessages((body as { waiting?: unknown }).waiting), posted: cleanPosted((body as { posted?: unknown }).posted) });
       return { jobs: jobs.length };
     },
     deleteJob(id: string): boolean {
@@ -378,9 +420,9 @@ function freshSettings(): Settings {
 
 function read(memory: Memory): Shelf {
   const raw = memory.getItem(STORAGE_KEY);
-  if (!raw) return { settings: freshSettings(), jobs: [], connections: { ...DEFAULT_CONNECTIONS }, clients: [], feed: [], messages: [] };
+  if (!raw) return { settings: freshSettings(), jobs: [], connections: { ...DEFAULT_CONNECTIONS }, clients: [], feed: [], messages: [], waiting: [], posted: [] };
   try {
-    const parsed = JSON.parse(raw) as { settings?: unknown; jobs?: unknown; connections?: unknown; clients?: unknown; feed?: unknown; messages?: unknown };
+    const parsed = JSON.parse(raw) as { settings?: unknown; jobs?: unknown; connections?: unknown; clients?: unknown; feed?: unknown; messages?: unknown; waiting?: unknown; posted?: unknown };
     const settings = parseSettings(parsed.settings);
     const jobs = Array.isArray(parsed.jobs) ? parsed.jobs.filter(isSavedJob).map(normalizeJob) : [];
     return {
@@ -390,9 +432,11 @@ function read(memory: Memory): Shelf {
       clients: ensurePeople(cleanPeople(parsed.clients), jobs),
       feed: cleanFeed(parsed.feed),
       messages: cleanMessages(parsed.messages),
+      waiting: cleanMessages(parsed.waiting),
+      posted: cleanPosted(parsed.posted),
     };
   } catch {
-    return { settings: freshSettings(), jobs: [], connections: { ...DEFAULT_CONNECTIONS }, clients: [], feed: [], messages: [] };
+    return { settings: freshSettings(), jobs: [], connections: { ...DEFAULT_CONNECTIONS }, clients: [], feed: [], messages: [], waiting: [], posted: [] };
   }
 }
 
@@ -478,6 +522,11 @@ function cleanFeed(value: unknown): FeedItem[] {
     });
   }
   return items.slice(0, 40);
+}
+
+function cleanPosted(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === "string" && item.trim() !== "").map((item) => item.trim().slice(0, 80)).slice(-20);
 }
 
 function cleanMessages(value: unknown): BookMessage[] {

@@ -211,6 +211,20 @@ export function demoMessages() {
   ];
 }
 
+export function demoWaiting() {
+  return [
+    {
+      id: "c3333333-3333-4333-8333-333333333302",
+      clientId: DEMO_SAM,
+      name: "Sam Reyes",
+      kind: "text" as const,
+      who: "them" as const,
+      body: "Thursday after school is best.",
+      at: "2026-12-07T14:05:00.000Z",
+    },
+  ];
+}
+
 export function untouchedDemo(shelf: { jobs: { id: string }[]; clients: { id: string }[] }): boolean {
   const jobs = shelf.jobs.map((item) => item.id).sort();
   const clients = shelf.clients.map((item) => item.id).sort();

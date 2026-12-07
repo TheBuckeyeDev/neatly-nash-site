@@ -288,9 +288,26 @@ button.brand {
   border-radius: 22px;
   padding: 16px;
 }
-.home-next .say { font-size: 1.45rem; }
-.home-next .primary { margin-top: 12px; }
-.home-board { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.home-next .say { font-size: 1.2rem; }
+.home-next .primary { margin-top: 8px; }
+.home-board { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.home-tile {
+  min-height: 88px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.home-tile h3 { margin: 0 0 4px; font-size: 1rem; }
+.home-tile p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+.home-tile:active { transform: translateY(1px); }
+.call-panel { margin-top: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); }
+.call-panel .say { margin-top: 0; }
 .home-board h3 { margin: 0 0 4px; font-size: 1.05rem; }
 .home-row {
   display: flex;
