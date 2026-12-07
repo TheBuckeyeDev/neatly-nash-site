@@ -637,6 +637,30 @@ textarea { min-height: 96px; resize: vertical; }
 
 .bin-head { color: var(--muted); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; }
 
+.run { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.run .note-line { margin-top: 4px; }
+.run-list { margin: 10px 0 8px; padding: 0; list-style: none; counter-reset: run; font-variant-numeric: lining-nums tabular-nums; }
+.run-item {
+  counter-increment: run;
+  display: grid;
+  grid-template-columns: 1.6em minmax(0, 1fr) auto 84px;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.run-item::before { content: counter(run) "."; color: var(--tan-eyebrow); }
+.run-check { display: flex; gap: 8px; align-items: center; }
+.run-check input { width: auto; margin: 0; }
+.run-item.bought .run-check span { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--tan); }
+.run-item .stepper { gap: 4px; }
+.run-item .stepper button { width: 30px; height: 30px; }
+.run-item .stepper strong { font-family: var(--font-body); font-weight: 500; font-size: 1rem; min-width: 1.4em; }
+.run-qty { min-width: 98px; text-align: center; color: var(--muted); }
+.run-cost { text-align: right; }
+.run-spent input { padding: 6px 8px; text-align: right; }
+.run-add { display: block; margin: 4px 0 8px; }
+
 .icon {
   border: 0;
   background: transparent;
