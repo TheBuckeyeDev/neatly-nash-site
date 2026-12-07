@@ -115,6 +115,7 @@ export function ThreadScreen({
   onEnd,
   onHome,
   onBack,
+  onPhotos,
 }: {
   people: { id: string; name: string; phone: string }[];
   messages: ThreadMessage[];
@@ -132,6 +133,7 @@ export function ThreadScreen({
   onEnd?: (clientId: string, note: string) => void;
   onHome: () => void;
   onBack: () => void;
+  onPhotos?: (clientId: string) => void;
 }) {
   const person = people.find((item) => item.id === openId) ?? null;
   const thread = person ? threadFor(messages, person.id) : [];
@@ -212,6 +214,11 @@ export function ThreadScreen({
       ) : person.phone.trim() ? (
         <button className="text-btn" type="button" onClick={() => onCall(person.id)}>
           Call {person.name.split(" ")[0]}
+        </button>
+      ) : null}
+      {onPhotos ? (
+        <button className="text-btn" type="button" onClick={() => onPhotos(person.id)}>
+          Add their photos
         </button>
       ) : null}
       {callUrl(person.phone) ? (
