@@ -676,7 +676,7 @@ textarea { min-height: 96px; resize: vertical; }
 .run-check input { width: 22px; height: 22px; margin: 0; flex: none; }
 .run-item.bought .run-check span { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--tan); }
 .run-item .stepper { gap: 4px; }
-.run-item .stepper button { width: 40px; height: 40px; }
+.run-item .stepper button { width: 44px; height: 44px; }
 .run-item .stepper strong { font-family: var(--font-body); font-weight: 500; font-size: 1rem; min-width: 1.4em; }
 .run-qty { min-width: 44px; text-align: center; color: var(--muted); }
 .run-cost { text-align: right; }
@@ -751,7 +751,7 @@ label.file-btn input { display: none; }
 .shots { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
 .shots figure { position: relative; margin: 0; }
 .shots img { width: 84px; height: 84px; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); }
-.shots .icon { position: absolute; top: 2px; right: 2px; background: var(--card); border-radius: 999px; width: 24px; height: 24px; }
+.shots .icon { position: absolute; top: 0; right: 0; width: 44px; height: 44px; border-radius: 999px; background: radial-gradient(circle, var(--card) 0 13px, transparent 14px); }
 
 .primary { background: var(--bark); color: var(--paper); }
 .primary:hover { background: #4f3419; }
@@ -893,6 +893,7 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
 @media (max-width: 800px) {
   .rates-save { bottom: calc(67px + env(safe-area-inset-bottom)); padding-bottom: 12px; }
 }
+.job-remove { display: flex; justify-content: flex-end; margin-top: 28px; padding-top: 6px; border-top: 1px solid var(--line); }
 .backup { margin-top: 18px; padding-top: 6px; border-top: 1px solid var(--line); }
 
 .banner { margin-bottom: 10px; animation: banner-in 200ms ease-out; }
@@ -999,6 +1000,17 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
   .material > :nth-child(3) { grid-area: cost; }
   .material > :nth-child(4) { grid-area: total; justify-self: end; }
   .material > :nth-child(5) { grid-area: remove; align-self: start; }
+  .run-item {
+    grid-template-columns: 1.6em minmax(0, 1fr) auto;
+    grid-template-areas: "num item item" "num qty cost";
+    row-gap: 4px;
+    padding: 10px 0;
+  }
+  .run-item::before { grid-area: num; align-self: start; line-height: 44px; }
+  .run-item > :nth-child(1) { grid-area: item; }
+  .run-item > :nth-child(2) { grid-area: qty; justify-self: start; }
+  .run-item > :nth-child(3) { grid-area: cost; justify-self: end; }
+  .run-qty { min-width: 0; text-align: left; }
 }
 
 .app.gate { padding-bottom: 48px; }

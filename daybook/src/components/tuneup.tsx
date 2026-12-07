@@ -9,7 +9,7 @@ export function TuneUpCard({
   settings,
   today,
   taken,
-  onSaveName,
+  onAddName,
   onSent,
   onClose,
 }: {
@@ -17,12 +17,11 @@ export function TuneUpCard({
   settings: Settings;
   today: string;
   taken: string[];
-  onSaveName: (name: string) => string | null;
+  onAddName: () => void;
   onSent: (kind: "text" | "mail", body: string, on: string, cents: number) => void;
   onClose: () => void;
 }) {
   const [on, setOn] = useState("");
-  const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const card = useRef<HTMLElement>(null);
   const result = useMemo(() => tuneUpOffer(job, settings, { today, taken, on }), [job, settings, today, taken, on]);
@@ -130,22 +129,14 @@ export function TuneUpCard({
           {!primary ? <p className="note-line">Add a phone or an email for {first} to send it.</p> : null}
         </>
       ) : (
-        <form
-          className="day-act"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const problem = onSaveName(name);
-            setMessage(problem ?? "");
-          }}
-        >
-          <label>
-            Your business name, so the offer is from you
-            <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="organization" required />
-          </label>
-          <button className="primary" type="submit">
-            Use it
-          </button>
-        </form>
+        <>
+          <p className="note-line">Clients see your business name on the offer. Save it in Rates and settings, and I'll bring you back here.</p>
+          <div className="row-actions">
+            <button className="primary" type="button" onClick={onAddName}>
+              Add your business name
+            </button>
+          </div>
+        </>
       )}
       {message ? <p className="empty">{message}</p> : null}
       <button className="text-btn" type="button" onClick={onClose}>
