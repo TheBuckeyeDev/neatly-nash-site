@@ -7,7 +7,6 @@ import {
   BIN_AMAZON,
   BIN_STORE,
   CLIENT_TOOLS,
-  DEFAULT_CONNECTIONS,
   PAY_TOOLS,
   booksCsv,
   booksMailto,
@@ -25,8 +24,8 @@ import {
 } from "../lib/connections";
 import { planDay, type DayAction, type DayCard } from "../lib/day";
 import { icsForQuote, mailtoQuote, smsHello, smsQuote, type Handoff } from "../lib/handoff";
-import { isNativeApp } from "../lib/native";
 import { framesFromVideo, shrinkPhoto } from "../lib/frames";
+import { demoShelf, utcToday } from "../lib/sample";
 import { applyMaterialAdjust, findSource, readNote, type NoteFill } from "../lib/note";
 import {
   CONDITIONS,
@@ -50,7 +49,7 @@ import {
 } from "../lib/pricing";
 import { JOB_STATUSES } from "../lib/records";
 
-type Tab = "flat" | "people" | "desk";
+export type Tab = "flat" | "people" | "desk";
 type Face = "today" | "quote";
 type Desk = "hub" | "book" | "connections" | "rates";
 
@@ -135,21 +134,20 @@ const starter: Draft = {
   ownedCreditCents: 0,
 };
 
-export function Daybook() {
-  const [tab, setTab] = useState<Tab>("flat");
+export function Daybook({ initialTab = "flat" }: { initialTab?: Tab }) {
+  const [seed] = useState(() => demoShelf(utcToday()));
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [face, setFace] = useState<Face>("today");
-  const [ready, setReady] = useState(false);
   const [modelOn, setModelOn] = useState(false);
   const [desk, setDesk] = useState<Desk>("hub");
-  const [settings, setSettings] = useState<Settings | null>(null);
-  const [connections, setConnections] = useState<Connections>(DEFAULT_CONNECTIONS);
-  const [jobs, setJobs] = useState<Job[]>([]);
-  const [clients, setClients] = useState<Person[]>([]);
+  const [settings, setSettings] = useState<Settings>(seed.settings);
+  const [connections, setConnections] = useState<Connections>(seed.connections);
+  const [jobs, setJobs] = useState<Job[]>(seed.jobs);
+  const [clients, setClients] = useState<Person[]>(seed.clients);
   const [openPerson, setOpenPerson] = useState<string | null>(null);
   const [addingClient, setAddingClient] = useState(false);
   const [draft, setDraft] = useState<Draft>(starter);
   const [banner, setBanner] = useState("");
-  const [nativeApp, setNativeApp] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedMark, setSavedMark] = useState("");
   const [openQuote, setOpenQuote] = useState<{ id: string; name: string } | null>(null);
@@ -162,13 +160,11 @@ export function Daybook() {
   }, [draft, savedMark]);
 
   useEffect(() => {
-    const shelf = openBook().load();
+    const shelf = openBook().plantDemo(utcToday());
     setSettings(shelf.settings);
     setConnections(shelf.connections);
     setJobs(shelf.jobs);
     setClients(shelf.clients);
-    setNativeApp(isNativeApp());
-    setReady(true);
   }, []);
 
   useEffect(() => {
@@ -210,7 +206,9 @@ export function Daybook() {
   }
 
   function refreshBook() {
-    const shelf = openBook().load();
+    const shelf = openBook().plantDemo(utcToday());
+    setSettings(shelf.settings);
+    setConnections(shelf.connections);
     setJobs(shelf.jobs);
     setClients(shelf.clients);
   }
@@ -255,6 +253,12 @@ export function Daybook() {
     if (id === "desk") setTab("desk");
     else if (id === "people") showClients();
     else showToday();
+  }
+
+  function sectionHref(id: (typeof sections)[number][0]) {
+    if (id === "people") return "/?tab=clients";
+    if (id === "desk") return "/?tab=business";
+    return "/";
   }
 
   function showToday() {
@@ -424,31 +428,32 @@ export function Daybook() {
   return (
     <main className="app">
       <header className="top">
-        <div>
-          <h1 className="brand">
-            <span className="neatly">neatly</span>
-            <span className="nash">nash</span>
-          </h1>
-          <p className="brand-mark">Daybook</p>
-          {tab === "desk" ? <p className="lede">The book, the tools you already use, and the rates.</p> : null}
-          <p className="install-hint">
-            {nativeApp ? "Daybook is on this phone. The book stays here." : "Add Daybook to your home screen to open it like an app."}
-          </p>
-        </div>
+        <h1 className="brand">
+          <span className="mark" aria-hidden="true">DB</span>
+          <span className="word">Daybook</span>
+        </h1>
         <nav className="tabs" aria-label="Sections">
           {sections.map(([id, label]) => (
-            <button key={id} type="button" aria-selected={sectionOn(id)} onClick={() => pickSection(id)}>
+            <a
+              key={id}
+              href={sectionHref(id)}
+              aria-selected={sectionOn(id)}
+              onClick={(event) => {
+                event.preventDefault();
+                pickSection(id);
+              }}
+            >
               {label}
               {id === "people" && clients.length > 0 ? ` ${clients.length}` : ""}
               {id === "desk" && jobs.length > 0 ? ` ${jobs.length}` : ""}
-            </button>
+            </a>
           ))}
         </nav>
       </header>
 
       {banner ? <p className="banner">{banner}</p> : null}
 
-      {tab === "flat" && ready && face === "today" ? (
+      {tab === "flat" && face === "today" ? (
         <Today
           jobs={jobs}
           clients={clients}
@@ -459,7 +464,7 @@ export function Daybook() {
           onResult={setBanner}
         />
       ) : null}
-      {tab === "flat" && ready && face === "quote" ? (
+      {tab === "flat" && face === "quote" ? (
         <QuotePanel
           onToday={showToday}
           modelOn={modelOn}
@@ -485,7 +490,7 @@ export function Daybook() {
           }}
         />
       ) : null}
-      {tab === "people" && ready ? (
+      {tab === "people" ? (
         <Clients
           clients={clients}
           jobs={jobs}
@@ -559,15 +564,6 @@ export function Daybook() {
           {desk === "rates" && settings ? <RatesPanel settings={settings} setSettings={setSettings} /> : null}
         </div>
       ) : null}
-      <nav className="tabbar" aria-label="Sections">
-        {sections.map(([id, label]) => (
-          <button key={id} type="button" aria-selected={sectionOn(id)} onClick={() => pickSection(id)}>
-            {label}
-            {id === "people" && clients.length > 0 ? ` ${clients.length}` : ""}
-            {id === "desk" && jobs.length > 0 ? ` ${jobs.length}` : ""}
-          </button>
-        ))}
-      </nav>
     </main>
   );
 }
@@ -2578,7 +2574,7 @@ function ConnectionsPanel({
             <input
               value={draft.venmo}
               onChange={(event) => setDraft({ ...draft, venmo: event.target.value })}
-              placeholder="neatlynash"
+              placeholder="yourname"
               autoCapitalize="none"
               autoCorrect="off"
             />
@@ -2590,7 +2586,7 @@ function ConnectionsPanel({
             <input
               value={draft.cashTag}
               onChange={(event) => setDraft({ ...draft, cashTag: event.target.value })}
-              placeholder="neatlynash"
+              placeholder="yourname"
               autoCapitalize="none"
               autoCorrect="off"
             />

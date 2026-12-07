@@ -1,7 +1,14 @@
-import { Daybook } from "../components/daybook";
+import { Daybook, type Tab } from "../components/daybook";
 
 export const dynamic = "force-dynamic";
 
-export default function Page() {
-  return <Daybook />;
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const raw = Array.isArray(params.tab) ? params.tab[0] : params.tab;
+  const initialTab: Tab = raw === "clients" ? "people" : raw === "business" ? "desk" : "flat";
+  return <Daybook initialTab={initialTab} />;
 }
