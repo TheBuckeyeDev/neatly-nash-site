@@ -30,11 +30,19 @@ export function parsePhotos(value: unknown): { images: string[] } | { error: str
   return { images };
 }
 
+/** What the model is told a picture is. A video is four moments of one room, not four rooms. */
+export function pictureCue(fromVideo: boolean): string {
+  return fromVideo
+    ? "These photos are four moments from one video of a single space. Name that one room and how full it is. Do not treat each moment as a different room."
+    : "The photos are the space. Name the room and how full it is from what you can see.";
+}
+
 export async function readWithModel(
   note: string,
   images: readonly string[],
   towns: readonly string[],
   local: NoteFill,
+  fromVideo = false,
 ): Promise<NoteFill | null> {
   const url = modelUrl();
   const key = process.env.DAYBOOK_AI_KEY;
@@ -48,7 +56,7 @@ export async function readWithModel(
     images.length === 0
       ? text
       : [
-          { type: "text", text: `${text}\n\nThe photos are the space. Name the room and how full it is from what you can see.` },
+          { type: "text", text: `${text}\n\n${pictureCue(fromVideo)}` },
           ...images.map((image) => ({ type: "image_url", image_url: { url: image } })),
         ];
   try {

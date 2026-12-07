@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { openBook } from "../lib/book";
+import { latestVisit, matchesJob, openBook, type Visit } from "../lib/book";
 import { icsForQuote, mailtoQuote, smsQuote, type Handoff } from "../lib/handoff";
 import { isNativeApp } from "../lib/native";
+import { framesFromVideo, shrinkPhoto } from "../lib/frames";
 import { applyMaterialAdjust, readNote, type NoteFill } from "../lib/note";
 import {
   CONDITIONS,
@@ -49,6 +50,7 @@ type Job = {
   notes: string;
   laborDays?: number;
   actualDays?: number | null;
+  visit?: Visit;
 };
 
 type Draft = {
@@ -109,7 +111,34 @@ export function Daybook() {
     setNativeApp(isNativeApp());
   }, []);
 
+  function startFrom(job: Job) {
+    if (!job.visit) return;
+    holdSuggestion.current = true;
+    setMaterialsCustom(false);
+    const visit = job.visit;
+    setDraft((current) => ({
+      ...current,
+      clientName: job.clientName,
+      phone: job.phone,
+      email: job.email,
+      town: job.town,
+      service: visit.service,
+      spaceIds: visit.spaceIds.length > 0 ? visit.spaceIds : defaultSpaces(visit.service),
+      rooms: visit.rooms,
+      condition: visit.condition,
+      scheduledOn: "",
+      notes: "",
+      ownedCreditCents: 0,
+    }));
+    setOpenQuote(null);
+    setSavedMark("");
+    setBanner("");
+    setTab("flat");
+  }
+
   const rates = settings ?? { ...DEFAULT_SETTINGS, materialCosts: { ...DEFAULT_SETTINGS.materialCosts } };
+  const prior = latestVisit(jobs, draft.clientName, openQuote?.id ?? null);
+  const offerPrior = prior && !sameVisit(draft, prior) ? prior : null;
   const input = useMemo(() => toInput(draft), [draft]);
   const priced = useMemo(() => priceQuote(input, rates), [input, rates]);
   const suggestion = useMemo(
@@ -244,6 +273,10 @@ export function Daybook() {
           onApplyNote={applyNote}
           promise={clientPromise(rates)}
           savedMark={savedMark}
+          prior={offerPrior}
+          onUsePrior={() => {
+            if (offerPrior) startFrom(offerPrior);
+          }}
         />
       ) : null}
       {tab === "desk" ? (
@@ -260,6 +293,7 @@ export function Daybook() {
             <JobsPanel
               jobs={jobs}
               setJobs={setJobs}
+              onQuoteAgain={startFrom}
               onImported={() => {
                 const shelf = openBook().load();
                 setSettings(shelf.settings);
@@ -313,6 +347,8 @@ function QuotePanel({
   onApplyNote,
   promise,
   savedMark,
+  prior,
+  onUsePrior,
 }: {
   draft: Draft;
   setDraft: Dispatch<SetStateAction<Draft>>;
@@ -327,12 +363,16 @@ function QuotePanel({
   onApplyNote: (fill: NoteFill) => void;
   promise: string;
   savedMark: string;
+  prior: Job | null;
+  onUsePrior: () => void;
 }) {
   const roomsOnly = draft.service === "whole-home" || draft.service === "move-in";
   const fixedVisit = draft.service === "dorm";
   const pickingSpaces = !roomsOnly && !fixedVisit;
   const canSave = priced.ok && draft.clientName.trim() !== "" && !saving && quoteMark(draft) !== savedMark;
   const [note, setNote] = useState("");
+  const [shots, setShots] = useState<string[]>([]);
+  const [fromVideo, setFromVideo] = useState(false);
   const [reading, setReading] = useState(false);
   const [understood, setUnderstood] = useState("");
   const [noteSource, setNoteSource] = useState<"note" | "model" | "">("");
@@ -381,14 +421,46 @@ function QuotePanel({
     await navigator.clipboard.writeText(lines.join("\n"));
   }
 
+  async function addPhotos(list: FileList | null) {
+    if (!list || list.length === 0) return;
+    setUnderstood("");
+    try {
+      const next: string[] = [];
+      for (const file of Array.from(list)) {
+        if (shots.length + next.length >= 4) break;
+        next.push(await shrinkPhoto(file));
+      }
+      setFromVideo(false);
+      setShots((current) => [...current, ...next].slice(0, 4));
+    } catch (error) {
+      setUnderstood(error instanceof Error ? error.message : "That photo didn't load.");
+    }
+  }
+
+  async function addVideo(list: FileList | null) {
+    const file = list?.[0];
+    if (!file) return;
+    setReading(true);
+    setUnderstood("");
+    try {
+      const frames = await framesFromVideo(file);
+      setFromVideo(true);
+      setShots(frames);
+    } catch (error) {
+      setUnderstood(error instanceof Error ? error.message : "That video didn't open.");
+    } finally {
+      setReading(false);
+    }
+  }
+
   async function readTheNote() {
     const trimmed = note.trim();
-    if (trimmed === "") {
-      setUnderstood("Paste what she sent.");
+    if (trimmed === "" && shots.length === 0) {
+      setUnderstood("Add a photo, a short video, or paste what she sent.");
       setNoteSource("");
       return;
     }
-    if (isNativeApp()) {
+    if (shots.length === 0 && isNativeApp()) {
       const fill = readNote(trimmed, towns);
       onApplyNote(fill);
       setUnderstood(fill.understood);
@@ -400,13 +472,18 @@ function QuotePanel({
       let fill: NoteFill;
       let source: "note" | "model" = "note";
       try {
-        const result = await sendJson<{ fill: NoteFill; source: "note" | "model" }>("/api/read", { note: trimmed });
+        const result = await sendJson<{ fill: NoteFill; source: "note" | "model" }>("/api/read", {
+          note: trimmed,
+          photos: shots,
+          fromVideo,
+        });
         fill = result.fill;
         source = result.source;
       } catch (error) {
-        if (!(error instanceof TypeError)) throw error;
+        if (!(error instanceof TypeError) || shots.length > 0) throw error;
         fill = readNote(trimmed, towns);
       }
+      if (fill.spaceIds?.some((id) => !FIRST_SPACES.includes(id))) setAllSpaces(true);
       onApplyNote(fill);
       setUnderstood(fill.understood);
       setNoteSource(source);
@@ -497,6 +574,22 @@ function QuotePanel({
         ))}
       </div>
 
+      {prior?.visit ? (
+        <p className="prior">
+          Last time, {visitPhrase(prior)}.{" "}
+          <button
+            className="text-btn"
+            type="button"
+            onClick={() => {
+              if (prior.visit?.spaceIds.some((id) => !FIRST_SPACES.includes(id))) setAllSpaces(true);
+              onUsePrior();
+            }}
+          >
+            Start from that
+          </button>
+        </p>
+      ) : null}
+
       <div className="commit">
         <label className="name-line">
           <span className="sr">Her name</span>
@@ -529,7 +622,64 @@ function QuotePanel({
       </details>
 
       <details className="fold">
-        <summary>Paste what she sent</summary>
+        <summary>A photo, a video, or a note</summary>
+        <p className="empty">
+          A photo or a video under two minutes names the room and how full it is. The price still uses your rates.
+        </p>
+        <div className="row-actions">
+          <label className="secondary file-btn">
+            Take a photo
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={(event) => {
+                void addPhotos(event.target.files);
+                event.target.value = "";
+              }}
+            />
+          </label>
+          <label className="secondary file-btn">
+            Choose a photo
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={(event) => {
+                void addPhotos(event.target.files);
+                event.target.value = "";
+              }}
+            />
+          </label>
+          <label className="secondary file-btn">
+            Choose a video
+            <input
+              type="file"
+              accept="video/*"
+              onChange={(event) => {
+                void addVideo(event.target.files);
+                event.target.value = "";
+              }}
+            />
+          </label>
+        </div>
+        {shots.length > 0 ? (
+          <div className="shots">
+            {shots.map((shot, index) => (
+              <figure key={`${index}-${shot.slice(-12)}`}>
+                <img src={shot} alt={fromVideo ? `Moment ${index + 1} from the video` : `Photo ${index + 1}`} />
+                <button
+                  type="button"
+                  className="icon"
+                  aria-label={`Remove ${fromVideo ? "moment" : "photo"} ${index + 1}`}
+                  onClick={() => setShots((current) => current.filter((_, item) => item !== index))}
+                >
+                  ×
+                </button>
+              </figure>
+            ))}
+          </div>
+        ) : null}
         <textarea
           value={note}
           onChange={(event) => setNote(event.target.value)}
@@ -538,13 +688,17 @@ function QuotePanel({
         />
         <div className="row-actions">
           <button className="secondary" type="button" disabled={reading} onClick={() => void readTheNote()}>
-            {reading ? "Reading…" : "Read it"}
+            {reading ? "Reading…" : shots.length > 0 ? "Estimate" : "Read it"}
           </button>
         </div>
         {understood ? <p className="note">{understood}</p> : null}
-        {noteSource === "model" ? <p className="empty">Read by the model. The price still uses your rates.</p> : null}
+        {noteSource === "model" ? (
+          <p className="empty">
+            {fromVideo ? "Estimated from the video." : shots.length > 0 ? "Estimated from the photo." : "Read by the model."} The
+            price still uses your rates.
+          </p>
+        ) : null}
         {noteSource === "note" ? <p className="empty">Read from the note. Nothing was sent out.</p> : null}
-        
       </details>
 
       <details className="fold">
@@ -718,15 +872,19 @@ function JobsPanel({
   setJobs,
   onUsePace,
   onImported,
+  onQuoteAgain,
 }: {
   jobs: Job[];
   setJobs: Dispatch<SetStateAction<Job[]>>;
   onUsePace: (factor: number) => void;
   onImported: () => void;
+  onQuoteAgain: (job: Job) => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const [query, setQuery] = useState("");
   const newest = jobs[0]?.id ?? null;
+  const shown = jobs.filter((job) => matchesJob(job, query));
 
   useEffect(() => {
     if (newest) setOpen(newest);
@@ -800,9 +958,19 @@ function JobsPanel({
           </span>
         ))}
       </div>
+      <label className="find">
+        <span className="sr">Find a job</span>
+        <input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Sarah, pantry, Franklin"
+          aria-label="Find a job"
+        />
+      </label>
       {message ? <p className="warn">{message}</p> : null}
       {jobs.length === 0 ? <p className="empty">No jobs yet. A quote you save lands here, with the price frozen.</p> : null}
-      {jobs.map((job) => {
+      {shown.length === 0 && jobs.length > 0 ? <p className="empty">Nothing in the book matches that.</p> : null}
+      {shown.map((job) => {
         const expanded = open === job.id;
         return (
           <article className="job" key={job.id}>
@@ -814,6 +982,12 @@ function JobsPanel({
                   {job.town ? ` · ${job.town}` : ""}
                   {job.scheduledOn ? ` · ${job.scheduledOn}` : ""}
                 </p>
+                {typeof job.laborDays === "number" ? (
+                  <p>
+                    Quoted {formatDays(job.laborDays)}
+                    {typeof job.actualDays === "number" ? ` · took ${formatDays(job.actualDays)}` : ""}
+                  </p>
+                ) : null}
               </span>
               <strong>{formatMoney(job.laborCents)}</strong>
             </button>
@@ -872,6 +1046,19 @@ function JobsPanel({
                     }}
                   />
                 </label>
+                {job.lines.length > 0 ? (
+                  <details className="fold">
+                    <summary>How the number was made</summary>
+                    <ul className="lines">
+                      {job.lines.map((line) => (
+                        <li key={`${line.label}-${line.detail}`}>
+                          <strong>{line.label}</strong>
+                          {line.detail ? ` — ${line.detail}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : null}
                 {job.spoken.length > 0 ? (
                   <ol className="spoken">
                     {job.spoken.map((line) => (
@@ -888,6 +1075,11 @@ function JobsPanel({
                   >
                     Copy what to say
                   </button>
+                  {job.visit ? (
+                    <button className="secondary" type="button" onClick={() => onQuoteAgain(job)}>
+                      Quote her again
+                    </button>
+                  ) : null}
                   <button className="secondary" type="button" onClick={() => void remove(job)}>
                     Remove
                   </button>
@@ -1131,6 +1323,36 @@ function changeMaterialQty(
         ? current.materials.filter((_, i) => i !== index)
         : current.materials.map((line, i) => (i === index ? { ...line, qty } : line)),
   }));
+}
+
+function sameVisit(draft: Draft, job: Job): boolean {
+  const visit = job.visit;
+  if (!visit) return false;
+  return (
+    draft.service === visit.service &&
+    draft.condition === visit.condition &&
+    draft.rooms === visit.rooms &&
+    draft.spaceIds.join(",") === visit.spaceIds.join(",") &&
+    draft.town.trim().toLowerCase() === job.town.trim().toLowerCase()
+  );
+}
+
+function visitPhrase(job: Job): string {
+  const visit = job.visit;
+  if (!visit) return job.serviceName;
+  const where =
+    visit.service === "whole-home" || visit.service === "move-in"
+      ? `${visit.rooms} rooms`
+      : visit.service === "dorm"
+        ? "the dorm"
+        : visit.spaceIds
+            .map((id) => {
+              const space = SPACES.find((item) => item.id === id);
+              return space ? (space.id === "kitchen" ? "Kitchen" : space.name) : id;
+            })
+            .join(", ") || job.serviceName;
+  const fullness = CONDITIONS.find((condition) => condition.id === visit.condition)?.name.toLowerCase() ?? "";
+  return `${where}, ${fullness}, ${formatMoney(job.laborCents)}`;
 }
 
 function quoteMark(draft: Draft): string {
