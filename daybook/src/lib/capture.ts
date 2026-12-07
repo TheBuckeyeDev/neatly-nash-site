@@ -7,6 +7,7 @@ import {
   CONDITIONS,
   SPACES,
   defaultSpaces,
+  formatDays,
   formatMoney,
   paceFor,
   priceQuote,
@@ -153,21 +154,28 @@ export function rangeLine(draft: Pick<DraftRange, "lowCents" | "highCents">): st
   return `${formatMoney(draft.lowCents)} to ${formatMoney(draft.highCents)}`;
 }
 
+/** The range with supplies and travel beside it, the way every price is written: "$600 to $900 + about $90 supplies". */
+export function rangePrice(draft: Pick<DraftRange, "lowCents" | "highCents" | "materialsCents" | "travelCents">): string {
+  return [
+    rangeLine(draft),
+    ...(draft.materialsCents > 0 ? [`about ${formatMoney(draft.materialsCents)} supplies`] : []),
+    ...(draft.travelCents > 0 ? [`${formatMoney(draft.travelCents)} travel`] : []),
+  ].join(" + ");
+}
+
 /** The days behind the range, so the rate is obvious. Not a number a model wrote. */
 export function rangeBasis(draft: DraftRange): string {
   const from = draft.paced ? "From your rates and your pace." : "From your rates.";
-  return `${trim(draft.lowDays)} to ${trim(draft.highDays)} days × ${formatMoney(draft.dayRateCents)}. ${from}`;
+  return `${formatDays(draft.lowDays).replace(/ days?$/, "")} to ${formatDays(draft.highDays)} at your day rate, ${formatMoney(draft.dayRateCents)}. ${from}`;
 }
 
 /** The text she can send: a range, said as a range, firm only after she sees it. */
 export function rangeText(name: string, draft: DraftRange, settings: Pick<Settings, "binMarkupBps">): string {
   const first = name.trim().split(/\s+/)[0] || "there";
   const materials =
-    draft.materialsCents > 0
-      ? ` Materials are about ${formatMoney(draft.materialsCents)}${settings.binMarkupBps === 0 ? ", at cost" : ""}.`
-      : "";
-  const travel = draft.travelCents > 0 ? ` Travel is ${formatMoney(draft.travelCents)}.` : "";
-  return `Hi ${first}, from your photos, the ${draft.room} looks like about ${rangeLine(draft)}.${materials}${travel} It's firm after I see it.`;
+    draft.materialsCents > 0 ? ` + about ${formatMoney(draft.materialsCents)} supplies${settings.binMarkupBps === 0 ? " at cost" : ""}` : "";
+  const travel = draft.travelCents > 0 ? ` + ${formatMoney(draft.travelCents)} travel` : "";
+  return `Hi ${first}, from your photos, the ${draft.room} looks like about ${rangeLine(draft)}${materials}${travel}. It's firm after I see it.`;
 }
 
 /** The scope the on-site estimate starts from. The fullness stays what the read saw. */
@@ -338,10 +346,6 @@ function roomName(service: ServiceId, spaceIds: readonly SpaceId[], rooms: numbe
 
 function roundUp(cents: number, step: number): number {
   return step > 1 ? Math.ceil(cents / step - 1e-9) * step : cents;
-}
-
-function trim(value: number): string {
-  return String(Math.round(value * 100) / 100);
 }
 
 function digits(value: string): string {

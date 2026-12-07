@@ -680,13 +680,14 @@ export function formatMoney(cents: number): string {
   return `${sign}$${body}.${String(remainder).padStart(2, "0")}`;
 }
 
+const QUARTERS = ["", "¼", "½", "¾"];
+
+/** Quarter days, always as fractions: "¾ day", "1 day", "1¾ days". */
 export function formatDays(days: number): string {
-  if (days === 0.25) return "a quarter day";
-  if (days === 0.5) return "half a day";
-  if (days === 0.75) return "three quarters of a day";
-  if (days === 1) return "1 day";
-  if (Number.isInteger(days)) return `${days} days`;
-  return `${trimNumber(days)} days`;
+  const quarters = Math.max(0, Math.round(days * 4));
+  const whole = Math.floor(quarters / 4);
+  const number = `${whole > 0 ? whole : ""}${QUARTERS[quarters % 4]}` || "0";
+  return quarters <= 4 ? `${number} day` : `${number} days`;
 }
 
 function trimNumber(value: number): string {

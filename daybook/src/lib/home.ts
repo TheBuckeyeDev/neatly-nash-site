@@ -9,7 +9,8 @@ import { invoiceNumber } from "./invoice";
 import { deskPosts, type DeskPost } from "./posts";
 import { formatMoney, SPACES } from "./pricing";
 import { latestThreads } from "./thread";
-import { RANGE_LABEL, isOpen, rangeLine, type Request } from "./capture";
+import { RANGE_LABEL, isOpen, rangePrice, type Request } from "./capture";
+import { bookTotals, owedCents, owedLine, workCents } from "./money";
 
 const WRITTEN = new Set(["instagram", "facebook", "text", "google"]);
 
@@ -33,6 +34,10 @@ export type HomeJob = {
   visit?: { spaceIds: string[] };
   depositOn?: string | null;
   nudge?: boolean;
+  invoiceNo?: number | null;
+  laborCents?: number;
+  materialsCents?: number;
+  travelCents?: number;
 };
 
 export type HomeNext = {
@@ -114,6 +119,7 @@ export function commandCenter(
   feed: readonly FeedItem[] = [],
   messages: readonly BookMessage[] = [],
   requests: readonly Request[] = [],
+  business = "",
 ): HomeCommand {
   const leads = clients.map((person) => ({
     id: person.id,
@@ -140,7 +146,9 @@ export function commandCenter(
               : plan.next.action === "price"
                 ? `Price a room for ${plan.next.clientName}.`
                 : plan.next.action === "pay"
-                  ? `${plan.next.clientName} still owes ${formatMoney(plan.next.cents)}.`
+                  ? nextJob
+                    ? owedLine(nextJob)
+                    : `${plan.next.clientName} still owes ${formatMoney(plan.next.cents)}.`
                   : plan.next.action === "book"
                     ? `Book a day for ${plan.next.clientName}.`
                     : plan.next.label || `Next is ${plan.next.clientName}.`,
@@ -180,14 +188,14 @@ export function commandCenter(
         clientId: person?.id ?? null,
         name: person?.name ?? "Not tied to a client yet",
         line: request.draft ? `${capital(request.draft.room)} from ${sent}.` : request.understood || `From ${sent}.`,
-        range: request.draft ? `About ${rangeLine(request.draft)}` : "",
+        range: request.draft ? `About ${rangePrice(request.draft)}` : "",
         label: RANGE_LABEL,
       };
     });
   const shown = next?.clientId ? requests.find((request) => isOpen(request) && request.draft && request.clientId === next.clientId) : undefined;
   const sender = clients.find((person) => person.id === shown?.clientId);
   if (next && shown?.draft && sender) {
-    next.why = `From ${firstName(sender.name)}'s photos, the ${shown.draft.room} is about ${rangeLine(shown.draft)}. Confirm at the walkthrough.`;
+    next.why = `From ${firstName(sender.name)}'s photos, the ${shown.draft.room} is about ${rangePrice(shown.draft)}. Confirm at the walkthrough.`;
   }
 
   const calendar = jobs
@@ -258,12 +266,12 @@ export function commandCenter(
     .map((job) => {
       const paid = Boolean(job.paidOn);
       const when = job.scheduledOn ? spokenDate(job.scheduledOn) : "the visit";
-      const amount = formatMoney(job.totalCents);
+      const amount = formatMoney(paid ? job.totalCents : owedCents(job));
       return {
         id: job.id,
         name: job.clientName,
         amount,
-        detail: `${invoiceNumber(job.id)} · ${paid ? `Paid ${spokenDate(job.paidOn ?? "")}` : `Due ${when}`}`,
+        detail: `${invoiceNumber(job.invoiceNo, business)} · ${paid ? `Paid ${spokenDate(job.paidOn ?? "")}` : `Due ${when}`}`,
         paid,
         text: `Hi ${firstName(job.clientName)}, the visit is ${amount}, due ${when}.`,
       };
@@ -323,11 +331,7 @@ export function commandCenter(
     offerRoom: quoted ? room(quoted).toLowerCase() : "",
   });
 
-  const owed = invoices.filter((row) => !row.paid).reduce((sum, row) => {
-    const job = jobs.find((item) => item.id === row.id);
-    return sum + (job?.totalCents ?? 0);
-  }, 0);
-  const due = formatMoney(owed);
+  const due = bookTotals(jobs).line;
   const named = new Set(jobs.map((job) => job.clientId).filter((id): id is string => Boolean(id)));
   const people: HomeRecord[] = clients
     .filter((person) => !named.has(person.id) && !jobs.some((job) => job.clientName === person.name))
@@ -347,7 +351,7 @@ export function commandCenter(
         id: job.id,
         name: job.clientName,
         line: [stage(job), job.scheduledOn ? visitWhen(job) : room(job) || job.town].filter(Boolean).join(" · "),
-        money: formatMoney(job.totalCents),
+        money: formatMoney(workCents(job)),
         place: recordPlace(job),
         openId: recordPlace(job) === "thread" ? job.clientId || job.id : job.id,
       })),

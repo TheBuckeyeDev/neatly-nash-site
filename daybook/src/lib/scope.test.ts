@@ -55,13 +55,14 @@ test("the hourly figure is the day rate over an 8-hour day", () => {
   assert.equal(hourlyCents(rates(), 10), 6000);
 });
 
-test("the days line reads the days priceQuote made, at her rate", () => {
-  assert.equal(daysLine({ laborDays: 1.25, laborCents: 75000 }, rates()), "1.25 days × $600 · $75 an hour");
-  assert.equal(daysLine({ laborDays: 1, laborCents: 60000 }, rates()), "1 day × $600 · $75 an hour");
-  assert.equal(
-    daysLine({ laborDays: 1.25, laborCents: 77500 }, rates({ dayRateCents: 61000 })),
-    "1.25 days × $610, rounded up · $76.25 an hour",
-  );
+test("the days line says her day rate, then the hours in her own days", () => {
+  assert.deepEqual(daysLine({ laborDays: 1.25, laborCents: 75000 }, rates()), ["Your day rate, $600", "About 10 hours, 1¼ of your days"]);
+  assert.deepEqual(daysLine({ laborDays: 1, laborCents: 60000 }, rates()), ["Your day rate, $600", "About 8 hours, one of your days"]);
+  assert.deepEqual(daysLine({ laborDays: 1.75, laborCents: 105000 }, rates()), ["Your day rate, $600", "About 14 hours, 1¾ of your days"]);
+  assert.deepEqual(daysLine({ laborDays: 1.25, laborCents: 77500 }, rates({ dayRateCents: 61000 })), [
+    "Your day rate, $610, rounded up",
+    "About 10 hours, 1¼ of your days",
+  ]);
 });
 
 test("a sure photo names the room and keeps the fullness", () => {
@@ -195,7 +196,7 @@ test("the hourly figure uses the hours in her day, and editing it sets the day r
   assert.equal(hourlyCents(rates({ hoursPerDay: 7.5, dayRateCents: 60000 })), 8000);
   assert.equal(dayRateFromHourly(8000, 8), 64000);
   assert.equal(dayRateFromHourly(9000, 6), 54000);
-  assert.equal(daysLine({ laborDays: 1.25, laborCents: 75000 }, rates({ hoursPerDay: 6 })), "1.25 days × $600 · $100 an hour");
+  assert.equal(daysLine({ laborDays: 1.25, laborCents: 75000 }, rates({ hoursPerDay: 6 }))[1], "About 7½ hours, 1¼ of your days");
 });
 
 test("hours in her day change the hourly figure, never the price", () => {

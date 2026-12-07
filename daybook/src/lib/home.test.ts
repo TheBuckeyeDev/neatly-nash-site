@@ -27,7 +27,7 @@ test("home is the business, and the next step is still Maya", () => {
   assert.equal(desk.posts.length, 3);
   assert.match(desk.posts[0]?.body ?? "", /Franklin pantry/);
   assert.match(desk.posts[2]?.body ?? "", /Jordan Hale/);
-  assert.match(desk.invoices.find((row) => row.name === "Maya Ellis")?.detail ?? "", /DB-/);
+  assert.match(desk.invoices.find((row) => row.name === "Maya Ellis")?.detail ?? "", /SL-/);
   assert.equal(desk.social?.name, "Sam Reyes");
   assert.match(desk.social?.line ?? "", /pantry post/);
 });

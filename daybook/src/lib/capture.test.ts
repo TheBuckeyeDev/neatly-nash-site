@@ -33,10 +33,10 @@ test("a typical pantry from photos is a range from her rates, never one price", 
   assert.equal(draft.materialsCents, 9000);
   assert.equal(draft.travelCents, 0);
   assert.equal(draft.room, "pantry");
-  assert.equal(rangeBasis(draft), "1 to 1.5 days × $600. From your rates.");
+  assert.equal(rangeBasis(draft), "1 to 1½ days at your day rate, $600. From your rates.");
   assert.equal(
     rangeText("Sam Reyes", draft, DEFAULT_SETTINGS),
-    "Hi Sam, from your photos, the pantry looks like about $600 to $900. Materials are about $90, at cost. It's firm after I see it.",
+    "Hi Sam, from your photos, the pantry looks like about $600 to $900 + about $90 supplies at cost. It's firm after I see it.",
   );
   assert.equal("totalCents" in draft, false);
 });
@@ -82,7 +82,7 @@ test("a capped dorm still comes back as a range inside the cap", () => {
 test("travel shows when the client is outside her towns", () => {
   const draft = range(draftRange({ service: "reset", spaceIds: ["closet"], condition: "typical", understood: "" }, DEFAULT_SETTINGS, "Murfreesboro"));
   assert.equal(draft.travelCents, 7500);
-  assert.match(rangeText("Lee", draft, DEFAULT_SETTINGS), /Travel is \$75\./);
+  assert.match(rangeText("Lee", draft, DEFAULT_SETTINGS), /\+ \$75 travel\./);
 });
 
 test("an unsure photo waits for her to tap the room", () => {
@@ -172,7 +172,7 @@ test("a request lands on the client's record and Home, with no job and no open d
   assert.equal(desk.due, plain.due);
   assert.equal(desk.drafts.length, 1);
   assert.equal(desk.drafts[0]?.name, "Sam Reyes");
-  assert.equal(desk.drafts[0]?.range, "About $600 to $900");
+  assert.equal(desk.drafts[0]?.range, "About $600 to $900 + about $90 supplies");
   assert.equal(desk.drafts[0]?.label, RANGE_LABEL);
   assert.equal(desk.drafts[0]?.line, "Pantry from 1 photo.");
   assert.equal(desk.next?.action, plain.next?.action);
@@ -187,7 +187,7 @@ test("Home's next card says the range when it is about that client, and keeps it
   ]);
   const desk = commandCenter([], sam, "2026-12-07", [], [], requests);
   assert.equal(desk.next?.action, "call");
-  assert.equal(desk.next?.why, "From Sam's photos, the pantry is about $600 to $900. Confirm at the walkthrough.");
+  assert.equal(desk.next?.why, "From Sam's photos, the pantry is about $600 to $900 + about $90 supplies. Confirm at the walkthrough.");
 });
 
 test("saving with no confirmed person files it as captured, and only her tap ties it", () => {

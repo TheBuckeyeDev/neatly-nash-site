@@ -17,6 +17,7 @@ import {
   type SpaceId,
 } from "./pricing";
 import type { NoteFill } from "./note";
+import { timeLine } from "./money";
 
 export const TASKS = [
   { id: "sort", name: "Sort" },
@@ -224,12 +225,11 @@ export function dayRateFromHourly(hourly: number, hoursPerDay = HOURS_PER_DAY): 
   return Math.round(hourly * hoursPerDay);
 }
 
-/** "1.25 days × $600 · $75 an hour." The days come from priceQuote, the hour from her day rate. */
-export function daysLine(quote: Pick<Quote, "laborDays" | "laborCents">, settings: DayRate): string {
-  const days = Math.round(quote.laborDays * 100) / 100;
-  const unit = days === 1 ? "day" : "days";
+/** Two lines in her words: "Your day rate, $600" and "About 10 hours, 1¼ of your days". */
+export function daysLine(quote: Pick<Quote, "laborDays" | "laborCents">, settings: DayRate): [string, string] {
   const rounded = quote.laborCents > Math.round(quote.laborDays * settings.dayRateCents) ? ", rounded up" : "";
-  return `${days} ${unit} × ${formatMoney(settings.dayRateCents)}${rounded} · ${formatMoney(hourlyCents(settings))} an hour`;
+  const time = timeLine(quote.laborDays, settings.hoursPerDay ?? HOURS_PER_DAY);
+  return [`Your day rate, ${formatMoney(settings.dayRateCents)}${rounded}`, `${time.charAt(0).toUpperCase()}${time.slice(1)}`];
 }
 
 export const DONATE_LINE = `+${DONATE_DAYS} day for what leaves.`;

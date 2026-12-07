@@ -100,6 +100,7 @@ import {
 } from "../lib/pricing";
 import { JOB_STATUSES } from "../lib/records";
 import { longDate } from "../lib/tuneup";
+import { bookTotals, extrasLine, owedCents, owedLine, priceLine, workCents } from "../lib/money";
 
 export type Tab = "home" | "flat" | "people" | "desk";
 type Face = "today" | "quote";
@@ -1401,8 +1402,8 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           posted={posted}
           who={who?.name ?? ""}
           report={{
-            open: formatMoney(board.openCents),
-            lines: board.people.map((person) => `${person.name} ${formatMoney(person.cents)}`),
+            open: bookTotals(jobs).line,
+            lines: crew.length > 1 ? ["Everyone's work"] : [],
           }}
           onSwitch={() => signAs(null)}
           onName={clientBusinessName(settings.businessName) ? undefined : openRates}
@@ -1603,7 +1604,7 @@ function Today({
         : plan.next.action === "calendar"
           ? `Put ${plan.next.clientName} on the calendar.`
           : plan.next.action === "pay"
-            ? `${plan.next.clientName} still owes ${formatMoney(plan.next.cents)}.`
+            ? owedLine(jobs.find((job) => job.id === plan.next?.id) ?? { clientName: plan.next.clientName, status: "done", totalCents: plan.next.cents })
             : plan.next.when !== "No date"
               ? `Next is ${plan.next.clientName}.`
               : "No day picked yet.";
@@ -1733,7 +1734,7 @@ function Today({
     <section className="today">
       <h2>Today</h2>
       <p className="say">{glance}</p>
-      {plan.owedCents > 0 && plan.next?.action !== "pay" ? <p className="say say-next">Still owed {formatMoney(plan.owedCents)}.</p> : null}
+      {plan.owedCents > 0 && plan.next?.action !== "pay" ? <p className="say say-next">{bookTotals(jobs).line}.</p> : null}
       {plan.next ? row(plan.next, true) : null}
       {plan.waiting.length > 0 ? <h3 className="today-wait">Also</h3> : null}
       {plan.waiting.map((card) => row(card, false))}
@@ -1806,7 +1807,10 @@ function DayRow({
           {card.when === "No date" ? "" : ` · ${card.when}`}
         </p>
       </div>
-      <strong className="money">{formatMoney(job.totalCents)}</strong>
+      <span className="money-cell">
+        <strong className="money">{formatMoney(card.action === "pay" ? owedCents(job) : workCents(job))}</strong>
+        {card.action === "pay" && job.depositOn ? <small>deposit {formatMoney(job.totalCents - owedCents(job))} in</small> : extrasLine(job) ? <small>{extrasLine(job)}</small> : null}
+      </span>
       {card.action === "calendar" && calendarHref ? (
         <div className="day-act one">
           <a className="primary" href={calendarHref} target="_blank" rel="noopener noreferrer" onClick={() => onAct(job, "calendar")}>
@@ -2420,6 +2424,7 @@ function QuotePanel({
       <p className="figure" aria-live="polite">
         {priced.ok ? formatMoney(priced.quote.laborCents) : "—"}
       </p>
+      {priced.ok && extrasLine(priced.quote) ? <p className="note-line figure-extras">{extrasLine(priced.quote)}</p> : null}
       {priced.ok ? (
         priced.quote.paceNote && !draft.tasks ? (
           <div className="say-block">
@@ -2498,9 +2503,15 @@ function QuotePanel({
           ) : read?.offer.includes("donate") ? (
             <p className="note-line">A lot leaving? Donate adds a quarter day.</p>
           ) : null}
-          <p className="note-line">
-            {priced.ok ? daysLine(priced.quote, rates) : draft.spaceIds.length === 0 ? "The price waits for a room." : priced.error}
-          </p>
+          {priced.ok ? (
+            daysLine(priced.quote, rates).map((line) => (
+              <p className="note-line" key={line}>
+                {line}
+              </p>
+            ))
+          ) : (
+            <p className="note-line">{draft.spaceIds.length === 0 ? "The price waits for a room." : priced.error}</p>
+          )}
           {priced.ok && priced.quote.paceNote ? <p className="note-line">{priced.quote.paceNote}</p> : null}
         </section>
       ) : null}
@@ -3055,7 +3066,7 @@ function Clients({
               {STAGE[job.status] ?? job.status}
               {job.scheduledOn ? ` · ${spokenDate(job.scheduledOn)}` : ""}
             </p>
-            <strong>{formatMoney(job.totalCents)}</strong>
+            <strong>{priceLine(job)}</strong>
           </article>
         ))}
         {requests.some((request) => request.clientId === open.person.id && !(isOpen(request) && request.draft)) ? (
@@ -3082,7 +3093,7 @@ function Clients({
   return (
     <section className="today">
       <h2>Clients</h2>
-      <p className="say">{book.count === 0 ? "No one is in the book yet." : `${book.count} in the book. ${formatMoney(book.openCents)} open.`}</p>
+      <p className="say">{book.count === 0 ? "No one is in the book yet." : `${book.count} in the book. ${bookTotals(jobs).line}.`}</p>
       <div className="door-row" role="group" aria-label="Stages">
         {book.stages.filter((item) => item.count > 0 || stage === item.id).map((item) => (
           <button key={item.id} type="button" aria-pressed={stage === item.id} onClick={() => setStage(stage === item.id ? "" : item.id)}>
@@ -3103,7 +3114,11 @@ function Clients({
               {[sourceLabel(row.person.source), row.person.town, row.next].filter(Boolean).join(" · ")}
             </p>
           </span>
-          {row.owedCents > 0 ? <strong>{formatMoney(row.owedCents)}</strong> : row.openCents > 0 ? <strong>{formatMoney(row.openCents)}</strong> : null}
+          {(() => {
+            const open = row.jobs.filter((job) => !job.paidOn && job.status !== "lead");
+            const cents = open.reduce((sum, job) => sum + (job.status === "done" ? owedCents(job) : job.totalCents), 0);
+            return cents > 0 ? <strong>{formatMoney(cents)}</strong> : null;
+          })()}
         </button>
       ))}
       <button className="primary today-new" type="button" onClick={() => onAdding(true)}>
@@ -3328,6 +3343,7 @@ function JobsPanel({
   return (
     <section className="panel jobs">
       <h2>Bookings</h2>
+      <p className="say">{bookTotals(jobs).line}.</p>
       <BookPicture jobs={jobs} />
       <Pace jobs={jobs} onUsePace={onUsePace} />
       <div className="pipeline">
@@ -3368,13 +3384,12 @@ function JobsPanel({
                   </p>
                 ) : null}
               </span>
-              <strong>{formatMoney(job.laborCents)}</strong>
+              <strong>{formatMoney(workCents(job))}</strong>
             </button>
             {expanded ? (
               <div>
                 <p>
-                  Materials {formatMoney(job.materialsCents)} · Travel {formatMoney(job.travelCents)} · Client pays{" "}
-                  {formatMoney(job.totalCents)}
+                  {priceLine(job)}. {owedLine(job)}
                 </p>
                 <div className="grid two" style={{ marginTop: 12 }}>
                   <label>
@@ -3659,22 +3674,8 @@ function ToolLinks({
 function BookPicture({ jobs }: { jobs: Job[] }) {
   if (jobs.length === 0) return null;
   const picture = deskPicture(jobs, todayIso());
-  const waiting = picture.quotedCount > 0;
-  const finishedCents = jobs
-    .filter((job) => job.status === "done" || job.status === "tune_up")
-    .reduce((total, job) => total + job.totalCents, 0);
-  const lead = waiting ? picture.quotedCents : picture.bookedCount > 0 ? picture.bookedCents : finishedCents;
   return (
     <div className="picture">
-      <p className="desk-figure">{formatMoney(lead)}</p>
-      <p>
-        {waiting
-          ? `${picture.quotedCount} waiting on a yes.`
-          : picture.bookedCount > 0
-            ? `${picture.bookedCount} booked.`
-            : `${picture.finishedCount} finished.`}
-        {waiting && picture.bookedCount > 0 ? ` ${formatMoney(picture.bookedCents)} is booked.` : ""}
-      </p>
       {picture.next ? (
         <p>
           Next, {picture.next.clientName}, {picture.next.serviceName}, {spokenDate(picture.next.scheduledOn ?? "")}.

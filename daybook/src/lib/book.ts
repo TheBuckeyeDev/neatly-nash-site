@@ -26,6 +26,7 @@ import { demoCrew, demoExpenses, demoMessages, demoShelf, demoWaiting, untouched
 import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } from "./records";
 import { cleanClock, clocksInOrder } from "./when";
 import { cleanRequests, newRequest, type Request, type RequestStatus } from "./capture";
+import { FIRST_INVOICE, numberInvoices } from "./invoice";
 
 const STORAGE_KEY = "neatly-nash-daybook";
 
@@ -59,6 +60,7 @@ export type SavedJob = {
   sentAt?: string | null;
   nudgedAt?: string | null;
   run?: ProductRun;
+  invoiceNo?: number | null;
 };
 
 export type Visit = {
@@ -106,6 +108,7 @@ type Shelf = {
   expenses: Expense[];
   requests: Request[];
   signedIn: string | null;
+  invoiceSeq: number;
 };
 
 type Memory = {
@@ -345,6 +348,7 @@ export function openBook(memory: Memory = browserMemory()) {
         onCalendar: previous?.onCalendar === true,
         paidOn: previous?.paidOn ?? null,
         depositOn: previous?.depositOn ?? null,
+        invoiceNo: previous?.invoiceNo ?? null,
         visit: {
           service: input.service,
           spaceIds: input.spaceIds,
@@ -468,6 +472,7 @@ export function openBook(memory: Memory = browserMemory()) {
         expenses: cleanExpenses((body as { expenses?: unknown }).expenses),
         requests: cleanRequests((body as { requests?: unknown }).requests),
         signedIn: cleanMember((body as { signedIn?: unknown }).signedIn),
+        invoiceSeq: Math.max(existing.invoiceSeq, cleanSeq((body as { invoiceSeq?: unknown }).invoiceSeq)),
       });
       return { jobs: jobs.length };
     },
@@ -606,10 +611,13 @@ function read(memory: Memory): Shelf {
       expenses?: unknown;
       requests?: unknown;
       signedIn?: unknown;
+      invoiceSeq?: unknown;
     };
     const settings = parseSettings(parsed.settings);
-    const jobs = Array.isArray(parsed.jobs) ? parsed.jobs.filter(isSavedJob).map(normalizeJob) : [];
-    return {
+    const saved = Array.isArray(parsed.jobs) ? parsed.jobs.filter(isSavedJob).map(normalizeJob) : [];
+    const numbered = numberInvoices(saved, cleanSeq(parsed.invoiceSeq));
+    const jobs = numbered.jobs;
+    const shelf: Shelf = {
       settings: "error" in settings ? freshSettings() : settings,
       jobs,
       connections: cleanConnections(parsed.connections),
@@ -622,7 +630,10 @@ function read(memory: Memory): Shelf {
       expenses: cleanExpenses(parsed.expenses),
       requests: cleanRequests(parsed.requests),
       signedIn: cleanMember(parsed.signedIn),
+      invoiceSeq: numbered.seq,
     };
+    if (numbered.changed) write(memory, shelf);
+    return shelf;
   } catch {
     return emptyShelf();
   }
@@ -642,11 +653,17 @@ function emptyShelf(): Shelf {
     expenses: [],
     requests: [],
     signedIn: null,
+    invoiceSeq: FIRST_INVOICE,
   };
 }
 
-function write(memory: Memory, shelf: Shelf) {
-  memory.setItem(STORAGE_KEY, JSON.stringify(shelf));
+function cleanSeq(value: unknown): number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 0;
+}
+
+function write(memory: Memory, shelf: Omit<Shelf, "invoiceSeq"> & { invoiceSeq?: number }) {
+  const numbered = numberInvoices(shelf.jobs, shelf.invoiceSeq ?? 0);
+  memory.setItem(STORAGE_KEY, JSON.stringify({ ...shelf, jobs: numbered.jobs, invoiceSeq: numbered.seq }));
 }
 
 function cleanQuarterDays(value: unknown): number | null | { error: string } {
@@ -687,7 +704,8 @@ function normalizeJob(job: SavedJob): SavedJob {
   const sentAt = cleanStamp(job.sentAt);
   const nudgedAt = cleanStamp(job.nudgedAt);
   const run = cleanRun(job.run);
-  const rest: SavedJob = { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt, run };
+  const invoiceNo = typeof job.invoiceNo === "number" && Number.isInteger(job.invoiceNo) && job.invoiceNo > 0 ? job.invoiceNo : null;
+  const rest: SavedJob = { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt, run, invoiceNo };
   if (!visit) delete rest.visit;
   if (!visit && !clientId) delete rest.clientId;
   if (!run) delete rest.run;

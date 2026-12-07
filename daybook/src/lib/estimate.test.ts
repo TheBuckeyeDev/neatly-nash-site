@@ -112,7 +112,8 @@ test("the client estimate carries one number, one add-on, the terms, and the dep
   const estimate = clientEstimate({ job, settings: rates(), jobs: [], today, payUrl: "https://venmo.com/?amount=600" });
   assert.equal(estimate.business, "Neatly Nash");
   assert.equal(estimate.madeFor, "Made for Sam Reyes");
-  assert.equal(estimate.total, "$1,290");
+  assert.equal(estimate.total, "$1,200");
+  assert.deepEqual(estimate.breakdown, ["+ about $90 supplies, at cost, no markup"]);
   assert.equal(estimate.terms, "Half holds the day. Good for 14 days.");
   assert.equal(estimate.deposit, "$645");
   assert.equal(estimate.goodThrough, "Dec 21");
@@ -123,7 +124,7 @@ test("the client estimate carries one number, one add-on, the terms, and the dep
 
   const lines = estimateLines(estimate);
   assert.equal(lines[0], "Hi Sam, here's your estimate from Neatly Nash.");
-  assert.ok(lines.includes("The total is $1,290."));
+  assert.ok(lines.includes("The price is $1,200, plus about $90 supplies, at cost, no markup."));
   assert.equal(lines.filter((line) => /\$\d/.test(line)).length, 2);
   assert.doesNotMatch(lines.join(" "), /\bAI\b|model/i);
 });

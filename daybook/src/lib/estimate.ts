@@ -244,9 +244,8 @@ export function clientEstimate(args: {
   const deposit = depositCents(job.totalCents);
   const materials = job.lines.find((line) => line.label === "Materials")?.detail ?? "";
   const breakdown = [
-    `Labor ${formatMoney(job.laborCents)}`,
-    ...(job.materialsCents > 0 ? [`Materials about ${formatMoney(job.materialsCents)}${materials ? `, ${materials}` : ""}`] : []),
-    ...(job.travelCents > 0 ? [`Travel ${formatMoney(job.travelCents)}`] : []),
+    ...(job.materialsCents > 0 ? [`+ about ${formatMoney(job.materialsCents)} supplies${materials ? `, ${materials}` : ""}`] : []),
+    ...(job.travelCents > 0 ? [`+ ${formatMoney(job.travelCents)} travel`] : []),
   ];
   const promise = [
     ...(tasks.donate ? ["What you don't keep leaves with me for donation."] : []),
@@ -259,7 +258,7 @@ export function clientEstimate(args: {
     spaces: spaceSentences(job),
     promise,
     totalCents: job.totalCents,
-    total: formatMoney(job.totalCents),
+    total: formatMoney(job.laborCents),
     breakdown,
     addOn: args.offerAddOn === false ? null : addOnFor(job, settings),
     terms: TERMS,
@@ -277,7 +276,7 @@ export function estimateLines(estimate: ClientEstimate): string[] {
   return [
     `Hi ${first}, here's your estimate from ${estimate.business}.`,
     ...estimate.spaces.map((space) => `${space.title}: ${space.sentence}`),
-    `The total is ${estimate.total}.`,
+    `The price is ${estimate.total}${estimate.breakdown.length > 0 ? `, ${estimate.breakdown.map((part) => part.replace(/^\+ /, "plus ")).join(", ")}` : ""}.`,
     ...(estimate.addOn ? [estimate.addOn.line] : []),
     ...(estimate.openDays.length > 0 ? [`I have ${listOf(estimate.openDays, "or")} open.`] : []),
   ];
