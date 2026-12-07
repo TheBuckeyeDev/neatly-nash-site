@@ -1006,7 +1006,7 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
     row-gap: 4px;
     padding: 10px 0;
   }
-  .run-item::before { grid-area: num; align-self: start; padding-top: 2px; }
+  .run-item::before { grid-area: num; align-self: start; line-height: 44px; }
   .run-item > :nth-child(1) { grid-area: item; }
   .run-item > :nth-child(2) { grid-area: qty; justify-self: start; }
   .run-item > :nth-child(3) { grid-area: cost; justify-self: end; }
