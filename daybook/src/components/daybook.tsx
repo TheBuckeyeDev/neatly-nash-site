@@ -27,6 +27,8 @@ import type { HomeNext } from "../lib/home";
 import { InvoiceScreen, MonthScreen, PostsScreen, ReviewsScreen, ThreadScreen } from "./desk";
 import { LedgerScreen } from "./ledger";
 import { TeamScreen } from "./team";
+import { EstimateScreen } from "./estimate";
+import { depositCents, nudgeText, withNudges } from "../lib/estimate";
 import { assignedTo, workflow, type CrewMember } from "../lib/crew";
 import type { Expense } from "../lib/ledger";
 import { DEMO_SAM } from "../lib/sample";
@@ -81,7 +83,7 @@ import { JOB_STATUSES } from "../lib/records";
 export type Tab = "home" | "flat" | "people" | "desk";
 type Face = "today" | "quote";
 type Desk = "hub" | "book" | "connections" | "rates";
-type Tool = "calendar" | "thread" | "invoice" | "reviews" | "posts" | "team" | "ledger";
+type Tool = "calendar" | "thread" | "invoice" | "reviews" | "posts" | "team" | "ledger" | "estimate";
 
 type Job = {
   id: string;
@@ -109,6 +111,16 @@ type Job = {
   paidOn?: string | null;
   assigneeId?: string | null;
   visit?: Visit;
+  depositOn?: string | null;
+  sentAt?: string | null;
+  nudgedAt?: string | null;
+  nudge?: boolean;
+};
+
+type QuoteSteps = {
+  onDeposit: (job: Job) => void;
+  onNudge: (job: Job) => void;
+  onEstimate: (job: Job) => void;
 };
 
 type Draft = {
@@ -203,6 +215,8 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   const [savedMark, setSavedMark] = useState("");
   const [openQuote, setOpenQuote] = useState<{ id: string; name: string } | null>(null);
   const [materialsCustom, setMaterialsCustom] = useState(false);
+  const [estimateFor, setEstimateFor] = useState<string | null>(null);
+  const [photosFor, setPhotosFor] = useState<Record<string, string[]>>({});
   const holdSuggestion = useRef(false);
   const spaceKey = `${draft.service}|${draft.spaceIds.join(",")}|${draft.rooms}`;
 
@@ -448,9 +462,49 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     setFace("today");
   }
 
+  function openEstimate(job: Job) {
+    setEstimateFor(job.id);
+    setTool("estimate");
+  }
+
+  function takeDeposit(job: Job) {
+    const saved = openBook().updateJob(job.id, { depositOn: localToday() });
+    if (!saved || "error" in saved) {
+      setBanner(!saved ? "That job isn't in the book." : saved.error);
+      return;
+    }
+    remember("estimate", job.clientName, `Deposit in, ${formatMoney(depositCents(job.totalCents))}.`, job.clientId ?? "", job.id);
+    refreshBook();
+    setBanner(`The deposit from ${job.clientName} is in. Pick a day.`);
+  }
+
+  function sendNudge(job: Job) {
+    const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
+    if (!person) {
+      setBanner("Add them as a client first.");
+      return;
+    }
+    const saved = openBook().updateJob(job.id, { nudgedAt: new Date().toISOString() });
+    if (!saved || "error" in saved) {
+      setBanner(!saved ? "That job isn't in the book." : saved.error);
+      return;
+    }
+    textClient(person.id, nudgeText(job));
+  }
+
+  function markSent(job: Job) {
+    if (job.sentAt) return;
+    const saved = openBook().updateJob(job.id, { sentAt: new Date().toISOString() });
+    if (saved && "job" in saved) refreshBook();
+  }
+
+  const steps: QuoteSteps = { onDeposit: takeDeposit, onNudge: sendNudge, onEstimate: openEstimate };
+
   function runStep(job: Job, action: DayAction) {
     const today = localToday();
     const when = job.scheduledOn || dayAfter(today);
+    if (action === "book" && !job.depositOn) return takeDeposit(job);
+    if (action === "text" && job.nudge) return sendNudge(job);
     if (action === "text") {
       const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
       if (!person) {
@@ -491,7 +545,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
 
   function runNext(step: HomeNext) {
     if (step.jobId) {
-      const job = jobs.find((item) => item.id === step.jobId);
+      const job = dayJobs.find((item) => item.id === step.jobId) ?? jobs.find((item) => item.id === step.jobId);
       if (job) runStep(job, step.action);
       return;
     }
@@ -667,7 +721,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     });
   }, [materialsCustom, suggestion]);
 
-  async function saveQuote(notes?: string) {
+  async function saveQuote(notes?: string, photos: string[] = []) {
     if (!priced.ok) return;
     setSaving(true);
     setBanner("");
@@ -695,7 +749,10 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
       setOpenQuote({ id: saved.job.id, name: saved.job.clientName });
       setSavedMark(quoteMark(draft));
       setFace("today");
-      setBanner(`Saved. Pick a day for ${saved.job.clientName}.`);
+      setPhotosFor((current) => ({ ...current, [saved.job.id]: photos }));
+      setEstimateFor(saved.job.id);
+      setTool("estimate");
+      setBanner(`Saved. Send ${saved.job.clientName} the estimate.`);
     } catch (error) {
       setBanner(error instanceof Error ? error.message : "The quote didn't save.");
     } finally {
@@ -807,6 +864,8 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
 
   const ownerId = crew.find((member) => member.role === "owner")?.id ?? "";
   const mine = signedIn ? jobs.filter((job) => assignedTo(job, crew) === signedIn) : jobs;
+  const dayJobs = withNudges(mine, messages, localToday());
+  const estimateJob = jobs.find((job) => job.id === estimateFor) ?? null;
   const onJobs = (person: Person, list: Job[]) => list.some((job) => job.clientId === person.id || job.clientName === person.name);
   const visibleClients = !signedIn
     ? clients
@@ -1066,9 +1125,30 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
         />
       ) : null}
 
+      {tool === "estimate" && estimateJob ? (
+        <EstimateScreen
+          job={estimateJob}
+          jobs={jobs}
+          settings={rates}
+          connections={connections}
+          photos={photosFor[estimateJob.id] ?? []}
+          today={localToday()}
+          onBack={() => {
+            setTool(null);
+            setTab("flat");
+            setFace("today");
+          }}
+          onSent={() => markSent(estimateJob)}
+          onOpenConnections={() => {
+            setTool(null);
+            openConnections();
+          }}
+        />
+      ) : null}
+
       {tool === null && tab === "home" ? (
         <HomeScreen
-          jobs={mine}
+          jobs={dayJobs}
           clients={visibleClients}
           today={localToday()}
           onNext={runNext}
@@ -1105,7 +1185,8 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
 
       {tool === null && tab === "flat" && face === "today" ? (
         <Today
-          jobs={mine}
+          jobs={dayJobs}
+          steps={steps}
           clients={visibleClients}
           connections={connections}
           onQuote={priceARoom}
@@ -1132,7 +1213,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           priced={priced}
           saving={saving}
           suggestion={suggestion}
-          onSave={(notes) => void saveQuote(notes)}
+          onSave={(notes, photos) => void saveQuote(notes, photos)}
           materialCosts={rates.materialCosts}
           onEditMaterials={() => setMaterialsCustom(true)}
           onUseSuggestion={() => {
@@ -1151,6 +1232,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
       ) : null}
       {tool === null && tab === "people" ? (
         <Clients
+          steps={steps}
           clients={visibleClients}
           jobs={signedIn === ownerId ? jobs : mine}
           openId={openPerson}
@@ -1237,6 +1319,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
 
 function Today({
   jobs,
+  steps,
   clients,
   connections,
   onQuote,
@@ -1248,6 +1331,7 @@ function Today({
   onBack,
 }: {
   jobs: Job[];
+  steps: QuoteSteps;
   clients: Person[];
   connections: Connections;
   onQuote: (person?: Person) => void;
@@ -1285,6 +1369,8 @@ function Today({
 
   function act(job: Job, action: DayAction) {
     const when = job.scheduledOn || dates[job.id] || dayAfter(today);
+    if (action === "book" && !job.depositOn) return steps.onDeposit(job);
+    if (action === "text" && job.nudge) return steps.onNudge(job);
     if (action === "text") {
       const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
       if (!person) {
@@ -1394,6 +1480,7 @@ function Today({
         onDate={(value) => setDates((current) => ({ ...current, [card.id]: value }))}
         onAct={act}
         onPhone={savePhone}
+        onEstimate={steps.onEstimate}
         lead={featured}
       />
     );
@@ -1451,6 +1538,7 @@ function DayRow({
   onDate,
   onAct,
   onPhone,
+  onEstimate,
   lead = false,
 }: {
   card: DayCard;
@@ -1460,6 +1548,7 @@ function DayRow({
   onDate: (value: string) => void;
   onAct: (job: Job, action: DayAction) => void;
   onPhone: (job: Job, phone: string) => void;
+  onEstimate?: (job: Job) => void;
   lead?: boolean;
 }) {
   const [phone, setPhone] = useState("");
@@ -1494,6 +1583,17 @@ function DayRow({
           ) : null}
           <button className="primary" type="button" onClick={() => onAct(job, "pay")}>
             They paid
+          </button>
+        </div>
+      ) : card.action === "book" && !job.depositOn ? (
+        <div className={onEstimate ? "day-act" : "day-act one"}>
+          {onEstimate ? (
+            <button className="secondary" type="button" onClick={() => onEstimate(job)}>
+              Send the estimate
+            </button>
+          ) : null}
+          <button className="primary" type="button" onClick={() => onAct(job, "book")}>
+            Deposit in
           </button>
         </div>
       ) : card.action === "book" && !job.scheduledOn ? (
@@ -1779,7 +1879,7 @@ function QuotePanel({
   saving: boolean;
   suggestion: MaterialLine[];
   materialCosts: Record<string, number>;
-  onSave: (notes?: string) => void;
+  onSave: (notes?: string, photos?: string[]) => void;
   onEditMaterials: () => void;
   onUseSuggestion: () => void;
   onApplyNote: (fill: NoteFill) => void;
@@ -2011,7 +2111,7 @@ function QuotePanel({
           setNameHint("Add a name first.");
           return;
         }
-        if (canSave) onSave(noteForSave());
+        if (canSave) onSave(noteForSave(), shots);
       }}
     >
       <div className="back-row">
@@ -2488,6 +2588,7 @@ const STAGE: Record<string, string> = {
 };
 
 function Clients({
+  steps,
   clients,
   jobs,
   openId,
@@ -2517,6 +2618,7 @@ function Clients({
   onRemember: (kind: FeedKind, name: string, line: string, clientId?: string, jobId?: string) => void;
   onReach: (person: Person, kind: "text" | "call") => void;
   connections: Connections;
+  steps: QuoteSteps;
 }) {
   const today = localToday();
   const [query, setQuery] = useState("");
@@ -2537,6 +2639,7 @@ function Clients({
   const onReachPerson = onReach;
 
   function act(job: Job, action: DayAction) {
+    if (action === "book" && !job.depositOn) return steps.onDeposit(job);
     if (action === "text") {
       const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
       if (!person) {
@@ -2648,6 +2751,7 @@ function Clients({
             onDate={setWhen}
             onAct={act}
             onPhone={savePhone}
+            onEstimate={steps.onEstimate}
             lead
           />
         ) : (

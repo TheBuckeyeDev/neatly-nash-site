@@ -15,6 +15,9 @@ export type DayJob = {
   email: string;
   onCalendar?: boolean;
   paidOn?: string | null;
+  depositOn?: string | null;
+  /** Set by withNudges: the estimate went out two days ago and nobody answered. */
+  nudge?: boolean;
 };
 
 export type DayLead = {
@@ -125,6 +128,8 @@ function priceCard(lead: DayLead): DayCard {
 }
 
 function actionFor(job: DayJob, today: string): { action: DayAction; label: string } | null {
+  if (OPEN.has(job.status) && job.nudge && job.phone.trim()) return { action: "text", label: "Send a nudge" };
+  if (OPEN.has(job.status) && !job.depositOn) return { action: "book", label: "Deposit in" };
   if (OPEN.has(job.status)) return { action: "book", label: "Book" };
   if (ON_CALENDAR.has(job.status) && job.scheduledOn && job.scheduledOn <= today) return { action: "done", label: "It's done" };
   if (ON_CALENDAR.has(job.status) && job.scheduledOn && !job.onCalendar) return { action: "calendar", label: "Put it on the calendar" };

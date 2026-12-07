@@ -15,6 +15,7 @@ export type Handoff = {
   businessName?: string;
   startsAt?: string;
   endsAt?: string;
+  deposit?: { cents: number; payUrl: string | null; terms: string };
 };
 
 function businessOf(handoff: Handoff): string {
@@ -78,10 +79,16 @@ export function icsForQuote(handoff: Handoff): { filename: string; body: string 
   return { filename, body: `${lines.join("\r\n")}\r\n` };
 }
 
-function quoteBody(handoff: Handoff): string {
+export function quoteBody(handoff: Handoff): string {
   const lines = [...handoff.spoken];
   const total = formatMoney(handoff.totalCents);
   if (handoff.totalCents > 0 && !lines.some((line) => line.includes(total))) lines.push(`The total is ${total}.`);
+  const deposit = handoff.deposit;
+  if (deposit && deposit.cents > 0) {
+    lines.push(deposit.terms);
+    const holds = `${formatMoney(deposit.cents)} holds the day`;
+    lines.push(deposit.payUrl ? `${holds}: ${deposit.payUrl}` : `${holds}.`);
+  }
   return lines.join("\n");
 }
 

@@ -1,0 +1,150 @@
+.sheet {
+  margin-top: 16px;
+  padding: 28px 22px 26px;
+  background: #fbf7ee;
+  border: 1px solid #e3cfb6;
+  border-radius: 6px;
+  color: #63421f;
+  font-family: Jost, "Helvetica Neue", Arial, sans-serif;
+}
+
+.business {
+  margin: 0;
+  font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  font-size: 2rem;
+  font-weight: 500;
+  line-height: 1.05;
+}
+
+.made {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7b654d;
+}
+
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.photos img {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: 4px;
+  display: block;
+}
+
+.spaces {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+}
+
+.spaces li {
+  display: grid;
+  grid-template-columns: 2.2rem 1fr;
+  gap: 2px 10px;
+  padding: 14px 0;
+  border-top: 1px solid #e3cfb6;
+}
+
+.num {
+  grid-row: span 2;
+  font-size: 0.85rem;
+  color: #c68a50;
+  padding-top: 3px;
+}
+
+.spaces h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.spaces p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.promise {
+  margin: 0;
+  padding: 14px 0;
+  border-top: 1px solid #e3cfb6;
+  line-height: 1.45;
+}
+
+.number {
+  padding: 16px 0 14px;
+  border-top: 1px solid #e3cfb6;
+}
+
+.total {
+  margin: 0;
+  font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  font-size: 3.2rem;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: lining-nums;
+}
+
+.breakdown {
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+  color: #7b654d;
+  line-height: 1.4;
+}
+
+.addon {
+  margin: 0;
+  padding: 12px 0;
+  border-top: 1px solid #e3cfb6;
+}
+
+.terms {
+  padding-top: 14px;
+  border-top: 1px solid #e3cfb6;
+}
+
+.terms p {
+  margin: 0 0 6px;
+  line-height: 1.45;
+}
+
+.terms strong {
+  font-weight: 500;
+}
+
+.pay {
+  display: inline-block;
+  margin: 6px 0 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: #c68a50;
+  color: #fbf7ee;
+  text-decoration: none;
+}
+
+.controls {
+  margin-top: 18px;
+}
+
+.check {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0 0 12px;
+  font-size: 0.95rem;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  flex: none;
+}

@@ -30,6 +30,8 @@ export type HomeJob = {
   onCalendar?: boolean;
   paidOn?: string | null;
   visit?: { spaceIds: string[] };
+  depositOn?: string | null;
+  nudge?: boolean;
 };
 
 export type HomeNext = {
@@ -111,10 +113,15 @@ export function commandCenter(
   }));
   const plan = planDay(jobs, today, leads);
   const nextJob = plan.next?.kind === "job" ? jobs.find((job) => job.id === plan.next?.id) ?? null : null;
+  const waitsOnDeposit = plan.next?.action === "book" && plan.next.label === "Deposit in";
+  const nudging = plan.next?.action === "text" && plan.next.label === "Send a nudge";
   const next: HomeNext | null = plan.next
     ? {
-        line:
-          plan.next.action === "calendar"
+        line: waitsOnDeposit
+          ? `Half holds the day for ${plan.next.clientName}.`
+          : nudging
+            ? `Nudge ${plan.next.clientName} about the estimate.`
+            : plan.next.action === "calendar"
             ? `Put ${plan.next.clientName} on the calendar.`
             : plan.next.action === "call"
               ? `Call ${plan.next.clientName}.`
@@ -125,7 +132,11 @@ export function commandCenter(
                   : plan.next.action === "book"
                     ? `Book a day for ${plan.next.clientName}.`
                     : plan.next.label || `Next is ${plan.next.clientName}.`,
-        why: whyFor(plan.next.action ?? "book", plan.next.clientName, plan.next.when),
+        why: waitsOnDeposit
+          ? `${plan.next.clientName} has a price. The day waits on the deposit.`
+          : nudging
+            ? `${plan.next.clientName} hasn't answered the estimate in two days.`
+            : whyFor(plan.next.action ?? "book", plan.next.clientName, plan.next.when),
         label: plan.next.label || "Do this",
         action: plan.next.action ?? "book",
         jobId: nextJob?.id ?? null,
