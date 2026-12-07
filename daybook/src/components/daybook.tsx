@@ -348,10 +348,7 @@ export function Daybook() {
             <ConnectionsPanel
               connections={connections}
               jobs={jobs}
-              onSaved={(next) => {
-                setConnections(next);
-                setBanner("Connections saved. A job can open those tools with the price filled in.");
-              }}
+              onSaved={setConnections}
             />
           ) : null}
           {desk === "rates" && settings ? <RatesPanel settings={settings} setSettings={setSettings} /> : null}
@@ -1321,6 +1318,7 @@ function ConnectionsPanel({
 }) {
   const [draft, setDraft] = useState(connections);
   const [message, setMessage] = useState("");
+  const [booksNote, setBooksNote] = useState("");
   const clientName = CLIENT_TOOLS.find((tool) => tool.id === draft.clientTool)?.name ?? "HoneyBook";
 
   useEffect(() => {
@@ -1336,7 +1334,8 @@ function ConnectionsPanel({
     }
     onSaved(saved);
     setDraft(saved);
-    setMessage("Saved on this phone.");
+    setBooksNote("");
+    setMessage("Saved. A job can open those tools with the price filled in.");
   }
 
   function downloadBooks() {
@@ -1347,7 +1346,12 @@ function ConnectionsPanel({
     link.download = "daybook-books.csv";
     link.click();
     URL.revokeObjectURL(url);
-    setMessage("The books file downloaded. QuickBooks or Wave can open it.");
+    setMessage("");
+    setBooksNote(
+      jobs.length === 0
+        ? "Downloaded. The file has the column names. Saved jobs fill the rows."
+        : "Downloaded. QuickBooks or Wave can open it.",
+    );
   }
 
   return (
@@ -1447,6 +1451,7 @@ function ConnectionsPanel({
             Download the books file
           </button>
         </div>
+        {booksNote ? <p className="note">{booksNote}</p> : null}
       </section>
 
       <section className="connect">
