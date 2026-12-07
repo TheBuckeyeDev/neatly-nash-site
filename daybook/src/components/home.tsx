@@ -26,7 +26,7 @@ export function HomeScreen({
   onPaid: (jobId: string) => void;
   onEstimate: () => void;
   onCopy: (line: string) => void;
-  onOpen: (place: HomeRecord["place"] | "reviews" | "posts", id?: string) => void;
+  onOpen: (place: HomeRecord["place"] | "reviews" | "posts" | "team" | "ledger", id?: string) => void;
   onCheck: () => void;
   feed?: FeedItem[];
   messages?: BookMessage[];
@@ -90,6 +90,8 @@ export function HomeScreen({
         <button type="button" onClick={() => onOpen("posts")}>{posted.length > 0 ? "Posted" : "Marketing"}</button>
         <button type="button" onClick={() => onOpen("reviews")}>Reviews</button>
         <button type="button" onClick={() => onOpen("calendar")}>Calendar</button>
+        <button type="button" onClick={() => onOpen("team")}>Team</button>
+        <button type="button" onClick={() => onOpen("ledger")}>Books</button>
       </div>
     </section>
   );

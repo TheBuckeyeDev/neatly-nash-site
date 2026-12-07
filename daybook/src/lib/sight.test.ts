@@ -37,5 +37,17 @@ describe("sight", () => {
     const seen = readSight([samplePixels(messy, 64, 64), samplePixels(messy, 64, 64)], true);
     assert.equal(seen.condition, "packed");
     assert.match(seen.understood, /^From the video\./);
+    assert.equal(seen.spaceId.length > 0, true);
+  });
+
+  it("names shelves as a pantry and hanging lines as a closet", () => {
+    const shelves = frame(64, 64, (_x, y) => (Math.floor(y / 4) % 2 === 0 ? [176, 132, 84] : [236, 226, 206]));
+    const hanging = frame(64, 64, (x, _y) => (Math.floor(x / 4) % 2 === 0 ? [48, 72, 110] : [214, 206, 190]));
+    const pantry = readSight([samplePixels(shelves, 64, 64)], false);
+    const closet = readSight([samplePixels(hanging, 64, 64)], false);
+    assert.equal(pantry.spaceId, "pantry");
+    assert.match(pantry.understood, /pantry/);
+    assert.equal(closet.spaceId, "closet");
+    assert.match(closet.understood, /closet/);
   });
 });

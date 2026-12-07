@@ -214,12 +214,15 @@ test("a waiting text arrives, and a post is kept", () => {
   const book = openBook(memory());
   book.plantDemo("2026-12-07");
   const before = book.load();
-  assert.equal(before.waiting.length, 1);
+  assert.equal(before.waiting.length, 2);
   assert.equal(before.messages.some((message) => message.body.includes("Thursday after school")), false);
   const delivered = book.deliver();
   assert.equal("message" in delivered, true);
   if (!("message" in delivered)) return;
   assert.match(delivered.message.body, /Thursday after school/);
+  assert.equal(book.load().waiting.length, 1);
+  const later = book.deliver();
+  assert.equal("message" in later && later.message.body, "Thursday at 4 works if you're free.");
   assert.equal(book.load().waiting.length, 0);
   assert.equal(book.load().messages.some((message) => message.body.includes("Thursday after school")), true);
   assert.equal("error" in book.deliver(), true);

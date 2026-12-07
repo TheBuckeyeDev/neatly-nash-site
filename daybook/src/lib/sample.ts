@@ -1,6 +1,8 @@
 // A first open should already be a day she can run. These people stay until she writes her own book.
 
 import { DEFAULT_CONNECTIONS, type Connections } from "./connections";
+import { CREW_HELPER, type CrewMember, defaultCrew } from "./crew";
+import type { Expense } from "./ledger";
 import type { Person } from "./clients";
 import type { SavedJob } from "./book";
 import { DEFAULT_SETTINGS, priceQuote, serviceName, type Quote, type QuoteInput, type Settings } from "./pricing";
@@ -13,6 +15,21 @@ export const DEMO_SAM = "c3333333-3333-4333-8333-333333333333";
 export const DEMO_AVERY = "d4444444-4444-4444-8444-444444444444";
 export const DEMO_AVERY_JOB = "d4444444-4444-4444-8444-444444444401";
 export const DEMO_DREW = "e5555555-5555-4555-8555-555555555555";
+export const DEMO_CASEY = "f1111111-1111-4111-8111-111111111111";
+export const DEMO_CASEY_JOB = "f1111111-1111-4111-8111-111111111101";
+export const DEMO_PRIYA = "f2222222-2222-4222-8222-222222222222";
+export const DEMO_PRIYA_JOB = "f2222222-2222-4222-8222-222222222202";
+export const DEMO_HELEN = "f3333333-3333-4333-8333-333333333333";
+export const DEMO_HELEN_JOB = "f3333333-3333-4333-8333-333333333301";
+export const DEMO_NOAH = "f4444444-4444-4444-8444-444444444444";
+export const DEMO_NOAH_JOB = "f4444444-4444-4444-8444-444444444401";
+export const DEMO_ROBIN = "f5555555-5555-4555-8555-555555555555";
+export const DEMO_ROBIN_JOB = "f5555555-5555-4555-8555-555555555501";
+export const DEMO_SASHA = "f8888888-8888-4888-8888-888888888888";
+export const DEMO_SASHA_JOB = "f8888888-8888-4888-8888-888888888801";
+export const DEMO_QUINN = "f9999999-9999-4999-8999-999999999999";
+export const DEMO_QUINN_JOB = "f9999999-9999-4999-8999-999999999901";
+export const DEMO_EXPENSE = "faaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
 
 const ORIGINAL_JOBS = [DEMO_MAYA_JOB, DEMO_JORDAN_JOB];
 const ORIGINAL_CLIENTS = [DEMO_MAYA, DEMO_JORDAN, DEMO_SAM];
@@ -49,7 +66,14 @@ function job(
   scheduledOn: string | null,
   quote: Quote,
   input: QuoteInput,
-  extra: { notes?: string; paidOn?: string | null; onCalendar?: boolean; startsAt?: string | null; endsAt?: string | null } = {},
+  extra: {
+    notes?: string;
+    paidOn?: string | null;
+    onCalendar?: boolean;
+    startsAt?: string | null;
+    endsAt?: string | null;
+    assigneeId?: string | null;
+  } = {},
 ): SavedJob {
   return {
     id,
@@ -75,6 +99,7 @@ function job(
     actualDays: null,
     onCalendar: extra.onCalendar === true,
     paidOn: extra.paidOn ?? null,
+    assigneeId: extra.assigneeId ?? null,
     visit: {
       service: input.service,
       spaceIds: input.spaceIds,
@@ -162,6 +187,13 @@ export function demoShelf(today: string): DemoShelf {
       source: "",
       reached: false,
     },
+    person(DEMO_CASEY, "Casey Nguyen", "615-555-0133", "Franklin", "friend", true, ""),
+    person(DEMO_PRIYA, "Priya Shah", "615-555-0128", "Brentwood", "google", true, ""),
+    person(DEMO_HELEN, "Helen Brooks", "615-555-0119", "Nashville", "friend", true, "The closet is easy to keep."),
+    person(DEMO_NOAH, "Noah Kim", "615-555-0155", "Franklin", "instagram", true, "Walked the office."),
+    person(DEMO_ROBIN, "Robin Blake", "615-555-0181", "Mount Juliet", "text", true, ""),
+    person(DEMO_SASHA, "Sasha Ortiz", "615-555-0148", "Nolensville", "facebook", true, ""),
+    person(DEMO_QUINN, "Quinn Harper", "615-555-0166", "Lebanon", "friend", true, ""),
   ];
   const averyInput: QuoteInput = {
     service: "reset",
@@ -182,6 +214,7 @@ export function demoShelf(today: string): DemoShelf {
       job(DEMO_MAYA_JOB, DEMO_MAYA, "Maya Ellis", "615-555-0142", "Franklin", "booked", plusDays(today, 2), maya, mayaInput, {
         startsAt: "09:00",
         endsAt: "17:00",
+        assigneeId: CREW_HELPER,
       }),
       job(DEMO_JORDAN_JOB, DEMO_JORDAN, "Jordan Hale", "615-555-0188", "Nashville", "quoted", null, jordan, jordanInput, {
         notes: "Estimated from a photo of the closet.",
@@ -192,8 +225,43 @@ export function demoShelf(today: string): DemoShelf {
         startsAt: "10:00",
         endsAt: "14:00",
       }),
+      job(DEMO_CASEY_JOB, DEMO_CASEY, "Casey Nguyen", "615-555-0133", "Franklin", "booked", plusDays(today, 9), priced(room("pantry", "typical", "Franklin"), settings), room("pantry", "typical", "Franklin"), {
+        onCalendar: true,
+        startsAt: "09:00",
+        endsAt: "13:00",
+        assigneeId: CREW_HELPER,
+      }),
+      job(DEMO_PRIYA_JOB, DEMO_PRIYA, "Priya Shah", "615-555-0128", "Brentwood", "quoted", null, priced(room("kitchen", "no-system", "Brentwood"), settings), room("kitchen", "no-system", "Brentwood")),
+      job(DEMO_HELEN_JOB, DEMO_HELEN, "Helen Brooks", "615-555-0119", "Nashville", "done", plusDays(today, -40), priced(room("closet", "typical", "Nashville"), settings), room("closet", "typical", "Nashville"), {
+        paidOn: plusDays(today, -40),
+        onCalendar: true,
+      }),
+      job(DEMO_NOAH_JOB, DEMO_NOAH, "Noah Kim", "615-555-0155", "Franklin", "walkthrough", null, priced(room("office", "typical", "Franklin"), settings), room("office", "typical", "Franklin")),
+      job(DEMO_ROBIN_JOB, DEMO_ROBIN, "Robin Blake", "615-555-0181", "Mount Juliet", "quoted", null, priced(room("garage", "packed", "Mount Juliet"), settings), room("garage", "packed", "Mount Juliet")),
+      job(DEMO_SASHA_JOB, DEMO_SASHA, "Sasha Ortiz", "615-555-0148", "Nolensville", "booked", plusDays(today, 11), priced(room("playroom", "typical", "Nolensville"), settings), room("playroom", "typical", "Nolensville"), {
+        onCalendar: true,
+        startsAt: "13:00",
+        endsAt: "17:00",
+      }),
+      job(DEMO_QUINN_JOB, DEMO_QUINN, "Quinn Harper", "615-555-0166", "Lebanon", "quoted", null, priced(room("linen", "typical", "Lebanon"), settings), room("linen", "typical", "Lebanon")),
     ],
   };
+}
+
+function person(id: string, name: string, phone: string, town: string, source: Person["source"], reached: boolean, notes: string): Person {
+  return { id, name, phone, email: "", town, notes, source, reached };
+}
+
+function room(space: QuoteInput["spaceIds"][number], condition: QuoteInput["condition"], town: string): QuoteInput {
+  return { service: "reset", spaceIds: [space], rooms: 1, condition, materials: [], ownedCreditCents: 0, town };
+}
+
+export function demoCrew(): CrewMember[] {
+  return defaultCrew();
+}
+
+export function demoExpenses(today: string): Expense[] {
+  return [{ id: DEMO_EXPENSE, date: plusDays(today, -18), memo: "Shelf bins", cents: 4800, category: "supplies" }];
 }
 
 export function demoMessages() {
@@ -229,6 +297,15 @@ export function demoWaiting() {
       who: "them" as const,
       body: "Thursday after school is best.",
       at: "2026-12-07T14:05:00.000Z",
+    },
+    {
+      id: "c3333333-3333-4333-8333-333333333303",
+      clientId: DEMO_SAM,
+      name: "Sam Reyes",
+      kind: "text" as const,
+      who: "them" as const,
+      body: "Thursday at 4 works if you're free.",
+      at: "2026-12-07T14:06:00.000Z",
     },
   ];
 }

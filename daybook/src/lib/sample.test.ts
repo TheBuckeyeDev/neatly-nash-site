@@ -34,11 +34,11 @@ test("a first open already has a next step", () => {
 test("sample data is planted once and does not replace her book", () => {
   const book = openBook(memory());
   const planted = book.plantDemo("2026-12-07");
-  assert.equal(planted.clients.length, 5);
-  assert.equal(planted.jobs.length, 3);
+  assert.equal(planted.clients.length, 12);
+  assert.equal(planted.jobs.length, 10);
   assert.equal(book.deleteJob(DEMO_MAYA_JOB), true);
   const again = book.plantDemo("2026-12-07");
-  assert.equal(again.jobs.length, 2);
+  assert.equal(again.jobs.length, 9);
   assert.equal(again.jobs.some((job) => job.clientName === "Jordan Hale"), true);
   assert.equal(again.jobs.some((job) => job.clientName === "Maya Ellis"), false);
 });
