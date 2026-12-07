@@ -52,6 +52,9 @@ export type SavedJob = {
   onCalendar?: boolean;
   paidOn?: string | null;
   assigneeId?: string | null;
+  depositOn?: string | null;
+  sentAt?: string | null;
+  nudgedAt?: string | null;
 };
 
 export type Visit = {
@@ -328,6 +331,7 @@ export function openBook(memory: Memory = browserMemory()) {
         actualDays: previous?.actualDays ?? null,
         onCalendar: previous?.onCalendar === true,
         paidOn: previous?.paidOn ?? null,
+        depositOn: previous?.depositOn ?? null,
         visit: {
           service: input.service,
           spaceIds: input.spaceIds,
@@ -377,6 +381,10 @@ export function openBook(memory: Memory = browserMemory()) {
       const paid = record.paidOn === undefined ? existing.paidOn ?? null : cleanDate(record.paidOn);
       if (paid && typeof paid === "object") return paid;
       const assigneeId = record.assigneeId === undefined ? existing.assigneeId ?? null : cleanMember(record.assigneeId);
+      const depositOn = record.depositOn === undefined ? existing.depositOn ?? null : cleanDate(record.depositOn);
+      if (depositOn && typeof depositOn === "object") return depositOn;
+      const sentAt = record.sentAt === undefined ? existing.sentAt ?? null : cleanStamp(record.sentAt);
+      const nudgedAt = record.nudgedAt === undefined ? existing.nudgedAt ?? null : cleanStamp(record.nudgedAt);
       const job: SavedJob = {
         ...existing,
         clientName,
@@ -391,6 +399,9 @@ export function openBook(memory: Memory = browserMemory()) {
         actualDays: actual,
         onCalendar: record.onCalendar === undefined ? existing.onCalendar === true : record.onCalendar === true,
         paidOn: paid,
+        depositOn,
+        sentAt,
+        nudgedAt,
       };
       shelf.jobs[index] = job;
       const linked = upsertPerson(shelf.clients, {
@@ -582,13 +593,20 @@ function normalizeJob(job: SavedJob): SavedJob {
   const onCalendar = job.onCalendar === true;
   const paidOn = typeof job.paidOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(job.paidOn) ? job.paidOn : null;
   const assigneeId = cleanMember(job.assigneeId);
+  const depositOn = typeof job.depositOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(job.depositOn) ? job.depositOn : null;
+  const sentAt = cleanStamp(job.sentAt);
+  const nudgedAt = cleanStamp(job.nudgedAt);
   if (!visit) {
-    const rest = { ...job, clientId, onCalendar, paidOn, assigneeId };
+    const rest = { ...job, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt };
     delete rest.visit;
     if (!clientId) delete rest.clientId;
     return rest;
   }
-  return { ...job, visit, clientId, onCalendar, paidOn, assigneeId };
+  return { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt };
+}
+
+function cleanStamp(value: unknown): string | null {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(value) ? value : null;
 }
 
 function cleanMember(value: unknown): string | null {
