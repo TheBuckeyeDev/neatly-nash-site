@@ -64,24 +64,30 @@ const ROOM_NAME: Record<SpaceId, string> = {
 export function readSight(
   samples: readonly SightSample[],
   fromVideo: boolean,
-): { condition: ConditionId; spaceId: SpaceId; understood: string } {
+): { condition: ConditionId; spaceId: SpaceId | null; understood: string } {
   const usable = samples.filter((sample) => sample.edges > 0 || sample.spread > 0);
   const list = usable.length > 0 ? usable : samples;
   const edges = average(list.map((sample) => sample.edges));
   const spread = average(list.map((sample) => sample.spread));
   const horizontal = average(list.map((sample) => sample.horizontal));
   const vertical = average(list.map((sample) => sample.vertical));
-  const mean = average(list.map((sample) => sample.mean));
   const busy = edges * 0.65 + spread * 0.35;
   const condition: ConditionId = busy < 8 ? "kept-up" : busy < 20 ? "typical" : busy < 36 ? "no-system" : "packed";
-  const spaceId = roomFrom(horizontal, vertical, spread, mean);
+  const spaceId = roomFrom(horizontal, vertical);
+  const source = fromVideo ? "From the video" : "From the photo";
+  if (!spaceId) {
+    return {
+      condition,
+      spaceId: null,
+      understood: `${source}. I'm not sure which room this is. Tap the room.`,
+    };
+  }
   const look = {
     "kept-up": "pretty neat",
     typical: "a normal amount of stuff",
     "no-system": "messy",
     packed: "stuffed",
   }[condition];
-  const source = fromVideo ? "From the video" : "From the photo";
   return {
     condition,
     spaceId,
@@ -89,12 +95,11 @@ export function readSight(
   };
 }
 
-function roomFrom(horizontal: number, vertical: number, spread: number, mean: number): SpaceId {
+/** Shelves read as a pantry. Hanging lines read as a closet. Anything else stays unnamed. */
+function roomFrom(horizontal: number, vertical: number): SpaceId | null {
   if (vertical > horizontal * 1.15 && vertical > 8) return "closet";
   if (horizontal > vertical * 1.15 && horizontal > 8) return "pantry";
-  if (mean < 110 && spread < 28 && horizontal + vertical < 18) return "garage";
-  if (spread > 48) return "playroom";
-  return "kitchen";
+  return null;
 }
 
 function lum(rgba: Uint8ClampedArray, index: number): number {

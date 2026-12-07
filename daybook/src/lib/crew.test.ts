@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { openBook } from "./book.ts";
-import { CREW_OWNER, workflow } from "./crew.ts";
+import { assignedTo, CREW_HELPER, CREW_OWNER, workflow } from "./crew.ts";
 
 function memory() {
   const saved = new Map<string, string>();
@@ -29,4 +29,26 @@ test("the crew can pass a visit from one person to the other", () => {
   const after = workflow(book.load().jobs, book.load().crew);
   assert.equal(after.stages.find((stage) => stage.id === "booked")?.rows.some((row) => row.name === "Maya Ellis" && row.assigneeId === CREW_OWNER), true);
   assert.ok((after.people.find((person) => person.role === "owner")?.open ?? 0) > 0);
+});
+
+test("a second person signs in to their own work, and a new client is still there when the book is opened again", () => {
+  const store = memory();
+  const book = openBook(store);
+  book.plantDemo("2026-12-07");
+  book.signIn(CREW_HELPER);
+  const saved = book.saveClient({ name: "Nina Cole", phone: "615-555-0101", town: "Franklin" });
+  assert.ok("person" in saved);
+  const againBook = openBook(store);
+  againBook.plantDemo("2026-12-07");
+  const again = againBook.load();
+  assert.equal(again.signedIn, CREW_HELPER);
+  assert.equal(again.clients.some((person) => person.name === "Nina Cole"), true);
+  const riley = again.jobs.filter((job) => assignedTo(job, again.crew) === CREW_HELPER).map((job) => job.clientName);
+  const owner = again.jobs.filter((job) => assignedTo(job, again.crew) === CREW_OWNER).map((job) => job.clientName);
+  assert.equal(riley.includes("Maya Ellis"), true);
+  assert.equal(riley.includes("Jordan Hale"), false);
+  assert.equal(owner.includes("Jordan Hale"), true);
+  const open = workflow(again.jobs, again.crew);
+  assert.ok(open.openCents > 0);
+  assert.equal(open.people.length, 2);
 });

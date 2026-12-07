@@ -45,16 +45,22 @@ export type WorkJob = {
 
 export type WorkStage = "lead" | "quoted" | "booked" | "due" | "paid";
 
-export function workflow(jobs: readonly WorkJob[], crew: readonly CrewMember[]) {
+export function assignedTo(job: { assigneeId?: string | null }, crew: readonly CrewMember[]): string {
   const people = (crew.length > 0 ? crew : defaultCrew()).slice(0, 8);
   const ownerId = people.find((member) => member.role === "owner")?.id ?? people[0]?.id ?? "";
+  if (job.assigneeId && people.some((member) => member.id === job.assigneeId)) return job.assigneeId;
+  return ownerId;
+}
+
+export function workflow(jobs: readonly WorkJob[], crew: readonly CrewMember[]) {
+  const people = (crew.length > 0 ? crew : defaultCrew()).slice(0, 8);
   const rows = jobs.map((job) => ({
     id: job.id,
     name: job.clientName,
     cents: job.totalCents,
     when: job.scheduledOn,
     stage: stageOf(job),
-    assigneeId: job.assigneeId && people.some((member) => member.id === job.assigneeId) ? job.assigneeId : ownerId,
+    assigneeId: assignedTo(job, people),
   }));
   const open = rows.filter((row) => row.stage !== "paid");
   return {

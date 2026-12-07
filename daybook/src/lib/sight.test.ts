@@ -22,22 +22,30 @@ describe("sight", () => {
     const pixels = frame(64, 64, () => [210, 200, 186]);
     const seen = readSight([samplePixels(pixels, 64, 64)], false);
     assert.equal(seen.condition, "kept-up");
-    assert.match(seen.understood, /^From the photo\./);
+    assert.equal(seen.spaceId, null);
+    assert.match(seen.understood, /not sure which room/);
   });
 
-  it("reads a cluttered photo as stuffed", () => {
-    const pixels = frame(64, 64, (x, y) => [(x * 17 + y * 13) % 255, (x * 29) % 255, (y * 23 + 40) % 255]);
+  it("does not name a cluttered photo that is not shelves or clothes", () => {
+    const pixels = frame(64, 64, (x, y) => {
+      const on = ((x * 3) ^ (y * 5) ^ (x * y)) % 7 < 3;
+      return on ? [90, 70, 50] : [200, 180, 150];
+    });
     const seen = readSight([samplePixels(pixels, 64, 64)], false);
-    assert.equal(seen.condition, "packed");
-    assert.match(seen.understood, /stuffed/);
+    assert.equal(seen.spaceId, null);
+    assert.match(seen.understood, /not sure which room/);
+    assert.doesNotMatch(seen.understood, /kitchen|playroom|garage|pantry|closet/);
   });
 
   it("treats several frames as one video", () => {
-    const messy = frame(64, 64, (x, y) => [(x * 17 + y * 13) % 255, (x * 29) % 255, (y * 23 + 40) % 255]);
+    const messy = frame(64, 64, (x, y) => {
+      const on = ((x * 3) ^ (y * 5) ^ (x * y)) % 7 < 3;
+      return on ? [90, 70, 50] : [200, 180, 150];
+    });
     const seen = readSight([samplePixels(messy, 64, 64), samplePixels(messy, 64, 64)], true);
-    assert.equal(seen.condition, "packed");
+    assert.equal(seen.spaceId, null);
     assert.match(seen.understood, /^From the video\./);
-    assert.equal(seen.spaceId.length > 0, true);
+    assert.match(seen.understood, /not sure which room/);
   });
 
   it("names shelves as a pantry and hanging lines as a closet", () => {

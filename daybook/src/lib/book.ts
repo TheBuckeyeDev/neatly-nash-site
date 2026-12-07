@@ -96,6 +96,7 @@ type Shelf = {
   posted: string[];
   crew: CrewMember[];
   expenses: Expense[];
+  signedIn: string | null;
 };
 
 type Memory = {
@@ -118,6 +119,7 @@ export function openBook(memory: Memory = browserMemory()) {
           posted: [],
           crew: demoCrew(),
           expenses: demoExpenses(today),
+          signedIn: null,
         });
         return read(memory);
       }
@@ -137,6 +139,7 @@ export function openBook(memory: Memory = browserMemory()) {
           posted: shelf.posted,
           crew: shelf.crew.length > 0 ? shelf.crew : demoCrew(),
           expenses: shelf.expenses.length > 0 ? shelf.expenses : demoExpenses(today),
+          signedIn: shelf.signedIn,
         });
         return read(memory);
       }
@@ -437,6 +440,7 @@ export function openBook(memory: Memory = browserMemory()) {
         posted: cleanPosted((body as { posted?: unknown }).posted),
         crew: cleanCrew((body as { crew?: unknown }).crew),
         expenses: cleanExpenses((body as { expenses?: unknown }).expenses),
+        signedIn: cleanMember((body as { signedIn?: unknown }).signedIn),
       });
       return { jobs: jobs.length };
     },
@@ -456,6 +460,12 @@ export function openBook(memory: Memory = browserMemory()) {
       shelf.expenses = [expense, ...shelf.expenses.filter((item) => item.id !== expense.id)].slice(0, 80);
       write(memory, shelf);
       return { expense };
+    },
+    signIn(memberId: string | null): Shelf {
+      const shelf = read(memory);
+      shelf.signedIn = memberId && shelf.crew.some((member) => member.id === memberId) ? memberId : null;
+      write(memory, shelf);
+      return shelf;
     },
   };
 }
@@ -496,6 +506,7 @@ function read(memory: Memory): Shelf {
       posted?: unknown;
       crew?: unknown;
       expenses?: unknown;
+      signedIn?: unknown;
     };
     const settings = parseSettings(parsed.settings);
     const jobs = Array.isArray(parsed.jobs) ? parsed.jobs.filter(isSavedJob).map(normalizeJob) : [];
@@ -510,6 +521,7 @@ function read(memory: Memory): Shelf {
       posted: cleanPosted(parsed.posted),
       crew: cleanCrew(parsed.crew),
       expenses: cleanExpenses(parsed.expenses),
+      signedIn: cleanMember(parsed.signedIn),
     };
   } catch {
     return emptyShelf();
@@ -528,6 +540,7 @@ function emptyShelf(): Shelf {
     posted: [],
     crew: cleanCrew(undefined),
     expenses: [],
+    signedIn: null,
   };
 }
 

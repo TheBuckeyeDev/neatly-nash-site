@@ -27,7 +27,7 @@ import type { HomeNext } from "../lib/home";
 import { InvoiceScreen, MonthScreen, PostsScreen, ReviewsScreen, ThreadScreen } from "./desk";
 import { LedgerScreen } from "./ledger";
 import { TeamScreen } from "./team";
-import type { CrewMember } from "../lib/crew";
+import { assignedTo, workflow, type CrewMember } from "../lib/crew";
 import type { Expense } from "../lib/ledger";
 import { DEMO_SAM } from "../lib/sample";
 import { pipeline, type PipelineStage } from "../lib/pipeline";
@@ -165,6 +165,8 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
   const [waiting, setWaiting] = useState<BookMessage[]>([]);
   const [crew, setCrew] = useState<CrewMember[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [signedIn, setSignedIn] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
   const [posted, setPosted] = useState<string[]>([]);
   const [calling, setCalling] = useState<string | null>(null);
   const [callNote, setCallNote] = useState("");
@@ -200,6 +202,8 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     setPosted(shelf.posted);
     setCrew(shelf.crew);
     setExpenses(shelf.expenses);
+    setSignedIn(shelf.signedIn);
+    setReady(true);
   }, []);
 
   useEffect(() => {
@@ -285,6 +289,15 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     setPosted(shelf.posted);
     setCrew(shelf.crew);
     setExpenses(shelf.expenses);
+    setSignedIn(shelf.signedIn);
+  }
+
+  function signAs(memberId: string | null) {
+    const shelf = openBook().signIn(memberId);
+    setSignedIn(shelf.signedIn);
+    setTab("home");
+    setTool(null);
+    setFace("today");
   }
 
   function remember(kind: FeedKind, name: string, line: string, clientId = "", jobId = "") {
@@ -754,6 +767,35 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     setFace("quote");
   }
 
+  const ownerId = crew.find((member) => member.role === "owner")?.id ?? "";
+  const mine = signedIn ? jobs.filter((job) => assignedTo(job, crew) === signedIn) : jobs;
+  const onJobs = (person: Person, list: Job[]) => list.some((job) => job.clientId === person.id || job.clientName === person.name);
+  const visibleClients = !signedIn
+    ? clients
+    : signedIn === ownerId
+      ? clients.filter((person) => onJobs(person, mine) || !onJobs(person, jobs))
+      : clients.filter((person) => onJobs(person, mine));
+  const board = workflow(jobs, crew);
+  const who = crew.find((member) => member.id === signedIn);
+
+  if (!signedIn) {
+    return (
+      <main className="app">
+        <header className="top">
+          <button className="brand" type="button" aria-label="Home">
+            <span className="mark" aria-hidden="true">DB</span>
+            <span className="word">Daybook</span>
+          </button>
+        </header>
+        {ready ? (
+          <SignIn crew={crew} onSignIn={signAs} />
+        ) : (
+          <p className="say">Opening the book.</p>
+        )}
+      </main>
+    );
+  }
+
   return (
     <main className="app">
       <header className="top">
@@ -988,8 +1030,8 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
 
       {tool === null && tab === "home" ? (
         <HomeScreen
-          jobs={jobs}
-          clients={clients}
+          jobs={mine}
+          clients={visibleClients}
           today={localToday()}
           onNext={runNext}
           onText={textClient}
@@ -1014,13 +1056,19 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           messages={messages}
           waiting={waiting.length}
           posted={posted}
+          who={who?.name ?? ""}
+          report={{
+            open: formatMoney(board.openCents),
+            lines: board.people.map((person) => `${person.name} ${formatMoney(person.cents)}`),
+          }}
+          onSwitch={() => signAs(null)}
         />
       ) : null}
 
       {tool === null && tab === "flat" && face === "today" ? (
         <Today
-          jobs={jobs}
-          clients={clients}
+          jobs={mine}
+          clients={visibleClients}
           connections={connections}
           onQuote={priceARoom}
           onSentence={(note) => void takeLead(note)}
@@ -1064,8 +1112,8 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
       ) : null}
       {tool === null && tab === "people" ? (
         <Clients
-          clients={clients}
-          jobs={jobs}
+          clients={visibleClients}
+          jobs={signedIn === ownerId ? jobs : mine}
           openId={openPerson}
           adding={addingClient}
           onOpen={setOpenPerson}
@@ -1602,6 +1650,27 @@ function loadFrame(url: string): Promise<ImageBitmap> {
   });
 }
 
+function SignIn({ crew, onSignIn }: { crew: CrewMember[]; onSignIn: (id: string) => void }) {
+  return (
+    <section className="screen">
+      <h2>Who&apos;s working?</h2>
+      <p className="say">Sign in to see your own work.</p>
+      <div className="stack">
+        {crew.map((member) => (
+          <button className="primary" key={member.id} type="button" onClick={() => onSignIn(member.id)}>
+            {member.name}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function pictureFill(seen: ReturnType<typeof readSight>): NoteFill {
+  if (!seen.spaceId) return { understood: seen.understood };
+  return { condition: seen.condition, spaceIds: [seen.spaceId], service: "reset", understood: seen.understood };
+}
+
 async function framesOf(urls: string[]): Promise<SightSample[]> {
   const samples: SightSample[] = [];
   for (const url of urls) {
@@ -1779,7 +1848,7 @@ function QuotePanel({
       const fromThePicture = async () => readSight(await framesOf(shots), fromVideo);
       if (shots.length > 0 && !modelOn) {
         const seen = await fromThePicture();
-        fill = { condition: seen.condition, spaceIds: [seen.spaceId], service: "reset", understood: seen.understood };
+        fill = pictureFill(seen);
       } else {
         try {
           const result = await sendJson<{ fill: NoteFill; source: "note" | "model" }>("/api/read", {
@@ -1793,7 +1862,7 @@ function QuotePanel({
         } catch (error) {
           if (shots.length > 0) {
             const seen = await fromThePicture();
-            fill = { condition: seen.condition, spaceIds: [seen.spaceId], service: "reset", understood: seen.understood };
+            fill = pictureFill(seen);
           } else if (error instanceof TypeError) {
             fill = readNote(trimmed, towns);
           } else {
