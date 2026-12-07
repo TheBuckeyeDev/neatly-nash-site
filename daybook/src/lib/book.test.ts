@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { openBook } from "./book.ts";
+import { latestVisit, matchesJob, openBook } from "./book.ts";
 import { DEFAULT_SETTINGS, priceQuote } from "./pricing.ts";
 
 function memory() {
@@ -81,6 +81,23 @@ test("a finished job remembers how long it took", () => {
   const brought = other.importJson(copy);
   assert.equal("jobs" in brought, true);
   assert.equal(other.load().jobs[0]?.actualDays, 1.5);
+});
+
+test("the book finds a client by the room, and the next visit can start from the last one", () => {
+  const book = openBook(memory());
+  const sarah = book.saveJob({ clientName: "Sarah", input });
+  const emma = book.saveJob({
+    clientName: "Emma",
+    input: { ...input, spaceIds: ["garage"], condition: "packed", town: "Nashville" },
+  });
+  assert.equal("job" in sarah && "job" in emma, true);
+  if (!("job" in sarah) || !("job" in emma)) return;
+  const jobs = book.load().jobs;
+  assert.equal(jobs.filter((job) => matchesJob(job, "sarah pantry")).length, 1);
+  assert.equal(jobs.filter((job) => matchesJob(job, "garage packed")).length, 1);
+  assert.equal(latestVisit(jobs, "Sarah")?.id, sarah.job.id);
+  assert.equal(latestVisit(jobs, "Sarah", sarah.job.id), null);
+  assert.equal(latestVisit(jobs, "S"), null);
 });
 
 test("a day rate outside her range is refused", () => {

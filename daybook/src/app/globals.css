@@ -128,6 +128,10 @@ button { cursor: pointer; }
 }
 .say { margin: 0; max-width: 34rem; font-size: 1.2rem; line-height: 1.45; }
 .say-next { margin-top: 8px; }
+.prior { margin: 14px 0 0; color: var(--ink); }
+.prior .text-btn { padding: 0 0 0 6px; }
+.find { margin: 4px 0 12px; }
+.find input { background: transparent; }
 .promise {
   margin: 16px 0 0;
   max-width: 34rem;

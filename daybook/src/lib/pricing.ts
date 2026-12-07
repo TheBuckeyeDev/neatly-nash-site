@@ -174,6 +174,14 @@ export function isServiceId(value: string): value is ServiceId {
   return SERVICE_IDS.has(value);
 }
 
+export function isSpaceId(value: string): value is SpaceId {
+  return SPACE_IDS.has(value);
+}
+
+export function isConditionId(value: string): value is ConditionId {
+  return CONDITION_IDS.has(value);
+}
+
 export function defaultSpaces(service: ServiceId): SpaceId[] {
   if (service === "weekday-fix") return ["drop-zone", "mudroom", "laundry", "lunch"];
   if (service === "reset" || service === "tune-up") return ["pantry"];
