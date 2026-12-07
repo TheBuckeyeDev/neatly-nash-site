@@ -120,7 +120,7 @@ export type Settings = {
 };
 
 export const DEFAULT_SETTINGS: Settings = {
-  businessName: "Sortlight",
+  businessName: "",
   dayRateCents: 60000,
   halfDayMinimum: true,
   roundToCents: 2500,

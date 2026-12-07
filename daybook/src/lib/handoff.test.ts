@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { icsForQuote, mailtoQuote, smsQuote, type Handoff } from "./handoff.ts";
+import { clientBusinessName, helloText, icsForQuote, mailtoQuote, smsHello, smsQuote, type Handoff } from "./handoff.ts";
 
 const handoff: Handoff = {
   clientName: "Sarah Chen",
@@ -34,4 +34,23 @@ test("the calendar file is one all-day visit and escapes commas", () => {
   const timed = icsForQuote({ ...handoff, startsAt: "09:00", endsAt: "17:00" });
   assert.match(timed?.body ?? "", /DTSTART:20261215T090000/);
   assert.match(timed?.body ?? "", /DTEND:20261215T170000/);
+});
+
+test("a client sees her business name, never the app's", () => {
+  assert.equal(clientBusinessName(" Neatly Nash "), "Neatly Nash");
+  assert.equal(clientBusinessName("Sortlight"), "");
+  assert.equal(clientBusinessName("daybook"), "");
+  assert.equal(clientBusinessName(undefined), "");
+
+  const named = decodeURIComponent(mailtoQuote({ ...handoff, businessName: "Neatly Nash" }));
+  assert.match(named, /subject=Neatly Nash quote for Sarah Chen/);
+  for (const businessName of [undefined, "", "Sortlight", "Daybook"]) {
+    const mail = decodeURIComponent(mailtoQuote({ ...handoff, businessName }));
+    assert.match(mail, /subject=Quote for Sarah Chen/);
+    assert.doesNotMatch(mail, /Sortlight|Daybook/i);
+  }
+
+  assert.equal(helloText("Sarah Chen", "Neatly Nash"), "Hi Sarah, this is Neatly Nash.");
+  assert.equal(helloText("Sarah Chen", "Sortlight"), "Hi Sarah.");
+  assert.doesNotMatch(decodeURIComponent(smsHello("Sarah Chen", "(615) 555-0100")), /Sortlight/);
 });

@@ -81,6 +81,14 @@ test("Venmo requests the exact total, and a bad username is refused", () => {
   assert.equal(paymentUrl({ ...connected, venmo: "@neatlynash" }, handoff) !== null, true);
 });
 
+test("the Venmo note and the books email use her name, or none, never the app's", () => {
+  const named = new URL(paymentUrl(connected, { ...handoff, businessName: "Neatly Nash" }) ?? "");
+  assert.equal(named.searchParams.get("note"), "Neatly Nash, The Reset");
+  const unnamed = new URL(paymentUrl(connected, { ...handoff, businessName: "Sortlight" }) ?? "");
+  assert.equal(unnamed.searchParams.get("note"), "The Reset");
+  assert.doesNotMatch(decodeURIComponent(booksMailto(connected, handoff) ?? ""), /Sortlight/);
+});
+
 test("Cash App, Stripe, and Square stay on their own sites", () => {
   const cash = paymentUrl({ ...connected, payWith: "cash", cashTag: "$NeatlyNash" }, handoff);
   assert.equal(cash, "https://cash.app/$NeatlyNash/690.00");

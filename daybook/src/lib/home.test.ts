@@ -26,14 +26,38 @@ test("home is the business, and the next step is still Maya", () => {
   assert.match(desk.estimate?.detail ?? "", /closet/);
   assert.equal(desk.posts.length, 3);
   assert.match(desk.posts[0]?.body ?? "", /Franklin pantry/);
-  assert.match(desk.posts[1]?.body ?? "", /pantry finally makes sense/);
   assert.match(desk.posts[2]?.body ?? "", /Jordan Hale/);
   assert.match(desk.invoices.find((row) => row.name === "Maya Ellis")?.detail ?? "", /DB-/);
   assert.equal(desk.social?.name, "Sam Reyes");
   assert.match(desk.social?.line ?? "", /pantry post/);
-  assert.equal(desk.review?.name, "Avery Quinn");
-  assert.match(desk.review?.line ?? "", /pantry finally makes sense/);
-  assert.match(desk.review?.ask ?? "", /Maya Ellis/);
+});
+
+test("her private notes on a client never become a review or a post", () => {
+  const shelf = demoShelf("2026-12-07");
+  const avery = shelf.clients.find((person) => person.name === "Avery Quinn");
+  assert.ok(avery);
+  const clients = shelf.clients.map((person) =>
+    person.id === avery.id ? { ...person, notes: "Private: slow to pay, husband hates clutter talk." } : person,
+  );
+  const desk = commandCenter(shelf.jobs, clients, "2026-12-07");
+  assert.equal(desk.review, null);
+  assert.doesNotMatch(desk.posts.map((post) => post.body).join("\n"), /Private|slow to pay/);
+
+  const said: FeedItem = {
+    id: "22222222-2222-4222-8222-222222222222",
+    kind: "review",
+    name: "Avery Quinn",
+    line: "The pantry finally makes sense.",
+    at: "2026-12-07T16:00:00.000Z",
+    clientId: avery.id,
+    jobId: "",
+  };
+  const reviewed = commandCenter(shelf.jobs, clients, "2026-12-07", [said]);
+  assert.equal(reviewed.review?.name, "Avery Quinn");
+  assert.match(reviewed.review?.line ?? "", /pantry finally makes sense/);
+  assert.match(reviewed.review?.ask ?? "", /Maya Ellis/);
+  assert.match(reviewed.posts[1]?.body ?? "", /pantry finally makes sense/);
+  assert.doesNotMatch(reviewed.posts.map((post) => post.body).join("\n"), /Private|slow to pay/);
 });
 
 test("a new booking, text, call, estimate, invoice, and review show on home", () => {

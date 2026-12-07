@@ -1,7 +1,7 @@
 // Opens the tools she already runs the business with. Nothing here signs in
 // or stores a password. A link opens the tool, with this job filled in.
 
-import type { Handoff } from "./handoff";
+import { clientBusinessName, type Handoff } from "./handoff";
 import { JOB_STATUSES } from "./records";
 
 export const PAY_TOOLS = [
@@ -207,7 +207,8 @@ export function booksMailto(connections: Connections, handoff: Handoff): string 
   const email = connections.bookkeeperEmail.trim();
   if (!email) return null;
   const who = handoff.clientName.trim() || "A client";
-  const subject = `${handoff.businessName?.trim() || "Sortlight"} — ${who}`;
+  const business = clientBusinessName(handoff.businessName);
+  const subject = business ? `${business} — ${who}` : who;
   return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(quoteText(handoff))}`;
 }
 
@@ -310,7 +311,8 @@ function venmoUrl(handle: string, handoff: Handoff): string | null {
   url.searchParams.set("audience", "private");
   url.searchParams.set("recipients", user);
   url.searchParams.set("amount", dollars(handoff.totalCents));
-  url.searchParams.set("note", `${handoff.businessName?.trim() || "Sortlight"}, ${handoff.serviceName}`.slice(0, 200));
+  const business = clientBusinessName(handoff.businessName);
+  url.searchParams.set("note", (business ? `${business}, ${handoff.serviceName}` : handoff.serviceName).slice(0, 200));
   return url.toString();
 }
 

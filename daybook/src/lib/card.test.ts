@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chargeCard } from "./card.ts";
+import { recordCardPayment } from "./card.ts";
 
-const today = "2026-12-07";
-
-test("a valid card charges down to the last four", () => {
-  const paid = chargeCard({ number: "4242 4242 4242 4242", expiry: "12/28", cvc: "123", zip: "37215" }, today);
+test("a card payment is recorded by its last four", () => {
+  const paid = recordCardPayment({ last4: " 4242 " });
   assert.equal("last4" in paid, true);
   if (!("last4" in paid)) return;
   assert.equal(paid.last4, "4242");
 });
 
-test("a bad card, an old card, and a short code are refused", () => {
-  assert.equal(chargeCard({ number: "4242424242424243", expiry: "12/28", cvc: "123", zip: "37215" }, today).error, "That card number isn't valid.");
-  assert.equal(chargeCard({ number: "4242424242424242", expiry: "11/26", cvc: "123", zip: "37215" }, today).error, "That card is expired.");
-  assert.equal(chargeCard({ number: "4242424242424242", expiry: "12/28", cvc: "12", zip: "37215" }, today).error, "The security code is 3 or 4 digits.");
+test("anything but four digits is refused, so a full card number is never kept", () => {
+  const refused = "Enter the last four digits on the card.";
+  assert.deepEqual(recordCardPayment({ last4: "4242424242424242" }), { error: refused });
+  assert.deepEqual(recordCardPayment({ last4: "424" }), { error: refused });
+  assert.deepEqual(recordCardPayment({ last4: "42a2" }), { error: refused });
+  assert.deepEqual(recordCardPayment({ last4: "" }), { error: refused });
 });

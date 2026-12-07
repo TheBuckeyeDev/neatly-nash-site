@@ -35,7 +35,7 @@ import { DEMO_SAM } from "../lib/sample";
 import { pipeline, type PipelineStage } from "../lib/pipeline";
 import { deskPosts } from "../lib/posts";
 import { HomeScreen } from "./home";
-import { icsForQuote, mailtoQuote, smsHello, smsQuote, type Handoff } from "../lib/handoff";
+import { clientBusinessName, icsForQuote, mailtoQuote, smsHello, smsQuote, type Handoff } from "../lib/handoff";
 import { spokenSpan } from "../lib/when";
 import { framesFromVideo, shrinkPhoto } from "../lib/frames";
 import { readSight, samplePixels, type SightSample } from "../lib/sight";
@@ -284,6 +284,13 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     setDeskFrom(desk);
     setTab("desk");
     setDesk("connections");
+  }
+
+  function openRates() {
+    setTool(null);
+    setDeskFrom(desk);
+    setTab("desk");
+    setDesk("rates");
   }
 
   function backDesk() {
@@ -659,7 +666,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
       phone: person.phone,
       email: person.email,
       town: person.town,
-      notes: answer,
+      notes: person.notes,
       source: person.source,
       reached: true,
     });
@@ -994,8 +1001,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
         <InvoiceScreen
           jobs={jobs.filter((job) => job.status === "done" || ((job.status === "booked" || job.status === "in_progress") && !job.paidOn))}
           selectedId={invoiceFor}
-          businessName={settings?.businessName ?? "Sortlight"}
-          today={localToday()}
+          businessName={settings?.businessName ?? ""}
           onOpen={(jobId) => setInvoiceFor(jobId || null)}
           onSend={(jobId, text) => {
             const job = jobs.find((item) => item.id === jobId);
@@ -1025,7 +1031,16 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
             }
             remember("invoice", job.clientName, `Paid ${formatMoney(job.totalCents)} by card ····${last4}.`, job.clientId ?? "", jobId);
             refreshBook();
-            setBanner(`Charged ${formatMoney(job.totalCents)} on card ····${last4}.`);
+            setBanner(`Recorded ${formatMoney(job.totalCents)} paid by card ····${last4}.`);
+          }}
+          payLink={(jobId) => {
+            const job = jobs.find((item) => item.id === jobId);
+            return job ? paymentUrl(connections, handoffOf(job)) : null;
+          }}
+          onName={openRates}
+          onConnections={() => {
+            setTool(null);
+            openConnections();
           }}
           onHome={showHome}
           onBack={goBack}
@@ -1033,28 +1048,11 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
       ) : null}
       {tool === "reviews" ? (
         <ReviewsScreen
-          reviews={[
-            ...feed.filter((item) => item.kind === "review").map((item) => ({ name: item.name, line: item.line })),
-            ...clients
-              .filter((person) => person.notes.trim() !== "" && !feed.some((item) => item.kind === "review" && item.name === person.name))
-              .map((person) => ({ name: person.name, line: person.notes.trim() })),
-          ]}
+          reviews={feed.filter((item) => item.kind === "review").map((item) => ({ name: item.name, line: item.line }))}
           askName={jobs.find((job) => (job.status === "booked" || job.status === "in_progress") && job.clientId)?.clientName ?? ""}
           onAsk={askReview}
           onSave={(name, line) => {
             const person = clients.find((item) => item.name.toLowerCase() === name.toLowerCase());
-            if (person) {
-              openBook().saveClient({
-                id: person.id,
-                name: person.name,
-                phone: person.phone,
-                email: person.email,
-                town: person.town,
-                notes: line,
-                source: person.source,
-                reached: person.reached,
-              });
-            }
             remember("review", name, line, person?.id ?? "");
             refreshBook();
             setBanner(`Saved what ${name} said.`);
@@ -1107,8 +1105,8 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
               const day = jobs.find((job) => job.scheduledOn)?.scheduledOn;
               return day ? spokenDate(day) : "";
             })(),
-            reviewName: feed.find((item) => item.kind === "review")?.name ?? clients.find((person) => person.notes.trim())?.name ?? "",
-            reviewLine: feed.find((item) => item.kind === "review")?.line ?? clients.find((person) => person.notes.trim())?.notes ?? "",
+            reviewName: feed.find((item) => item.kind === "review")?.name ?? "",
+            reviewLine: feed.find((item) => item.kind === "review")?.line ?? "",
             offerName: jobs.find((job) => job.status === "quoted")?.clientName ?? "",
             offerAmount: (() => {
               const quoted = jobs.find((job) => job.status === "quoted");
@@ -1180,6 +1178,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
             lines: board.people.map((person) => `${person.name} ${formatMoney(person.cents)}`),
           }}
           onSwitch={() => signAs(null)}
+          onName={clientBusinessName(settings.businessName) ? undefined : openRates}
         />
       ) : null}
 
@@ -1759,7 +1758,7 @@ function handoffOf(job: Job): Handoff {
     scheduledOn: job.scheduledOn ?? "",
     spoken: job.spoken,
     totalCents: job.totalCents,
-    businessName: "Sortlight",
+    businessName: openBook().load().settings.businessName,
     startsAt: job.startsAt ?? undefined,
     endsAt: job.endsAt ?? undefined,
   };
@@ -2766,20 +2765,6 @@ function Clients({
               onResult("Write what they said.");
               return;
             }
-            const saved = openBook().saveClient({
-              id: open.person.id,
-              name: open.person.name,
-              phone: open.person.phone,
-              email: open.person.email,
-              town: open.person.town,
-              notes: line,
-              source: open.person.source,
-              reached: open.person.reached,
-            });
-            if ("error" in saved) {
-              onResult(saved.error);
-              return;
-            }
             onRemember("review", open.person.name, line, open.person.id);
             onRefresh();
             setSaid("");
@@ -3247,6 +3232,7 @@ function JobsPanel({
                     scheduledOn: job.scheduledOn ?? "",
                     spoken: job.spoken,
                     totalCents: job.totalCents,
+                    businessName: openBook().load().settings.businessName,
                   }}
                 />
                 </details>
@@ -3307,6 +3293,9 @@ function ToolLinks({
 
   return (
     <div className="tools">
+      {clientBusinessName(handoff.businessName) ? null : (
+        <p className="note-line">Your business name isn't set, so the email goes out with no name on it. Add it under Your rates.</p>
+      )}
       <div className="row-actions">
         <a className="secondary" href={mailtoQuote(handoff)}>
           Send an email
@@ -3647,6 +3636,15 @@ function RatesPanel({
         The starter day rate is $600 so a quote has a number before you've set yours.
       </p>
       <div className="grid two" style={{ marginTop: 16 }}>
+        <label>
+          Your business name
+          <input
+            value={draft.businessName}
+            placeholder="Clients see this on quotes and invoices"
+            autoComplete="organization"
+            onChange={(event) => setDraft({ ...draft, businessName: event.target.value })}
+          />
+        </label>
         <label>
           Day rate
           <input

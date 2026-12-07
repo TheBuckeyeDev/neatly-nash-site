@@ -275,15 +275,10 @@ export function commandCenter(
     ? { name: posted.name, where: sourceLabel(posted.source) || "Social", line: posted.notes.trim() || "A new message." }
     : null;
 
+  // Only a review she logged. Person.notes are private and never stand in for one.
   const loggedReview = feed.find((item) => item.kind === "review");
-  const paidJob = jobs.find((job) => job.status === "done" && job.paidOn);
-  const reviewer = paidJob ? clients.find((person) => person.id === paidJob.clientId || person.name === paidJob.clientName) : undefined;
   const ask = visit ? `Ask ${visit.clientName} after ${spokenDate(visit.scheduledOn ?? "")}.` : "";
-  const review = loggedReview
-    ? { name: loggedReview.name, line: loggedReview.line, ask }
-    : reviewer && reviewer.notes.trim()
-      ? { name: reviewer.name, line: reviewer.notes.trim(), ask }
-      : null;
+  const review = loggedReview ? { name: loggedReview.name, line: loggedReview.line, ask } : null;
   const posts = deskPosts({
     town: visit?.town ?? "",
     room: visit ? room(visit).toLowerCase() : "",
