@@ -10,6 +10,12 @@ export const DEMO_MAYA_JOB = "a1111111-1111-4111-8111-111111111101";
 export const DEMO_JORDAN = "b2222222-2222-4222-8222-222222222222";
 export const DEMO_JORDAN_JOB = "b2222222-2222-4222-8222-222222222202";
 export const DEMO_SAM = "c3333333-3333-4333-8333-333333333333";
+export const DEMO_AVERY = "d4444444-4444-4444-8444-444444444444";
+export const DEMO_AVERY_JOB = "d4444444-4444-4444-8444-444444444401";
+export const DEMO_DREW = "e5555555-5555-4555-8555-555555555555";
+
+const ORIGINAL_JOBS = [DEMO_MAYA_JOB, DEMO_JORDAN_JOB];
+const ORIGINAL_CLIENTS = [DEMO_MAYA, DEMO_JORDAN, DEMO_SAM];
 
 export type DemoShelf = {
   settings: Settings;
@@ -43,6 +49,7 @@ function job(
   scheduledOn: string | null,
   quote: Quote,
   input: QuoteInput,
+  extra: { notes?: string; paidOn?: string | null; onCalendar?: boolean } = {},
 ): SavedJob {
   return {
     id,
@@ -61,11 +68,11 @@ function job(
     lines: quote.lines,
     calendarNote: quote.calendarNote,
     scheduledOn,
-    notes: "",
+    notes: extra.notes ?? "",
     laborDays: quote.laborDays,
     actualDays: null,
-    onCalendar: false,
-    paidOn: null,
+    onCalendar: extra.onCalendar === true,
+    paidOn: extra.paidOn ?? null,
     visit: {
       service: input.service,
       spaceIds: input.spaceIds,
@@ -128,18 +135,61 @@ export function demoShelf(today: string): DemoShelf {
       phone: "615-555-0194",
       email: "",
       town: "Brentwood",
-      notes: "Asked about a pantry on Instagram.",
+      notes: "I saw the pantry post. Can you come to Brentwood?",
       source: "instagram",
       reached: false,
     },
+    {
+      id: DEMO_AVERY,
+      name: "Avery Quinn",
+      phone: "615-555-0160",
+      email: "",
+      town: "Franklin",
+      notes: "The pantry finally makes sense.",
+      source: "friend",
+      reached: true,
+    },
+    {
+      id: DEMO_DREW,
+      name: "Drew Patel",
+      phone: "615-555-0177",
+      email: "",
+      town: "Nashville",
+      notes: "Called about the garage. No day yet.",
+      source: "",
+      reached: false,
+    },
   ];
+  const averyInput: QuoteInput = {
+    service: "reset",
+    spaceIds: ["pantry"],
+    rooms: 1,
+    condition: "typical",
+    materials: [],
+    ownedCreditCents: 0,
+    town: "Franklin",
+  };
+  const avery = priced(averyInput, settings);
+  const finishedOn = plusDays(today, -18);
   return {
     settings,
     connections: { ...DEFAULT_CONNECTIONS },
     clients,
     jobs: [
       job(DEMO_MAYA_JOB, DEMO_MAYA, "Maya Ellis", "615-555-0142", "Franklin", "booked", plusDays(today, 2), maya, mayaInput),
-      job(DEMO_JORDAN_JOB, DEMO_JORDAN, "Jordan Hale", "615-555-0188", "Nashville", "quoted", null, jordan, jordanInput),
+      job(DEMO_JORDAN_JOB, DEMO_JORDAN, "Jordan Hale", "615-555-0188", "Nashville", "quoted", null, jordan, jordanInput, {
+        notes: "Estimated from a photo of the closet.",
+      }),
+      job(DEMO_AVERY_JOB, DEMO_AVERY, "Avery Quinn", "615-555-0160", "Franklin", "done", finishedOn, avery, averyInput, {
+        paidOn: finishedOn,
+        onCalendar: true,
+      }),
     ],
   };
+}
+
+export function untouchedDemo(shelf: { jobs: { id: string }[]; clients: { id: string }[] }): boolean {
+  const jobs = shelf.jobs.map((item) => item.id).sort();
+  const clients = shelf.clients.map((item) => item.id).sort();
+  return jobs.join() === [...ORIGINAL_JOBS].sort().join() && clients.join() === [...ORIGINAL_CLIENTS].sort().join();
 }

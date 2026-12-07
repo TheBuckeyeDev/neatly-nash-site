@@ -250,6 +250,34 @@ button { cursor: pointer; }
 .day-act input { width: 100%; min-width: 0; }
 .day-act .primary { margin: 0; white-space: nowrap; }
 .today-new { width: 100%; margin-top: 16px; }
+
+.home { display: flex; flex-direction: column; gap: 12px; }
+.home-next, .home-board article {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 16px;
+}
+.home-next .say { font-size: 1.45rem; }
+.home-next .primary { margin-top: 12px; }
+.home-board { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.home-board h3 { margin: 0 0 4px; font-size: 1.05rem; }
+.home-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.home-row h4 { margin: 0; font-size: 1rem; font-weight: 600; }
+.home-row p { margin: 2px 0 0; color: var(--muted); }
+.home-row strong { font-family: var(--font-display); font-weight: 600; white-space: nowrap; }
+.home-money { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.home-board .primary, .home-board .secondary { margin-top: 8px; }
+@media (min-width: 801px) {
+  .home-board { grid-template-columns: 1fr 1fr; }
+}
 .today-back { padding-top: 0; }
 
 .tabs {
@@ -617,7 +645,7 @@ button.client-row p { margin: 4px 0 0; color: var(--muted); }
   .lede { display: none; }
   .tabs {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-columns: 1fr 1fr 1fr 1fr;
     position: fixed;
     left: 0;
     right: 0;
@@ -634,9 +662,9 @@ button.client-row p { margin: 4px 0 0; color: var(--muted); }
   }
   .tabs a {
     border-radius: 0;
-    padding: 12px 8px;
+    padding: 12px 4px;
     color: var(--muted);
-    font-size: 0.72rem;
+    font-size: 0.68rem;
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }

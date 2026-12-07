@@ -1,0 +1,229 @@
+// The home screen is the business, read from the book. The next step is chosen here.
+
+import { sourceLabel, type Person } from "./clients";
+import { googleCalendarUrl, spokenDate } from "./connections";
+import { planDay, type DayAction } from "./day";
+import { formatMoney, SPACES } from "./pricing";
+
+const WRITTEN = new Set(["instagram", "facebook", "text", "google"]);
+
+export type HomeJob = {
+  id: string;
+  clientName: string;
+  clientId?: string;
+  phone: string;
+  email: string;
+  town: string;
+  serviceName: string;
+  status: string;
+  totalCents: number;
+  scheduledOn: string | null;
+  notes: string;
+  spoken: string[];
+  onCalendar?: boolean;
+  paidOn?: string | null;
+  visit?: { spaceIds: string[] };
+};
+
+export type HomeNext = {
+  line: string;
+  why: string;
+  label: string;
+  action: DayAction;
+  jobId: string | null;
+  clientId: string | null;
+  href: string | null;
+};
+
+export type HomeCommand = {
+  next: HomeNext | null;
+  calendar: { id: string; name: string; when: string; detail: string }[];
+  inbox: { id: string; name: string; kind: "text" | "call"; line: string; reply: string }[];
+  history: { id: string; name: string; when: string; detail: string; state: string }[];
+  invoices: { id: string; name: string; amount: string; detail: string; paid: boolean; text: string }[];
+  financing: { id: string; name: string; amount: string; plan: string; text: string } | null;
+  estimate: { id: string; name: string; amount: string; from: string; detail: string } | null;
+  marketing: string;
+  social: { name: string; where: string; line: string } | null;
+  review: { name: string; line: string; ask: string } | null;
+};
+
+function room(job: HomeJob): string {
+  const id = job.visit?.spaceIds[0];
+  return SPACES.find((space) => space.id === id)?.name ?? "";
+}
+
+function firstName(name: string): string {
+  return name.trim().split(/\s+/)[0] || "there";
+}
+
+function stage(job: HomeJob): string {
+  if (job.status === "done" && job.paidOn) return "Paid";
+  if (job.status === "done") return "Done";
+  if (job.status === "booked" || job.status === "in_progress") return "Booked";
+  if (job.status === "quoted" || job.status === "walkthrough") return "Quoted";
+  return job.status;
+}
+
+function whyFor(action: DayAction, name: string, when: string): string {
+  if (action === "calendar") return `${name} is booked for ${when}. The visit is not on the calendar yet.`;
+  if (action === "call") return `${name} has not been called.`;
+  if (action === "book") return `${name} has a price and no day.`;
+  if (action === "pay") return `${name} is finished and the invoice is still open.`;
+  if (action === "done") return `${name}'s visit is today.`;
+  if (action === "price") return `${name} is waiting for a price.`;
+  if (action === "text") return `${name} is already on the calendar.`;
+  return `${name} is next.`;
+}
+
+export function commandCenter(jobs: readonly HomeJob[], clients: readonly Person[], today: string): HomeCommand {
+  const leads = clients.map((person) => ({
+    id: person.id,
+    name: person.name,
+    phone: person.phone,
+    town: person.town,
+    from: sourceLabel(person.source),
+    reached: person.reached,
+  }));
+  const plan = planDay(jobs, today, leads);
+  const nextJob = plan.next?.kind === "job" ? jobs.find((job) => job.id === plan.next?.id) ?? null : null;
+  const next: HomeNext | null = plan.next
+    ? {
+        line:
+          plan.next.action === "calendar"
+            ? `Put ${plan.next.clientName} on the calendar.`
+            : plan.next.action === "call"
+              ? `Call ${plan.next.clientName}.`
+              : plan.next.action === "price"
+                ? `Price a room for ${plan.next.clientName}.`
+                : plan.next.action === "pay"
+                  ? `${plan.next.clientName} still owes ${formatMoney(plan.next.cents)}.`
+                  : plan.next.action === "book"
+                    ? `Book a day for ${plan.next.clientName}.`
+                    : plan.next.label || `Next is ${plan.next.clientName}.`,
+        why: whyFor(plan.next.action ?? "book", plan.next.clientName, plan.next.when),
+        label: plan.next.label || "Do this",
+        action: plan.next.action ?? "book",
+        jobId: nextJob?.id ?? null,
+        clientId: plan.next.kind === "lead" ? plan.next.id : nextJob?.clientId ?? null,
+        href:
+          plan.next.action === "calendar" && nextJob?.scheduledOn
+            ? googleCalendarUrl({
+                clientName: nextJob.clientName,
+                email: nextJob.email,
+                phone: nextJob.phone,
+                town: nextJob.town,
+                serviceName: nextJob.serviceName,
+                scheduledOn: nextJob.scheduledOn,
+                spoken: nextJob.spoken,
+                totalCents: nextJob.totalCents,
+              })
+            : null,
+      }
+    : null;
+
+  const calendar = jobs
+    .filter((job) => job.scheduledOn && job.scheduledOn >= today && (job.status === "booked" || job.status === "in_progress"))
+    .slice()
+    .sort((a, b) => (a.scheduledOn ?? "").localeCompare(b.scheduledOn ?? ""))
+    .map((job) => ({
+      id: job.id,
+      name: job.clientName,
+      when: spokenDate(job.scheduledOn ?? ""),
+      detail: [room(job), job.town].filter(Boolean).join(" · "),
+    }));
+
+  const inbox = clients
+    .filter((person) => !person.reached && person.phone.trim() !== "")
+    .map((person) => {
+      const kind = WRITTEN.has(person.source) ? "text" : "call";
+      return {
+        id: person.id,
+        name: person.name,
+        kind: kind as "text" | "call",
+        line: person.notes.trim() || sourceLabel(person.source) || "New",
+        reply: `Hi ${firstName(person.name)}, I can help with that. What day works?`,
+      };
+    });
+
+  const history = jobs
+    .slice()
+    .sort((a, b) => (b.scheduledOn ?? "").localeCompare(a.scheduledOn ?? ""))
+    .map((job) => ({
+      id: job.id,
+      name: job.clientName,
+      when: job.scheduledOn ? spokenDate(job.scheduledOn) : "No day",
+      detail: [room(job), job.town].filter(Boolean).join(" · "),
+      state: stage(job),
+    }));
+
+  const invoices = jobs
+    .filter((job) => (job.status === "done" && job.paidOn) || ((job.status === "booked" || job.status === "in_progress") && !job.paidOn))
+    .map((job) => {
+      const paid = Boolean(job.paidOn);
+      const when = job.scheduledOn ? spokenDate(job.scheduledOn) : "the visit";
+      const amount = formatMoney(job.totalCents);
+      return {
+        id: job.id,
+        name: job.clientName,
+        amount,
+        detail: paid ? `Paid ${spokenDate(job.paidOn ?? "")}` : `Due ${when}`,
+        paid,
+        text: `Hi ${firstName(job.clientName)}, the visit is ${amount}, due ${when}.`,
+      };
+    });
+
+  const quoted = jobs
+    .filter((job) => job.status === "quoted" || job.status === "walkthrough")
+    .slice()
+    .sort((a, b) => b.totalCents - a.totalCents)[0];
+  const financing = quoted
+    ? (() => {
+        const half = Math.floor(quoted.totalCents / 2);
+        const rest = quoted.totalCents - half;
+        const place = room(quoted).toLowerCase() || "room";
+        const plan = `${formatMoney(half)} holds the day. ${formatMoney(rest)} when the ${place} is done.`;
+        return {
+          id: quoted.id,
+          name: quoted.clientName,
+          amount: formatMoney(quoted.totalCents),
+          plan,
+          text: `Hi ${firstName(quoted.clientName)}, ${plan}`,
+        };
+      })()
+    : null;
+
+  const pictured = jobs.find((job) => /photo|video/i.test(job.notes)) ?? quoted ?? null;
+  const estimate = pictured
+    ? {
+        id: pictured.id,
+        name: pictured.clientName,
+        amount: formatMoney(pictured.totalCents),
+        from: /video/i.test(pictured.notes) ? "From the video" : "From the photo",
+        detail: pictured.notes.trim() || [room(pictured), pictured.town].filter(Boolean).join(" · "),
+      }
+    : null;
+
+  const visit = jobs.find((job) => (job.status === "booked" || job.status === "in_progress") && job.scheduledOn);
+  const marketing = visit
+    ? `A ${visit.town} ${room(visit).toLowerCase() || "home"}. One day.`
+    : "One day in a home. That's the work.";
+
+  const posted = clients.find((person) => person.source === "instagram" || person.source === "facebook");
+  const social = posted
+    ? { name: posted.name, where: sourceLabel(posted.source) || "Social", line: posted.notes.trim() || "A new message." }
+    : null;
+
+  const paidJob = jobs.find((job) => job.status === "done" && job.paidOn);
+  const reviewer = paidJob ? clients.find((person) => person.id === paidJob.clientId || person.name === paidJob.clientName) : undefined;
+  const review =
+    reviewer && reviewer.notes.trim()
+      ? {
+          name: reviewer.name,
+          line: reviewer.notes.trim(),
+          ask: visit ? `Ask ${visit.clientName} after ${spokenDate(visit.scheduledOn ?? "")}.` : "",
+        }
+      : null;
+
+  return { next, calendar, inbox, history, invoices, financing, estimate, marketing, social, review };
+}
