@@ -9,6 +9,7 @@ import { invoiceNumber } from "./invoice";
 import { deskPosts, type DeskPost } from "./posts";
 import { formatMoney, SPACES } from "./pricing";
 import { latestThreads } from "./thread";
+import { RANGE_LABEL, isOpen, rangeLine, type Request } from "./capture";
 
 const WRITTEN = new Set(["instagram", "facebook", "text", "google"]);
 
@@ -53,8 +54,18 @@ export type HomeRecord = {
   openId: string;
 };
 
+export type HomeDraft = {
+  id: string;
+  clientId: string | null;
+  name: string;
+  line: string;
+  range: string;
+  label: string;
+};
+
 export type HomeCommand = {
   next: HomeNext | null;
+  drafts: HomeDraft[];
   due: string;
   book: HomeRecord[];
   calendar: { id: string; name: string; when: string; detail: string }[];
@@ -102,6 +113,7 @@ export function commandCenter(
   today: string,
   feed: readonly FeedItem[] = [],
   messages: readonly BookMessage[] = [],
+  requests: readonly Request[] = [],
 ): HomeCommand {
   const leads = clients.map((person) => ({
     id: person.id,
@@ -156,6 +168,27 @@ export function commandCenter(
             : null,
       }
     : null;
+
+  const drafts: HomeDraft[] = requests
+    .filter((request) => isOpen(request) && (request.draft || !request.clientId))
+    .map((request) => {
+      const person = clients.find((item) => item.id === request.clientId);
+      const photos = request.imageIds.length;
+      const sent = photos > 0 ? `${photos} ${photos === 1 ? "photo" : "photos"}` : "their words";
+      return {
+        id: request.id,
+        clientId: person?.id ?? null,
+        name: person?.name ?? "Not tied to a client yet",
+        line: request.draft ? `${capital(request.draft.room)} from ${sent}.` : request.understood || `From ${sent}.`,
+        range: request.draft ? `About ${rangeLine(request.draft)}` : "",
+        label: RANGE_LABEL,
+      };
+    });
+  const shown = next?.clientId ? requests.find((request) => isOpen(request) && request.draft && request.clientId === next.clientId) : undefined;
+  const sender = clients.find((person) => person.id === shown?.clientId);
+  if (next && shown?.draft && sender) {
+    next.why = `From ${firstName(sender.name)}'s photos, the ${shown.draft.room} is about ${rangeLine(shown.draft)}. Confirm at the walkthrough.`;
+  }
 
   const calendar = jobs
     .filter((job) => job.scheduledOn && job.scheduledOn >= today && (job.status === "booked" || job.status === "in_progress"))
@@ -321,7 +354,11 @@ export function commandCenter(
     ...people,
   ];
 
-  return { next, due, book, calendar, inbox, history, invoices, financing, estimate, posts, social, review };
+  return { next, drafts, due, book, calendar, inbox, history, invoices, financing, estimate, posts, social, review };
+}
+
+function capital(value: string): string {
+  return value ? `${value.charAt(0).toUpperCase()}${value.slice(1)}` : value;
 }
 
 function visitWhen(job: HomeJob): string {
