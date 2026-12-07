@@ -16,11 +16,13 @@ export function MonthScreen({
   today,
   jobs,
   onHome,
+  onBack,
   onBook,
 }: {
   today: string;
   jobs: { id: string; clientName: string; scheduledOn: string | null; startsAt?: string | null; endsAt?: string | null; status: string; town: string; serviceName: string }[];
   onHome: () => void;
+  onBack: () => void;
   onBook: (jobId: string, date: string, startsAt: string, endsAt: string) => void;
 }) {
   const [startsAt, setStartsAt] = useState("09:00");
@@ -36,6 +38,9 @@ export function MonthScreen({
   return (
     <section className="today">
       <div className="back-row">
+        <button className="text-btn" type="button" onClick={onBack}>
+          Back
+        </button>
         <button className="text-btn" type="button" onClick={onHome}>
           Home
         </button>
@@ -109,6 +114,7 @@ export function ThreadScreen({
   onCallNote,
   onEnd,
   onHome,
+  onBack,
 }: {
   people: { id: string; name: string; phone: string }[];
   messages: ThreadMessage[];
@@ -125,6 +131,7 @@ export function ThreadScreen({
   onCallNote?: (value: string) => void;
   onEnd?: (clientId: string, note: string) => void;
   onHome: () => void;
+  onBack: () => void;
 }) {
   const person = people.find((item) => item.id === openId) ?? null;
   const thread = person ? threadFor(messages, person.id) : [];
@@ -133,6 +140,9 @@ export function ThreadScreen({
     return (
       <section className="today">
         <div className="back-row">
+          <button className="text-btn" type="button" onClick={onBack}>
+            Back
+          </button>
           <button className="text-btn" type="button" onClick={onHome}>
             Home
           </button>
@@ -156,7 +166,7 @@ export function ThreadScreen({
     <section className="today">
       <div className="back-row">
         <button className="text-btn" type="button" onClick={() => onOpen("")}>
-          Texts
+          Back
         </button>
         <button className="text-btn" type="button" onClick={onHome}>
           Home
@@ -243,6 +253,7 @@ export function InvoiceScreen({
   onPaid,
   onCard,
   onHome,
+  onBack,
 }: {
   jobs: InvoiceJob[];
   selectedId: string | null;
@@ -253,6 +264,7 @@ export function InvoiceScreen({
   onPaid: (jobId: string) => void;
   onCard: (jobId: string, last4: string) => void;
   onHome: () => void;
+  onBack: () => void;
 }) {
   const [taking, setTaking] = useState(false);
   const [number, setNumber] = useState("");
@@ -265,6 +277,9 @@ export function InvoiceScreen({
     return (
       <section className="today">
         <div className="back-row">
+          <button className="text-btn" type="button" onClick={onBack}>
+            Back
+          </button>
           <button className="text-btn" type="button" onClick={onHome}>
             Home
           </button>
@@ -293,7 +308,7 @@ export function InvoiceScreen({
     <section className="today">
       <div className="back-row">
         <button className="text-btn" type="button" onClick={() => onOpen("")}>
-          Invoices
+          Back
         </button>
         <button className="text-btn" type="button" onClick={onHome}>
           Home
@@ -370,18 +385,23 @@ export function ReviewsScreen({
   onAsk,
   onSave,
   onHome,
+  onBack,
 }: {
   reviews: { name: string; line: string }[];
   askName: string;
   onAsk: () => void;
   onSave: (name: string, line: string) => void;
   onHome: () => void;
+  onBack: () => void;
 }) {
   const [name, setName] = useState("");
   const [line, setLine] = useState("");
   return (
     <section className="today">
       <div className="back-row">
+        <button className="text-btn" type="button" onClick={onBack}>
+          Back
+        </button>
         <button className="text-btn" type="button" onClick={onHome}>
           Home
         </button>
@@ -429,6 +449,7 @@ export function PostsScreen({
   onPost,
   onCopy,
   onHome,
+  onBack,
 }: {
   posts: DeskPost[];
   posted: string[];
@@ -437,6 +458,7 @@ export function PostsScreen({
   onPost: (title: string) => void;
   onCopy: (body: string) => void;
   onHome: () => void;
+  onBack: () => void;
 }) {
   const [sheet, setSheet] = useState<DeskPost | null>(null);
   async function publish(post: DeskPost) {
@@ -456,6 +478,9 @@ export function PostsScreen({
   return (
     <section className="today">
       <div className="back-row">
+        <button className="text-btn" type="button" onClick={onBack}>
+          Back
+        </button>
         <button className="text-btn" type="button" onClick={onHome}>
           Home
         </button>

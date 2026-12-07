@@ -30,6 +30,7 @@ import { HomeScreen } from "./home";
 import { icsForQuote, mailtoQuote, smsHello, smsQuote, type Handoff } from "../lib/handoff";
 import { spokenSpan } from "../lib/when";
 import { framesFromVideo, shrinkPhoto } from "../lib/frames";
+import { readSight, samplePixels, type SightSample } from "../lib/sight";
 import { demoShelf, utcToday } from "../lib/sample";
 import { applyMaterialAdjust, findSource, readNote, type NoteFill } from "../lib/note";
 import {
@@ -305,6 +306,39 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     setCalling(null);
     setTab("home");
     setFace("today");
+  }
+
+  function goBack() {
+    if (tool === "thread" && threadFor) {
+      setThreadFor(null);
+      setThreadDraft("");
+      setCalling(null);
+      return;
+    }
+    if (tool === "invoice" && invoiceFor) {
+      setInvoiceFor(null);
+      return;
+    }
+    if (tool) {
+      setTool(null);
+      setCalling(null);
+      return;
+    }
+    if (tab === "flat" && face === "quote") {
+      if (fromPhoto) showHome();
+      else showToday();
+      return;
+    }
+    if (tab === "people" && (openPerson || addingClient)) {
+      setOpenPerson(null);
+      setAddingClient(false);
+      return;
+    }
+    if (tab === "desk" && desk !== "hub") {
+      setDesk("hub");
+      return;
+    }
+    showHome();
   }
 
   function openTool(place: Tool, id = "") {
@@ -707,6 +741,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           today={localToday()}
           jobs={jobs}
           onHome={showHome}
+          onBack={goBack}
           onBook={(jobId, date, startsAt, endsAt) => {
             const job = jobs.find((item) => item.id === jobId);
             if (!job) return;
@@ -730,7 +765,10 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           draft={threadDraft}
           onOpen={(clientId) => {
             setThreadFor(clientId || null);
-            if (!clientId) setThreadDraft("");
+            if (!clientId) {
+              setThreadDraft("");
+              setCalling(null);
+            }
           }}
           onDraft={setThreadDraft}
           onSend={(clientId, body) => {
@@ -764,6 +802,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           onCallNote={setCallNote}
           onEnd={endCall}
           onHome={showHome}
+          onBack={goBack}
         />
       ) : null}
       {tool === "invoice" ? (
@@ -804,6 +843,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
             setBanner(`Charged ${formatMoney(job.totalCents)} on card ····${last4}.`);
           }}
           onHome={showHome}
+          onBack={goBack}
         />
       ) : null}
       {tool === "reviews" ? (
@@ -835,6 +875,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
             setBanner(`Saved what ${name} said.`);
           }}
           onHome={showHome}
+          onBack={goBack}
         />
       ) : null}
       {tool === "posts" ? (
@@ -859,6 +900,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           onPost={postIt}
           onCopy={(line) => void copyLine(line)}
           onHome={showHome}
+          onBack={goBack}
         />
       ) : null}
 
@@ -907,6 +949,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
             if (kind === "call") callClient(person.id);
             else textClient(person.id, `Hi ${person.name.split(" ")[0]}, I can help with that. What day works?`);
           }}
+          onBack={goBack}
         />
       ) : null}
       {tool === null && tab === "flat" && face === "quote" ? (
@@ -963,7 +1006,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           {desk !== "hub" ? (
             <div className="back-row">
               <button className="text-btn" type="button" onClick={() => setDesk("hub")}>
-                The business
+                Back
               </button>
               <button className="text-btn" type="button" onClick={showHome}>
                 Home
@@ -976,6 +1019,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
               onOpen={(place) => openTool(place)}
               onBookings={() => setDesk("book")}
               onHome={showHome}
+              onBack={goBack}
             />
           ) : null}
           {desk === "book" ? (
@@ -1031,6 +1075,7 @@ function Today({
   onResult,
   onRemember,
   onReachPerson,
+  onBack,
 }: {
   jobs: Job[];
   clients: Person[];
@@ -1041,6 +1086,7 @@ function Today({
   onResult: (message: string) => void;
   onRemember: (kind: FeedKind, name: string, line: string, clientId?: string, jobId?: string) => void;
   onReachPerson: (person: Person, kind: "text" | "call") => void;
+  onBack: () => void;
 }) {
   const today = localToday();
   const [dates, setDates] = useState<Record<string, string>>({});
@@ -1185,6 +1231,11 @@ function Today({
 
   return (
     <section className="today">
+      <div className="back-row">
+        <button className="text-btn" type="button" onClick={onBack}>
+          Back
+        </button>
+      </div>
       <h2>Today</h2>
       <p className="say">{glance}</p>
       {plan.owedCents > 0 && plan.next?.action !== "pay" ? <p className="say say-next">Still owed {formatMoney(plan.owedCents)}.</p> : null}
@@ -1458,6 +1509,39 @@ function dayAfter(iso: string): string {
   return date.toISOString().slice(0, 10);
 }
 
+function loadFrame(url: string): Promise<ImageBitmap> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      createImageBitmap(image).then(resolve, reject);
+    };
+    image.onerror = () => reject(new Error("That photo didn't load."));
+    image.src = url;
+  });
+}
+
+async function framesOf(urls: string[]): Promise<SightSample[]> {
+  const samples: SightSample[] = [];
+  for (const url of urls) {
+    const bitmap = await loadFrame(url);
+    try {
+      const width = Math.min(96, bitmap.width);
+      const height = Math.max(1, Math.round((bitmap.height / Math.max(bitmap.width, 1)) * width));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) continue;
+      context.drawImage(bitmap, 0, 0, width, height);
+      const pixels = context.getImageData(0, 0, width, height);
+      samples.push(samplePixels(pixels.data, width, height));
+    } finally {
+      bitmap.close();
+    }
+  }
+  return samples;
+}
+
 function QuotePanel({
   onToday,
   onHome,
@@ -1561,11 +1645,6 @@ function QuotePanel({
 
   async function addPhotos(list: FileList | null) {
     if (!list || list.length === 0) return;
-    if (!modelOn) {
-      setUnderstood("I can't see pictures yet. Tap a room.");
-      setNoteSource("");
-      return;
-    }
     setUnderstood("");
     try {
       const next: string[] = [];
@@ -1583,11 +1662,6 @@ function QuotePanel({
   async function addVideo(list: FileList | null) {
     const file = list?.[0];
     if (!file) return;
-    if (!modelOn) {
-      setUnderstood("I can't see videos yet. Tap a room.");
-      setNoteSource("");
-      return;
-    }
     setReading(true);
     setUnderstood("");
     try {
@@ -1620,18 +1694,30 @@ function QuotePanel({
     try {
       let fill: NoteFill;
       let source: "note" | "model" = "note";
-      try {
-        const result = await sendJson<{ fill: NoteFill; source: "note" | "model" }>("/api/read", {
-          note: trimmed,
-          photos: shots,
-          fromVideo,
-          towns,
-        });
-        fill = result.fill;
-        source = result.source;
-      } catch (error) {
-        if (!(error instanceof TypeError) || shots.length > 0) throw error;
-        fill = readNote(trimmed, towns);
+      const fromThePicture = async () => readSight(await framesOf(shots), fromVideo);
+      if (shots.length > 0 && !modelOn) {
+        const seen = await fromThePicture();
+        fill = { condition: seen.condition, understood: seen.understood };
+      } else {
+        try {
+          const result = await sendJson<{ fill: NoteFill; source: "note" | "model" }>("/api/read", {
+            note: trimmed,
+            photos: shots,
+            fromVideo,
+            towns,
+          });
+          fill = result.fill;
+          source = result.source;
+        } catch (error) {
+          if (shots.length > 0) {
+            const seen = await fromThePicture();
+            fill = { condition: seen.condition, understood: seen.understood };
+          } else if (error instanceof TypeError) {
+            fill = readNote(trimmed, towns);
+          } else {
+            throw error;
+          }
+        }
       }
       if (fill.spaceIds?.some((id) => !FIRST_SPACES.includes(id))) setAllSpaces(true);
       onApplyNote(fill);
@@ -1691,7 +1777,7 @@ function QuotePanel({
     >
       <div className="back-row">
         <button className="text-btn today-back" type="button" onClick={onToday}>
-          {backLabel}
+          Back
         </button>
         {backLabel === "Home" ? null : (
           <button className="text-btn" type="button" onClick={onHome}>
@@ -1710,18 +1796,34 @@ function QuotePanel({
         <p className="warn">{priced.error}</p>
       )}
 
-      <label className="secondary file-btn">
-        Picture
-        <input
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onChange={(event) => {
-            void addPhotos(event.target.files);
-            event.target.value = "";
-          }}
-        />
-      </label>
+      <div className="row-actions">
+        <label className="secondary file-btn">
+          Photo
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            aria-label="Add a photo"
+            onChange={(event) => {
+              void addPhotos(event.target.files);
+              event.target.value = "";
+            }}
+          />
+        </label>
+        <label className="secondary file-btn">
+          Video
+          <input
+            type="file"
+            accept="video/*"
+            capture="environment"
+            aria-label="Add a video"
+            onChange={(event) => {
+              void addVideo(event.target.files);
+              event.target.value = "";
+            }}
+          />
+        </label>
+      </div>
       {reading ? <p className="empty">Reading the room.</p> : null}
       {understood && !reading ? <p className="empty">{understood}</p> : null}
 
@@ -2225,7 +2327,7 @@ function Clients({
       <section className="today">
         <div className="back-row">
           <button className="text-btn" type="button" onClick={onBack}>
-            Clients
+            Back
           </button>
           <button className="text-btn" type="button" onClick={onHome}>
             Home
@@ -2320,6 +2422,11 @@ function Clients({
 
   return (
     <section className="today">
+      <div className="back-row">
+        <button className="text-btn" type="button" onClick={onHome}>
+          Back
+        </button>
+      </div>
       <h2>Clients</h2>
       <p className="say">{rows.length === 0 ? "No one is in the book yet." : `${rows.length} in the book.`}</p>
       <label className="find">
@@ -2375,7 +2482,7 @@ function ClientForm({
     >
       <div className="back-row">
         <button className="text-btn" type="button" onClick={onCancel}>
-          Clients
+          Back
         </button>
         <button className="text-btn" type="button" onClick={onHome}>
           Home
@@ -2436,14 +2543,21 @@ function BusinessHub({
   onOpen,
   onBookings,
   onHome,
+  onBack,
 }: {
   booked: number;
   onOpen: (place: "calendar" | "thread" | "invoice" | "reviews" | "posts") => void;
   onBookings: () => void;
   onHome: () => void;
+  onBack: () => void;
 }) {
   return (
     <section className="today">
+      <div className="back-row">
+        <button className="text-btn" type="button" onClick={onBack}>
+          Back
+        </button>
+      </div>
       <h2>The business</h2>
       <p className="say">The tools are here.</p>
       <div className="home-board">
