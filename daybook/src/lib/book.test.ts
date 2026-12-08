@@ -257,3 +257,42 @@ test("a new book has no business name, and the app's old name is not kept as her
   book.saveSettings({ ...DEFAULT_SETTINGS, businessName: " Neatly Nash " });
   assert.equal(book.load().settings.businessName, "Neatly Nash");
 });
+
+test("turning color order on after the quote is saved reprices from the same quote", () => {
+  const book = openBook(memory());
+  const saved = book.saveJob({ clientName: "Sarah", input });
+  assert.equal("job" in saved, true);
+  if (!("job" in saved)) return;
+  const before = saved.job.laborCents;
+  const on = book.savePlan(saved.job.id, [{ spaceId: "pantry", groups: [], colorOrder: true }]);
+  assert.equal(on !== null && "job" in on, true);
+  if (!on || !("job" in on)) return;
+  const again = priceQuote({ ...input, colorOrder: true }, book.load().settings);
+  assert.equal(again.ok, true);
+  if (!again.ok) return;
+  assert.equal(on.job.laborCents, again.quote.laborCents);
+  assert.ok(on.job.laborCents > before);
+  assert.equal(on.job.visit?.colorOrder, true);
+  assert.equal(on.job.lines.some((line) => line.label === "Color order"), true);
+  const off = book.savePlan(saved.job.id, [{ spaceId: "pantry", groups: [] }]);
+  assert.equal(off !== null && "job" in off && off.job.laborCents, before);
+  assert.equal(off !== null && "job" in off && off.job.visit?.colorOrder, undefined);
+});
+
+test("another phone opens the same book and keeps a client this phone does not have yet", () => {
+  const here = openBook(memory());
+  here.startOwn({ businessName: "Tidy Nest", dayRateCents: 60000 });
+  const code = here.beginShare();
+  assert.match(code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  assert.equal(here.beginShare(), code);
+  here.saveClient({ name: "Sam Reyes", phone: "615-555-0100", town: "Franklin" });
+  const there = openBook(memory());
+  there.plantDemo("2026-12-07");
+  const applied = there.applyRemote(here.exportJson());
+  assert.equal("changed" in applied && applied.changed, true);
+  assert.equal(there.load().shareCode, code);
+  assert.equal(there.load().clients.some((person) => person.name === "Sam Reyes"), true);
+  assert.equal(there.load().sample, false);
+  const again = there.applyRemote(here.exportJson());
+  assert.equal("changed" in again && again.changed, false);
+});

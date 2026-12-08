@@ -1,5 +1,7 @@
 // Network calls wait here when the phone has no signal, and go out when it does.
-// Photo bodies stay out of the queue: the on-phone read covers the price until the cloud read can run.
+// The queue is stored on the phone, so a cloud photo read still sends after a reload.
+
+const KEY = "neatly-nash-daybook-outbox";
 
 export type Pending = {
   url: string;
@@ -8,25 +10,60 @@ export type Pending = {
   reject: (error: Error) => void;
 };
 
-export function createOutbox(post: (url: string, body: string) => Promise<unknown>) {
-  const waiting: Pending[] = [];
+type Row = { id: string; url: string; body: string };
+
+type Memory = {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+};
+
+export function createOutbox(post: (url: string, body: string) => Promise<unknown>, memory: Memory = privateMemory()) {
+  const waiting = new Map<string, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
+
+  function read(): Row[] {
+    try {
+      const parsed = JSON.parse(memory.getItem(KEY) ?? "[]") as unknown;
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(
+        (item): item is Row =>
+          Boolean(item) && typeof item === "object" && typeof (item as Row).id === "string" && typeof (item as Row).url === "string" && typeof (item as Row).body === "string",
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  function save(rows: Row[]) {
+    memory.setItem(KEY, JSON.stringify(rows));
+  }
 
   async function flush(): Promise<number> {
-    const batch = waiting.splice(0, waiting.length);
+    const batch = read();
+    save([]);
+    let sent = 0;
     for (const item of batch) {
       try {
-        item.resolve(await post(item.url, item.body));
+        const value = await post(item.url, item.body);
+        waiting.get(item.id)?.resolve(value);
+        waiting.delete(item.id);
+        sent += 1;
       } catch (error) {
-        item.reject(error instanceof Error ? error : new Error("That didn't send."));
+        const reason = error instanceof Error ? error : new Error("That didn't send.");
+        const waiter = waiting.get(item.id);
+        waiting.delete(item.id);
+        if (waiter) waiter.reject(reason);
+        else save([...read(), item]);
       }
     }
-    return batch.length;
+    return sent;
   }
 
   function send(url: string, body: string, online: boolean): Promise<unknown> {
     if (!online) {
+      const id = crypto.randomUUID();
+      save([...read(), { id, url, body }]);
       return new Promise((resolve, reject) => {
-        waiting.push({ url, body, resolve, reject });
+        waiting.set(id, { resolve, reject });
       });
     }
     return post(url, body);
@@ -35,7 +72,18 @@ export function createOutbox(post: (url: string, body: string) => Promise<unknow
   return {
     send,
     flush,
-    pending: () => waiting.length,
+    pending: () => read().length,
+  };
+}
+
+function privateMemory(): Memory {
+  if (typeof localStorage !== "undefined") return localStorage;
+  const blank = new Map<string, string>();
+  return {
+    getItem: (key) => blank.get(key) ?? null,
+    setItem: (key, value) => {
+      blank.set(key, value);
+    },
   };
 }
 

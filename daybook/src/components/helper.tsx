@@ -54,6 +54,15 @@ export function HelperScreen({
             <p className="say">{visit.client}</p>
             <p className="note-line">{[visit.rooms.join(", "), visit.town].filter(Boolean).join(" · ")}</p>
             {visit.notes ? <p className="helper-notes">{visit.notes}</p> : null}
+            {visit.steps.length > 0 ? (
+              <ul className="lines">
+                {visit.steps.map((step) => (
+                  <li key={`${step.space}-${step.name}`}>
+                    {step.done ? "Done" : "Still to do"} · {step.space} · {step.name}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             {visit.done ? (
               <p className="done-line" role="status">
                 Marked done. {Owner} will see it.{" "}

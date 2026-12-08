@@ -30,6 +30,7 @@ import { FIRST_INVOICE, numberInvoices } from "./invoice";
 import { PRODUCT_NAME } from "./product";
 import { cleanChecklist, type SpaceCheck } from "./install";
 import { cleanPlan, type SpacePlan } from "./plan";
+import { makeShareCode, mergeShelfJson, shelfCore, validShareCode } from "./share";
 
 const STORAGE_KEY = "neatly-nash-daybook";
 
@@ -122,6 +123,12 @@ type Shelf = {
   invoiceSeq: number;
   /** True while the book is the sample she was handed on first open. */
   sample: boolean;
+  /** The code another phone uses to open this same book. */
+  shareCode: string | null;
+  revised: number;
+  savedAt: string;
+  /** When each record was last changed, so a second phone can keep the newer one. */
+  touches: Record<string, string>;
 };
 
 type Memory = {
@@ -189,18 +196,20 @@ export function openBook(memory: Memory = browserMemory()) {
       return read(memory);
     },
     /** Clears the sample and opens her own empty book, with her business name and day rate. */
-    startOwn(value: { businessName?: unknown; dayRateCents?: unknown }): Shelf | { error: "name" | "rate"; message: string } {
+    startOwn(value: { businessName?: unknown; dayRateCents?: unknown; code?: unknown }): Shelf | { error: "name" | "rate" | "code"; message: string } {
       const businessName = cleanPerson(value.businessName, 80);
       if (businessName === "") return { error: "name", message: "Add your business name. Clients see it on estimates." };
       const rate = Number(value.dayRateCents);
       if (!Number.isInteger(rate) || rate < 5000 || rate > 1000000) {
         return { error: "rate", message: "Add a day rate between $50 and $10,000." };
       }
+      const code = typeof value.code === "string" ? value.code.trim() : "";
+      if (code !== "" && !/^\d{4}$/.test(code)) return { error: "code", message: "Use 4 numbers. It's how you sign in." };
       const fresh = emptyShelf();
       write(memory, {
         ...fresh,
         settings: { ...fresh.settings, businessName, dayRateCents: rate },
-        crew: [{ id: CREW_OWNER, name: "You", role: "owner" }],
+        crew: [{ id: CREW_OWNER, name: "You", role: "owner", ...(code ? { passcode: code } : {}) }],
         signedIn: CREW_OWNER,
         sample: false,
       });
@@ -534,7 +543,12 @@ export function openBook(memory: Memory = browserMemory()) {
       const index = shelf.jobs.findIndex((job) => job.id === id);
       const existing = shelf.jobs[index];
       if (!existing) return null;
-      const job: SavedJob = { ...existing, plan };
+      let job: SavedJob = { ...existing, plan };
+      const color = plan.some((space) => space.colorOrder === true);
+      if (existing.visit && color !== (existing.visit.colorOrder === true)) {
+        const repriced = repriceColor(existing, color, shelf);
+        if (repriced) job = { ...repriced, plan };
+      }
       shelf.jobs[index] = job;
       write(memory, shelf);
       return { job };
@@ -626,17 +640,39 @@ export function openBook(memory: Memory = browserMemory()) {
       write(memory, shelf);
       return { request };
     },
-    addHelper(value: { name: unknown; phone?: unknown }): { member: CrewMember } | { error: string } {
+    addHelper(value: { name: unknown; phone?: unknown; code?: unknown }): { member: CrewMember } | { error: string } {
       const name = cleanPerson(value.name, 80);
       if (name === "") return { error: "Add their name." };
       const phone = cleanPerson(value.phone, 40);
       if (phone !== "" && phone.replace(/\D/g, "").length < 7) return { error: "That phone number looks short." };
+      const code = typeof value.code === "string" ? value.code.trim() : "";
+      if (code !== "" && !/^\d{4}$/.test(code)) return { error: "Use 4 numbers for the code." };
       const shelf = read(memory);
       if (shelf.crew.length >= MAX_CREW) return { error: `The book holds ${MAX_CREW} people.` };
       const same = shelf.crew.find((member) => member.name.toLowerCase() === name.toLowerCase());
       if (same) return { error: `${same.name} is already on the crew.` };
-      const member: CrewMember = phone ? { id: crypto.randomUUID(), name, role: "helper", phone } : { id: crypto.randomUUID(), name, role: "helper" };
+      const member: CrewMember = {
+        id: crypto.randomUUID(),
+        name,
+        role: "helper",
+        ...(phone ? { phone } : {}),
+        ...(code ? { passcode: code } : {}),
+      };
       shelf.crew = [...shelf.crew, member];
+      write(memory, shelf);
+      return { member };
+    },
+    setPasscode(memberId: string, code: string): { member: CrewMember } | { error: string } {
+      const trimmed = code.trim();
+      if (trimmed !== "" && !/^\d{4}$/.test(trimmed)) return { error: "Use 4 numbers for the code." };
+      const shelf = read(memory);
+      const index = shelf.crew.findIndex((member) => member.id === memberId);
+      const existing = shelf.crew[index];
+      if (!existing) return { error: "That person isn't on the crew." };
+      const member: CrewMember = { ...existing };
+      if (trimmed) member.passcode = trimmed;
+      else delete member.passcode;
+      shelf.crew[index] = member;
       write(memory, shelf);
       return { member };
     },
@@ -646,10 +682,64 @@ export function openBook(memory: Memory = browserMemory()) {
       write(memory, shelf);
       return shelf;
     },
+    /** Makes a code the first time, and keeps it after that. */
+    beginShare(): string {
+      const shelf = read(memory);
+      if (!shelf.shareCode || !validShareCode(shelf.shareCode)) {
+        shelf.shareCode = makeShareCode(crypto.getRandomValues(new Uint8Array(8)));
+        write(memory, shelf);
+      }
+      return read(memory).shareCode ?? "";
+    },
+    /** Folds another phone's copy into this one. Who is signed in here stays. */
+    applyRemote(raw: string): { changed: boolean } | { error: string } {
+      const local = memory.getItem(STORAGE_KEY) ?? "";
+      const merged = mergeShelfJson(local, raw);
+      if (shelfCore(merged) === shelfCore(local)) return { changed: false };
+      memory.setItem(STORAGE_KEY, merged);
+      read(memory);
+      return { changed: true };
+    },
   };
 }
 
 /** Photos tied to a client become a Lead job on her book, with no price until she estimates it. */
+/** Color order is part of the same quote. Turning it on after a save runs priceQuote again. */
+function repriceColor(existing: SavedJob, color: boolean, shelf: Shelf): SavedJob | null {
+  const visit = existing.visit;
+  if (!visit) return null;
+  const input = parseQuoteInput({
+    service: visit.service,
+    spaceIds: visit.spaceIds,
+    rooms: visit.rooms,
+    condition: visit.condition,
+    town: existing.town,
+    materials: [],
+    ownedCreditCents: 0,
+    ...(visit.donate === true ? { donate: true } : {}),
+    ...(color ? { colorOrder: true } : {}),
+    ...(visit.organizers && visit.organizers > 1 ? { organizers: visit.organizers } : {}),
+  });
+  if ("error" in input) return null;
+  const priced = priceQuote(input, shelf.settings, paceFor(input, shelf.jobs));
+  if (!priced.ok) return null;
+  const quote = priced.quote;
+  const nextVisit = { ...visit };
+  if (color) nextVisit.colorOrder = true;
+  else delete nextVisit.colorOrder;
+  return {
+    ...existing,
+    laborCents: quote.laborCents,
+    laborDays: quote.laborDays,
+    lines: quote.lines,
+    spoken: quote.spoken,
+    calendarNote: quote.calendarNote,
+    travelCents: quote.travelCents,
+    totalCents: quote.laborCents + existing.materialsCents + quote.travelCents,
+    visit: nextVisit,
+  };
+}
+
 function openLead(shelf: Shelf, request: Request): void {
   if (request.jobId || !request.clientId) return;
   const person = shelf.clients.find((item) => item.id === request.clientId);
@@ -722,6 +812,10 @@ function read(memory: Memory): Shelf {
       signedIn?: unknown;
       invoiceSeq?: unknown;
       sample?: unknown;
+      shareCode?: unknown;
+      revised?: unknown;
+      savedAt?: unknown;
+      touches?: unknown;
     };
     const settings = parseSettings(parsed.settings);
     const saved = Array.isArray(parsed.jobs) ? parsed.jobs.filter(isSavedJob).map(normalizeJob) : [];
@@ -742,6 +836,10 @@ function read(memory: Memory): Shelf {
       signedIn: cleanMember(parsed.signedIn),
       invoiceSeq: numbered.seq,
       sample: typeof parsed.sample === "boolean" ? parsed.sample : looksLikeSample(jobs),
+      shareCode: typeof parsed.shareCode === "string" && validShareCode(parsed.shareCode) ? parsed.shareCode : null,
+      revised: typeof parsed.revised === "number" && parsed.revised > 0 ? Math.floor(parsed.revised) : 0,
+      savedAt: typeof parsed.savedAt === "string" ? parsed.savedAt : "",
+      touches: cleanTouches(parsed.touches),
     };
     if (numbered.changed) write(memory, shelf);
     return shelf;
@@ -766,6 +864,10 @@ function emptyShelf(): Shelf {
     signedIn: null,
     invoiceSeq: FIRST_INVOICE,
     sample: false,
+    shareCode: null,
+    revised: 0,
+    savedAt: "",
+    touches: {},
   };
 }
 
@@ -773,9 +875,65 @@ function cleanSeq(value: unknown): number {
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 0;
 }
 
-function write(memory: Memory, shelf: Omit<Shelf, "invoiceSeq" | "sample"> & { invoiceSeq?: number; sample?: boolean }) {
+function write(
+  memory: Memory,
+  shelf: Omit<Shelf, "invoiceSeq" | "sample" | "shareCode" | "revised" | "savedAt" | "touches"> & {
+    invoiceSeq?: number;
+    sample?: boolean;
+    shareCode?: string | null;
+    revised?: number;
+    savedAt?: string;
+    touches?: Record<string, string>;
+  },
+) {
   const numbered = numberInvoices(shelf.jobs, shelf.invoiceSeq ?? 0);
-  memory.setItem(STORAGE_KEY, JSON.stringify({ ...shelf, jobs: numbered.jobs, invoiceSeq: numbered.seq }));
+  const previous = readStored(memory);
+  const now = new Date().toISOString();
+  const touches = { ...(previous?.touches ?? {}), ...(shelf.touches ?? {}) };
+  const before = new Map((previous?.jobs ?? []).map((job) => [job.id, JSON.stringify(job)]));
+  for (const job of numbered.jobs) {
+    if (before.get(job.id) !== JSON.stringify(job)) touches[job.id] = now;
+  }
+  const next = {
+    ...shelf,
+    jobs: numbered.jobs,
+    invoiceSeq: numbered.seq,
+    shareCode: shelf.shareCode ?? previous?.shareCode ?? null,
+    touches,
+    revised: previous?.revised ?? 0,
+    savedAt: previous?.savedAt ?? "",
+  };
+  const same =
+    previous !== null &&
+    shelfCore(JSON.stringify({ ...next, signedIn: previous.signedIn })) === shelfCore(JSON.stringify({ ...previous, signedIn: previous.signedIn }));
+  if (same && previous) {
+    memory.setItem(STORAGE_KEY, JSON.stringify({ ...next, revised: previous.revised, savedAt: previous.savedAt, touches: previous.touches }));
+    return;
+  }
+  memory.setItem(
+    STORAGE_KEY,
+    JSON.stringify({ ...next, revised: (previous?.revised ?? 0) + 1, savedAt: now, touches }),
+  );
+}
+
+function readStored(memory: Memory): (Shelf & { jobs: SavedJob[] }) | null {
+  const raw = memory.getItem(STORAGE_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Shelf;
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function cleanTouches(value: unknown): Record<string, string> {
+  if (!value || typeof value !== "object") return {};
+  const touches: Record<string, string> = {};
+  for (const [id, at] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof at === "string" && at.length < 40) touches[id] = at;
+  }
+  return touches;
 }
 
 function cleanQuarterDays(value: unknown): number | null | { error: string } {

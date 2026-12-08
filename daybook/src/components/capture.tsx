@@ -5,6 +5,7 @@ import { RANGE_LABEL, draftRange, proposeTie, rangeBasis, rangeLine, type Reques
 import type { Person } from "../lib/clients";
 import { shrinkPhoto } from "../lib/frames";
 import { findSource, mergeNote, readNote, type NoteFill } from "../lib/note";
+import { networkOutbox } from "../lib/outbox";
 import { SPACES, type PacedJob, type Settings, type SpaceId } from "../lib/pricing";
 import { readSight, samplePixels, type SightSample } from "../lib/sight";
 
@@ -328,6 +329,7 @@ async function readThem(shots: string[], note: string, towns: string[], modelOn:
   if (shots.length === 0) return words;
   if (typeof navigator !== "undefined" && !navigator.onLine) {
     window.dispatchEvent(new Event("sortlight-offline"));
+    void networkOutbox.send("/api/read", JSON.stringify({ note, photos: shots, towns }), false);
   } else if (modelOn) {
     try {
       const response = await fetch("/api/read", {

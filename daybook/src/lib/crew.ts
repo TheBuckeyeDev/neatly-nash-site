@@ -1,5 +1,8 @@
 // Who on the crew owns the visit. Passing work moves it to the other person.
 
+import { INSTALL_STEPS } from "./install";
+import { spaceName } from "./plan";
+import { isSpaceId } from "./pricing";
 import { PRODUCT_NAME } from "./product";
 
 export type CrewRole = "owner" | "helper";
@@ -10,6 +13,8 @@ export type CrewMember = {
   role: CrewRole;
   /** Where the visit text goes. Never shown to clients. */
   phone?: string;
+  /** Four numbers. When set, tapping the name is not enough to sign in. */
+  passcode?: string;
 };
 
 export const MAX_CREW = 8;
@@ -28,7 +33,8 @@ export function cleanCrew(value: unknown): CrewMember[] {
     const role = body.role === "helper" ? "helper" : body.role === "owner" ? "owner" : "";
     if (!id || name === "" || role === "") continue;
     const phone = typeof body.phone === "string" ? body.phone.trim().slice(0, 40) : "";
-    people.push(phone ? { id, name, role, phone } : { id, name, role });
+    const passcode = typeof body.passcode === "string" && /^\d{4}$/.test(body.passcode) ? body.passcode : "";
+    people.push({ id, name, role, ...(phone ? { phone } : {}), ...(passcode ? { passcode } : {}) });
   }
   return people.length > 0 ? people.slice(0, MAX_CREW) : defaultCrew();
 }
@@ -51,7 +57,11 @@ export type HelperVisit = {
   rooms: string[];
   notes: string;
   done: boolean;
+  /** The install list for this visit. Names only. No prices. */
+  steps: HelperStep[];
 };
+
+export type HelperStep = { space: string; name: string; done: boolean };
 
 export type VisitJob = {
   id: string;
@@ -65,7 +75,14 @@ export type VisitJob = {
   assigneeId?: string | null;
   paidOn?: string | null;
   rooms?: string[];
+  checklist?: { spaceId: string; done: readonly string[] }[];
 };
+
+/** A name with no code signs in with the tap. A name with a code needs those four numbers. */
+export function passcodeMatches(member: { passcode?: string }, typed: string): boolean {
+  if (!member.passcode) return true;
+  return member.passcode === typed.trim();
+}
 
 /** "Sam Reyes" becomes "Sam R." so a text or a helper's screen carries no full name. */
 export function shortName(name: string): string {
@@ -90,6 +107,11 @@ export function helperVisits(jobs: readonly VisitJob[], crew: readonly CrewMembe
       rooms: job.rooms ?? [],
       notes: job.notes.replace(/\$\s?[\d,]+(\.\d+)?/g, "").replace(/\s{2,}/g, " ").trim(),
       done: job.status === "done",
+      steps: (job.checklist ?? []).flatMap((row) => {
+        if (!isSpaceId(row.spaceId)) return [];
+        const space = spaceName(row.spaceId);
+        return INSTALL_STEPS.map((step) => ({ space, name: step.name, done: row.done.includes(step.id) }));
+      }),
     }));
 }
 

@@ -36,7 +36,7 @@ export function TeamScreen({
   passText: (jobId: string, memberId: string) => { href: string | null; body: string };
   onAssign: (jobId: string, memberId: string) => void;
   onUndo: () => void;
-  onAdd: (name: string, phone: string) => string | null;
+  onAdd: (name: string, phone: string, code: string) => string | null;
   onCopy: (line: string) => void;
   onBack: () => void;
   onHome: () => void;
@@ -44,6 +44,7 @@ export function TeamScreen({
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [code, setCode] = useState("");
   const [problem, setProblem] = useState("");
   const board = workflow(
     jobs.map((job) => ({ ...job, totalCents: workCents(job) })),
@@ -54,13 +55,14 @@ export function TeamScreen({
   const stages = board.stages.filter((stage) => stage.rows.length > 0 && stage.id === "booked");
 
   function add() {
-    const error = onAdd(name, phone);
+    const error = onAdd(name, phone, code);
     if (error) {
       setProblem(error);
       return;
     }
     setName("");
     setPhone("");
+    setCode("");
     setProblem("");
     setAdding(false);
   }
@@ -104,6 +106,10 @@ export function TeamScreen({
           <label className={`field${problem.includes("phone") ? " bad" : ""}`}>
             <span>Their cell, for visit texts</span>
             <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" autoComplete="off" />
+          </label>
+          <label className={`field${problem.includes("code") || problem.includes("numbers") ? " bad" : ""}`}>
+            <span>A 4-number code only they know</span>
+            <input value={code} onChange={(event) => setCode(event.target.value)} inputMode="numeric" autoComplete="off" aria-label="A 4-number code only they know" />
           </label>
           {problem ? (
             <p className="field-error" role="alert">

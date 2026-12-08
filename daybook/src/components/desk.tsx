@@ -481,6 +481,7 @@ export function PostsScreen({
   onCopy,
   onHome,
   onBack,
+  photoUrl,
 }: {
   posts: DeskPost[];
   posted: string[];
@@ -490,14 +491,19 @@ export function PostsScreen({
   onCopy: (body: string) => void;
   onHome: () => void;
   onBack: () => void;
+  photoUrl?: (id: string) => string | null;
 }) {
   const [sheet, setSheet] = useState<DeskPost | null>(null);
+  const lookup = photoUrl ?? (() => null);
   async function publish(post: DeskPost) {
     onPost(post.title);
     const share = navigator.share?.bind(navigator);
+    const file = await pairFile(post, lookup);
     if (share) {
       try {
-        await share({ title: post.title, text: post.body });
+        const payload: ShareData = { title: post.title, text: post.body };
+        if (file && navigator.canShare?.({ files: [file] })) payload.files = [file];
+        await share(payload);
         setSheet(null);
         return;
       } catch (error) {
@@ -523,6 +529,12 @@ export function PostsScreen({
           <article key={post.title}>
             <h3>{post.title}</h3>
             <p className="say">{post.body}</p>
+            {post.afterId && (lookup(post.afterId) || (post.beforeId && lookup(post.beforeId))) ? (
+              <div className="grid two">
+                {post.beforeId && lookup(post.beforeId) ? <img src={lookup(post.beforeId) ?? ""} alt="Before" /> : null}
+                {lookup(post.afterId) ? <img src={lookup(post.afterId) ?? ""} alt="After" /> : null}
+              </div>
+            ) : null}
             {live ? <p className="note-line">Posted.</p> : null}
             <div className="row-actions">
               <button className="primary" type="button" onClick={() => void publish(post)}>
@@ -550,4 +562,42 @@ export function PostsScreen({
       })}
     </section>
   );
+}
+
+async function pairFile(post: DeskPost, photoUrl: (id: string) => string | null): Promise<File | null> {
+  const after = post.afterId ? photoUrl(post.afterId) : null;
+  if (!after) return null;
+  const before = post.beforeId ? photoUrl(post.beforeId) : null;
+  const urls = [before, after].filter((url): url is string => Boolean(url));
+  const images = await Promise.all(urls.map(loadPostImage));
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 1080;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.fillStyle = "#FBF7EE";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const slot = canvas.width / images.length;
+  images.forEach((image, index) => {
+    const scale = Math.max(slot / image.width, canvas.height / image.height);
+    const w = image.width * scale;
+    const h = image.height * scale;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(index * slot, 0, slot, canvas.height);
+    ctx.clip();
+    ctx.drawImage(image, index * slot + (slot - w) / 2, (canvas.height - h) / 2, w, h);
+    ctx.restore();
+  });
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((made) => resolve(made), "image/jpeg", 0.9));
+  return blob ? new File([blob], "before-after.jpg", { type: "image/jpeg" }) : null;
+}
+
+function loadPostImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("That photo didn't load."));
+    image.src = url;
+  });
 }
