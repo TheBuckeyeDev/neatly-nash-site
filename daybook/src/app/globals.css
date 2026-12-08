@@ -1307,3 +1307,47 @@ button, a.primary, a.secondary, .book-row, .home-tile, .photo-start {
 .tally { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .tally label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.8rem; }
 .tally input { width: 96px; }
+
+/* Sections on a tab. 24px of cream, a tan rule, then 24px more: 48px between sections. */
+.band {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.band-rows { display: flex; flex-direction: column; min-width: 0; }
+.home.banded,
+.today.banded { gap: 0; }
+.banded > h2 { margin-bottom: 24px; }
+.banded > .back-row + h2 { margin-top: 16px; }
+.banded > .back-row:not(:has(+ h2)) { margin-bottom: 24px; }
+.band + .band {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--tan);
+}
+.band > .home-block > h3,
+.band > .today-wait,
+.band > .band-label,
+.band > .step-label,
+.band > .note-line,
+.band > .today-new,
+.band > .intake,
+.band > .find,
+.band > .row-actions { margin-top: 0; }
+.band > .find { margin-bottom: 0; }
+.band > .day-card:first-child,
+.band > .job:first-child,
+.band-rows > :first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.band > .home-board { gap: 16px; }
+.band-label {
+  margin: 0;
+  color: var(--tan-eyebrow);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
