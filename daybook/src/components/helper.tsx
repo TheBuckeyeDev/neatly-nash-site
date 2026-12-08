@@ -2,6 +2,8 @@
 
 import { spokenDate } from "../lib/connections";
 import type { HelperVisit } from "../lib/crew";
+import { helperEmpty } from "../lib/empty";
+import { LegalLinks } from "./legal";
 import { spokenSpan } from "../lib/when";
 
 export function visitWhen(visit: Pick<HelperVisit, "day" | "startsAt" | "endsAt">): string {
@@ -19,6 +21,7 @@ export function HelperScreen({
   onDone,
   onUndo,
   onSwitch,
+  onLegal,
 }: {
   name: string;
   owner: string;
@@ -27,6 +30,7 @@ export function HelperScreen({
   onDone: (id: string) => void;
   onUndo: (id: string) => void;
   onSwitch: () => void;
+  onLegal?: (kind: "privacy" | "terms") => void;
 }) {
   const open = visits.filter((visit) => !visit.done || visit.id === justDone);
   const first = name.trim().split(/\s+/)[0] || name;
@@ -40,12 +44,11 @@ export function HelperScreen({
         </button>
       </div>
       <p className="note-line">
-        Hi {first}. These are the visits {owner} passed to you. Prices and the rest of the book stay with {owner}.
+        {first}, these visits are the ones {owner} passed you, and the prices stay with {owner}.
       </p>
       {open.length === 0 ? (
         <article className="home-next">
-          <p className="say">No visits right now.</p>
-          <p className="note-line">When {owner} passes you a visit, it shows up here and you get a text.</p>
+          <p className="say">{helperEmpty(owner)}</p>
         </article>
       ) : (
         open.map((visit) => (
@@ -78,6 +81,7 @@ export function HelperScreen({
           </article>
         ))
       )}
+      {onLegal ? <LegalLinks onPick={onLegal} /> : null}
     </section>
   );
 }

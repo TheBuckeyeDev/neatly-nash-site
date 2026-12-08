@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { RANGE_LABEL, draftRange, proposeTie, rangeBasis, rangeLine, type Request } from "../lib/capture";
+import { EMPTY } from "../lib/empty";
 import type { Person } from "../lib/clients";
 import { shrinkPhoto } from "../lib/frames";
 import { findSource, mergeNote, readNote, type NoteFill } from "../lib/note";
@@ -179,19 +180,19 @@ export function CaptureScreen({
       ) : null}
       <label className="capture-note">
         What they wrote
-        <textarea value={note} onChange={(event) => setNote(event.target.value)} rows={2} placeholder="Here's my pantry. It's a lot." />
+        <textarea value={note} onChange={(event) => setNote(event.target.value)} rows={2}  />
       </label>
       <label className="capture-note">
         What drives them crazy here
-        <input value={goals} onChange={(event) => setGoals(event.target.value)} placeholder="Nothing has a home" />
+        <input value={goals} onChange={(event) => setGoals(event.target.value)}  />
       </label>
       <label className="capture-note">
         Who uses this space
-        <input value={users} onChange={(event) => setUsers(event.target.value)} placeholder="Both of them, and the kids" />
+        <input value={users} onChange={(event) => setUsers(event.target.value)}  />
       </label>
       <label className="capture-note">
         Product budget, $0 is fine
-        <input value={budget} onChange={(event) => setBudget(event.target.value)} inputMode="decimal" placeholder="150" />
+        <input value={budget} onChange={(event) => setBudget(event.target.value)} inputMode="decimal"  />
       </label>
       {problem ? <p className="warn">{problem}</p> : null}
       {reading ? <p className="empty">Reading their photos.</p> : null}
@@ -254,7 +255,7 @@ export function CaptureScreen({
               </select>
             </label>
           )}
-          <p className="empty">Nothing is tied until you tap them.</p>
+          <p className="empty">{EMPTY.capture}</p>
         </div>
       )}
 

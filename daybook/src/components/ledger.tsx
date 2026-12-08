@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { EMPTY } from "../lib/empty";
 import { ledger, type Expense } from "../lib/ledger";
 import { formatMoney } from "../lib/pricing";
 import { spokenDate } from "../lib/connections";
@@ -39,7 +40,7 @@ export function LedgerScreen({
       <p className="say">
         In {formatMoney(books.receivedCents)} · Out {formatMoney(books.spentCents)} · Owed {formatMoney(books.owedCents)}
       </p>
-      {books.lines.length === 0 ? <p className="empty">No money recorded yet. A paid visit and a supply receipt both land here.</p> : null}
+      {books.lines.length === 0 ? <p className="empty">{EMPTY.ledger}</p> : null}
       {books.lines.map((line) => (
         <article className="job" key={line.id}>
           <h3>{line.name}</h3>
@@ -69,7 +70,7 @@ export function LedgerScreen({
       >
         <p className="step-label">Money out</p>
         <input value={memo} onChange={(event) => setMemo(event.target.value)} placeholder="What you bought" aria-label="Expense" />
-        <input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" placeholder="48.00" aria-label="Amount" />
+        <input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal"  aria-label="Amount" />
         {hint ? <p className="warn">{hint}</p> : null}
         <button className="primary" type="submit">
           Record it

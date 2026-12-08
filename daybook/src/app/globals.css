@@ -1028,6 +1028,8 @@ body:has(.app.gate)::before { background: var(--paper); }
   color: var(--muted);
 }
 .gate-screen .text-btn { font-size: 0.95rem; }
+.legal-links { display: flex; gap: 16px; margin-top: 28px; }
+.legal .say { margin-top: 14px; }
 .gate-people {
   display: flex;
   flex-direction: column;

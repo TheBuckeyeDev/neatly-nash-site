@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { MAX_CREW, workflow, type CrewMember } from "../lib/crew";
+import { EMPTY } from "../lib/empty";
 import { bookTotals, workCents } from "../lib/money";
 import { formatMoney } from "../lib/pricing";
 import { spokenDate } from "../lib/connections";
@@ -36,7 +37,7 @@ export function TeamScreen({
   passText: (jobId: string, memberId: string) => { href: string | null; body: string };
   onAssign: (jobId: string, memberId: string) => void;
   onUndo: () => void;
-  onAdd: (name: string, phone: string, code: string) => string | null;
+  onAdd: (name: string, phone: string, username: string, password: string) => Promise<string | null>;
   onCopy: (line: string) => void;
   onBack: () => void;
   onHome: () => void;
@@ -44,7 +45,8 @@ export function TeamScreen({
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [code, setCode] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [problem, setProblem] = useState("");
   const board = workflow(
     jobs.map((job) => ({ ...job, totalCents: workCents(job) })),
@@ -54,15 +56,16 @@ export function TeamScreen({
   const helpers = board.people.filter((person) => person.role === "helper");
   const stages = board.stages.filter((stage) => stage.rows.length > 0 && stage.id === "booked");
 
-  function add() {
-    const error = onAdd(name, phone, code);
+  async function add() {
+    const error = await onAdd(name, phone, username, password);
     if (error) {
       setProblem(error);
       return;
     }
     setName("");
     setPhone("");
-    setCode("");
+    setUsername("");
+    setPassword("");
     setProblem("");
     setAdding(false);
   }
@@ -107,16 +110,20 @@ export function TeamScreen({
             <span>Their cell, for visit texts</span>
             <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" autoComplete="off" />
           </label>
-          <label className={`field${problem.includes("code") || problem.includes("numbers") ? " bad" : ""}`}>
-            <span>A 4-number code only they know</span>
-            <input value={code} onChange={(event) => setCode(event.target.value)} inputMode="numeric" autoComplete="off" aria-label="A 4-number code only they know" />
+          <label className={`field${problem.includes("username") || problem.includes("letter") ? " bad" : ""}`}>
+            <span>Their username</span>
+            <input value={username} onChange={(event) => setUsername(event.target.value)} autoCapitalize="none" autoComplete="off" aria-label="Their username" />
+          </label>
+          <label className={`field${problem.includes("password") || problem.includes("characters") ? " bad" : ""}`}>
+            <span>Their password</span>
+            <input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete="new-password" aria-label="Their password" />
           </label>
           {problem ? (
             <p className="field-error" role="alert">
               {problem}
             </p>
           ) : null}
-          <p className="note-line">They see only the visits you pass them: first name, town, day, and rooms. Never prices.</p>
+          <p className="note-line">They sign in with these and see only the visit you pass, never the prices.</p>
           <div className="gate-choices">
             <button className="primary" type="submit">
               Add to the crew
@@ -133,9 +140,9 @@ export function TeamScreen({
       ) : null}
 
       {helpers.length === 0 ? (
-        <p className="note-line">Add a helper and you can pass them a visit. They get a text, and the job stays on your Home with their name.</p>
+        <p className="note-line">{EMPTY.crew}</p>
       ) : stages.length === 0 ? (
-        <p className="note-line">No visits to pass yet. Booked visits show up here.</p>
+        <p className="note-line">{EMPTY.crewVisits}</p>
       ) : (
         stages.map((stage) => (
           <div key={stage.id}>
