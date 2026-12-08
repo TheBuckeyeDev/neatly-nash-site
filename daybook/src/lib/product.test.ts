@@ -32,7 +32,36 @@ test("the installed app and the phone page are named Neatly OS", () => {
   assert.equal(screen.includes("Sortlight"), false);
   assert.equal(layout.includes("Sortlight"), false);
   assert.equal(manifest.includes("Sortlight"), false);
-  assert.match(screen, /Neatly <span className="light">OS<\/span>/);
+  assert.match(screen, /className="mark-neatly">neatly</);
+  assert.match(screen, /className="mark-os">os</);
+  assert.match(screen, /className="mark-line"/);
+  assert.match(screen, /M212 702Q512 730 812 702/);
+  assert.equal(screen.includes("mark-rule"), false);
+  assert.equal(screen.includes("mark-business"), false);
   assert.match(layout, /title: PRODUCT_NAME/);
   assert.match(manifest, /name: PRODUCT_NAME/);
+});
+
+test("the wordmark copies the site logo's type, weight, color, and line", () => {
+  const site = readFileSync(new URL("../../../static/css/style.css", import.meta.url), "utf8");
+  const app = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  const siteLogo = site.match(/\.logo span \{([^}]+)\}/)?.[1] ?? "";
+  const appWords = app.match(/\.mark-neatly,\s*\.mark-os \{([^}]+)\}/)?.[1] ?? "";
+  for (const declaration of ["font-weight: 200", "line-height: 1.15", "letter-spacing: .3em", "text-indent: .3em"]) {
+    const normalized = declaration.replace(": .", ": 0.");
+    assert.match(siteLogo, new RegExp(declaration.replace(".", "\\.")), `site logo ${declaration}`);
+    assert.match(appWords, new RegExp(normalized.replace(".", "\\.")), `app wordmark ${declaration}`);
+  }
+  assert.match(siteLogo, /font-family: var\(--font-label\)/);
+  assert.match(appWords, /font-family: var\(--font-logo\)/);
+  assert.match(site, /\.logo \{[^}]*gap: 2px/);
+  assert.match(app, /\.mark \{[^}]*gap: 2px/);
+  assert.match(site, /\.logo \.logo-neatly \{ color: var\(--bark\)/);
+  assert.match(site, /\.logo \.logo-nash \{ color: var\(--sage-deep\)/);
+  assert.match(app, /\.mark-neatly \{ color: var\(--bark\)/);
+  assert.match(app, /\.mark-os \{ color: var\(--sage-deep\)/);
+  assert.match(app, /\.mark-line \{[^}]*color: var\(--tan\)/);
+  assert.equal(app.includes(".mark-rule"), false);
+  assert.equal(app.includes("width: 42%"), false);
+  assert.match(app, /\.tabs \{[\s\S]*?padding: 8px 8px calc\(8px \+ env\(safe-area-inset-bottom\)\)/);
 });

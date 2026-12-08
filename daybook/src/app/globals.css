@@ -117,42 +117,33 @@ button.brand {
   text-align: left;
 }
 .mark {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  display: grid;
+  justify-items: start;
+  gap: 2px;
   width: max-content;
   max-width: 100%;
+  font-size: 36px;
 }
-.mark-name {
-  margin-right: -0.12em;
+.mark-neatly,
+.mark-os {
   font-family: var(--font-logo);
   font-weight: 200;
-  font-size: 1.85rem;
-  line-height: 0.85;
-  letter-spacing: 0.12em;
-  color: var(--bark);
-  white-space: nowrap;
+  font-size: 1em;
+  line-height: 1.15;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
 }
-.mark-name .light { color: var(--sage-deep); }
-.mark-rule {
-  width: 42%;
-  height: 2px;
-  margin: 0.45rem 0 0.38rem;
-  border-radius: 999px;
-  background: var(--tan);
+.mark-neatly { color: var(--bark); }
+.mark-os { color: var(--sage-deep); }
+.mark-line {
+  justify-self: stretch;
+  width: 0;
+  min-width: 100%;
+  height: auto;
+  margin-top: 0.22em;
+  color: var(--tan);
 }
-.mark-business {
-  margin-right: -0.26em;
-  font-family: var(--font-logo);
-  font-weight: 200;
-  font-size: 0.68rem;
-  line-height: 1;
-  letter-spacing: 0.26em;
-  color: var(--tan-eyebrow);
-}
-.mark.large .mark-name { font-size: clamp(3.15rem, 13vw, 4.35rem); }
-.mark.large .mark-rule { width: 42%; height: 3px; margin: 0.7rem 0 0.55rem; }
-.mark.large .mark-business { margin-right: -0.3em; font-size: 0.84rem; letter-spacing: 0.3em; }
+.mark.large { font-size: clamp(2.5rem, 14vw, 3.5rem); }
 .back-row {
   display: flex;
   gap: 16px;
@@ -994,7 +985,6 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
   .fullness { grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 0; }
   input, select, textarea { font-size: 1rem; }
   .price { font-size: 3.5rem; }
-  .mark-name { font-size: 1.7rem; }
   .bin-line, .bin-head { grid-template-columns: 1fr 64px 88px 32px; }
   .material {
     grid-template-columns: auto minmax(72px, 1fr) auto auto;
