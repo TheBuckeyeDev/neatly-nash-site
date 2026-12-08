@@ -66,6 +66,7 @@ export function planDay(
     unpaid ??
     upcoming[0] ??
     active.find((job) => OPEN.has(job.status)) ??
+    active.find((job) => job.status === "lead") ??
     active.find((job) => ON_CALENDAR.has(job.status)) ??
     null;
   const rest = active.filter((job) => job.id !== nextJob?.id);
@@ -128,6 +129,7 @@ function priceCard(lead: DayLead): DayCard {
 }
 
 function actionFor(job: DayJob, today: string): { action: DayAction; label: string } | null {
+  if (job.status === "lead") return { action: "price", label: "Start the estimate" };
   if (OPEN.has(job.status) && job.nudge && job.phone.trim()) return { action: "text", label: "Send a nudge" };
   if (OPEN.has(job.status) && !job.depositOn) return { action: "book", label: "Deposit in" };
   if (OPEN.has(job.status)) return { action: "book", label: "Book" };

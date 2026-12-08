@@ -467,8 +467,10 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     setTab("home");
     setBanner(
       person && saved.request.draft
-        ? `${person.name.split(" ")[0]}'s photos are on their record. About ${rangeLine(saved.request.draft)}, firm after the walkthrough.`
-        : "Saved. Tie it to a client from Home.",
+        ? `${person.name.split(" ")[0]} is a new lead. About ${rangeLine(saved.request.draft)}, firm after the walkthrough.`
+        : person
+          ? `${person.name.split(" ")[0]} is a new lead.`
+          : "Saved. Tie it to a client below.",
     );
   }
 
@@ -483,6 +485,18 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     setDraft((current) => ({ ...current, notes: "Estimated from their photos.", tasks: requestScope(request).tasks }));
     setFromPhoto(true);
     setPricingRequest(request);
+  }
+
+  /** A Lead row opens on its photos when there are some, else on a blank estimate for that client. */
+  function openLead(id: string) {
+    const request = requests.find((item) => item.id === id);
+    if (request?.draft) {
+      startFromRequest(request);
+      return;
+    }
+    const job = jobs.find((item) => item.id === (request?.jobId ?? id));
+    priceARoom(clients.find((person) => person.id === job?.clientId), true);
+    if (request) setPricingRequest(request);
   }
 
   function draftStep(requestId: string, step: "start" | "text" | "drop" | { tie: string }) {
@@ -674,6 +688,10 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   function runStep(job: Job, action: DayAction) {
     const today = localToday();
     const when = job.scheduledOn || dayAfter(today);
+    if (action === "price") {
+      const request = requests.find((item) => item.jobId === job.id);
+      return openLead(request?.id ?? job.id);
+    }
     if (action === "book" && !job.depositOn) return takeDeposit(job);
     if (action === "text" && job.nudge) return sendNudge(job);
     if (action === "text") {
@@ -958,7 +976,9 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           scheduledOn: draft.scheduledOn,
           input,
         },
-        openQuote && openQuote.name.toLowerCase() === draft.clientName.trim().toLowerCase() ? openQuote.id : null,
+        openQuote && openQuote.name.toLowerCase() === draft.clientName.trim().toLowerCase()
+          ? openQuote.id
+          : pricingRequest?.jobId ?? null,
       );
       if ("error" in saved) throw new Error(saved.error);
       const fromThem = pricingRequest && pricingRequest.clientId === saved.job.clientId ? pricingRequest : null;
@@ -1420,15 +1440,11 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           clients={visibleClients}
           today={localToday()}
           onNext={runNext}
-          onText={textClient}
-          onCall={callClient}
-          onPaid={(jobId) => {
-            const job = jobs.find((item) => item.id === jobId);
-            if (job) runStep(job, "pay");
-          }}
-          onEstimate={() => priceARoom(undefined, true)}
-          onCopy={(line) => void copyLine(line)}
           onOpen={(place, id) => {
+            if (place === "lead") {
+              openLead(id ?? "");
+              return;
+            }
             if (place === "estimate") {
               const job = jobs.find((item) => item.id === id);
               if (job?.visit) startFrom(job);
@@ -1441,8 +1457,8 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           feed={feed}
           messages={messages}
           waiting={waiting.length}
-          posted={posted}
           who={who?.name ?? ""}
+          business={rates.businessName}
           report={{
             open: bookTotals(jobs).line,
             lines: crew.length > 1 ? ["Everyone's work"] : [],

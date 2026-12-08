@@ -130,3 +130,40 @@ test("a new booking, text, call, estimate, invoice, and review show on home", ()
   assert.equal(desk.review?.name, "Ruth Nguyen");
   assert.match(desk.review?.line ?? "", /closet is easy/);
 });
+
+test("Home is her day: Next once, then this week, then what waits on clients, and nothing paid", () => {
+  const shelf = demoShelf("2026-12-07");
+  const desk = commandCenter(shelf.jobs, shelf.clients, "2026-12-07");
+  const listed = [...desk.fresh, ...desk.week, ...desk.waiting];
+  assert.equal(listed.some((row) => row.id === desk.next?.jobId), false);
+  assert.equal(new Set(listed.map((row) => row.id)).size, listed.length);
+  const paid = shelf.jobs.filter((job) => job.paidOn).map((job) => job.id);
+  assert.equal(listed.some((row) => paid.includes(row.id)), false);
+  for (const row of desk.week) {
+    const job = shelf.jobs.find((item) => item.id === row.id);
+    assert.ok(job?.scheduledOn && job.scheduledOn >= "2026-12-07" && job.scheduledOn <= "2026-12-13");
+  }
+  assert.equal(desk.waiting.some((row) => row.name === "Jordan Hale" && row.line.startsWith("Estimate out")), true);
+});
+
+test("a Lead job from photos asks her to start the estimate", () => {
+  const lead = {
+    id: "1e1e1e1e-1e1e-4e1e-8e1e-1e1e1e1e1e1e",
+    clientName: "Lee Park",
+    phone: "615-555-0100",
+    email: "",
+    town: "Nashville",
+    serviceName: "Reset",
+    status: "lead",
+    totalCents: 0,
+    scheduledOn: null,
+    notes: "",
+    spoken: [],
+    visit: { spaceIds: ["pantry"] },
+  };
+  const desk = commandCenter([lead], [], "2026-12-07");
+  assert.equal(desk.next?.action, "price");
+  assert.equal(desk.next?.label, "Start the estimate");
+  assert.equal(desk.next?.line, "Start Lee Park's estimate.");
+  assert.equal(desk.due, "Nothing open yet");
+});

@@ -55,8 +55,10 @@ export type HomeRecord = {
   name: string;
   line: string;
   money: string;
-  place: "calendar" | "thread" | "invoice" | "estimate";
+  place: "calendar" | "thread" | "invoice" | "estimate" | "lead";
   openId: string;
+  /** The helper going, when it isn't her. */
+  who?: string;
 };
 
 export type HomeDraft = {
@@ -72,6 +74,14 @@ export type HomeCommand = {
   next: HomeNext | null;
   drafts: HomeDraft[];
   due: string;
+  /** Lead jobs from photos she saved, newest first. */
+  fresh: HomeRecord[];
+  /** Booked visits in the next seven days. */
+  week: HomeRecord[];
+  /** Booked visits after this week. */
+  later: number;
+  /** Estimates out and invoices open: the ball is in the client's court. */
+  waiting: HomeRecord[];
   book: HomeRecord[];
   calendar: { id: string; name: string; when: string; detail: string }[];
   inbox: { id: string; name: string; kind: "text" | "call"; line: string; reply: string; clientId: string }[];
@@ -144,7 +154,9 @@ export function commandCenter(
             : plan.next.action === "call"
               ? `Call ${plan.next.clientName}.`
               : plan.next.action === "price"
-                ? `Price a room for ${plan.next.clientName}.`
+                ? nextJob?.status === "lead"
+                  ? `Start ${plan.next.clientName}'s estimate.`
+                  : `Price a room for ${plan.next.clientName}.`
                 : plan.next.action === "pay"
                   ? nextJob
                     ? owedLine(nextJob)
@@ -178,7 +190,7 @@ export function commandCenter(
     : null;
 
   const drafts: HomeDraft[] = requests
-    .filter((request) => isOpen(request) && (request.draft || !request.clientId))
+    .filter((request) => isOpen(request) && !jobs.some((job) => job.id === request.jobId) && (request.draft || !request.clientId))
     .map((request) => {
       const person = clients.find((item) => item.id === request.clientId);
       const photos = request.imageIds.length;
@@ -332,6 +344,66 @@ export function commandCenter(
   });
 
   const due = bookTotals(jobs).line;
+  const shownId = next?.jobId ?? null;
+  const fresh: HomeRecord[] = jobs
+    .filter((job) => job.status === "lead" && job.id !== shownId)
+    .map((job) => {
+      const request = requests.find((item) => item.jobId === job.id);
+      const photos = request?.imageIds.length ?? 0;
+      const from = photos > 0 ? `${photos} ${photos === 1 ? "photo" : "photos"}` : "their words";
+      return {
+        id: job.id,
+        name: job.clientName,
+        line: `${request?.draft ? capital(request.draft.room) : room(job) || "A room"} from ${from}`,
+        money: request?.draft ? `About ${rangePrice(request.draft)}` : "",
+        place: "lead" as const,
+        openId: request?.id ?? job.id,
+      };
+    });
+  const weekEnd = addDays(today, 6);
+  const booked = jobs
+    .filter((job) => (job.status === "booked" || job.status === "in_progress") && !job.paidOn && job.scheduledOn && job.scheduledOn >= today)
+    .slice()
+    .sort((a, b) => `${a.scheduledOn}${a.startsAt ?? ""}`.localeCompare(`${b.scheduledOn}${b.startsAt ?? ""}`));
+  const week: HomeRecord[] = booked
+    .filter((job) => (job.scheduledOn ?? "") <= weekEnd && job.id !== shownId)
+    .map((job) => ({
+      id: job.id,
+      name: job.clientName,
+      line: [visitWhen(job), room(job)].filter(Boolean).join(" · "),
+      money: formatMoney(owedCents(job)),
+      place: "calendar" as const,
+      openId: job.id,
+    }));
+  const later = booked.filter((job) => (job.scheduledOn ?? "") > weekEnd).length;
+  const waiting: HomeRecord[] = jobs
+    .filter(
+      (job) =>
+        job.id !== shownId &&
+        !job.paidOn &&
+        (job.status === "quoted" || job.status === "walkthrough" || job.status === "done"),
+    )
+    .slice()
+    .sort((a, b) => (a.status === "done" ? 0 : 1) - (b.status === "done" ? 0 : 1))
+    .map((job) =>
+      job.status === "done"
+        ? {
+            id: job.id,
+            name: job.clientName,
+            line: `Invoice ${invoiceNumber(job.invoiceNo, business)} · done ${job.scheduledOn ? spokenDate(job.scheduledOn) : ""}`.trim(),
+            money: formatMoney(owedCents(job)),
+            place: "invoice" as const,
+            openId: job.id,
+          }
+        : {
+            id: job.id,
+            name: job.clientName,
+            line: [job.nudge ? "Estimate out, no answer yet" : "Estimate out", room(job)].filter(Boolean).join(" · "),
+            money: formatMoney(workCents(job)),
+            place: "estimate" as const,
+            openId: job.id,
+          },
+    );
   const named = new Set(jobs.map((job) => job.clientId).filter((id): id is string => Boolean(id)));
   const people: HomeRecord[] = clients
     .filter((person) => !named.has(person.id) && !jobs.some((job) => job.clientName === person.name))
@@ -358,11 +430,17 @@ export function commandCenter(
     ...people,
   ];
 
-  return { next, drafts, due, book, calendar, inbox, history, invoices, financing, estimate, posts, social, review };
+  return { next, drafts, due, fresh, week, later, waiting, book, calendar, inbox, history, invoices, financing, estimate, posts, social, review };
 }
 
 function capital(value: string): string {
   return value ? `${value.charAt(0).toUpperCase()}${value.slice(1)}` : value;
+}
+
+function addDays(day: string, count: number): string {
+  const date = new Date(`${day}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + count);
+  return date.toISOString().slice(0, 10);
 }
 
 function visitWhen(job: HomeJob): string {

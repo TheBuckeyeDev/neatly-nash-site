@@ -1138,3 +1138,57 @@ label.file-btn.primary { background: var(--bark); border-color: var(--bark); col
 .gate-screen .field { margin-top: 16px; }
 .field-error { display: block; margin-top: 4px; color: var(--danger); }
 .field.bad input { border-color: var(--danger); }
+
+.photo-start {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 88px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--bark);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.photo-start svg {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  fill: none;
+  stroke: var(--bark);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.photo-start strong, .photo-start em { display: block; font-style: normal; }
+.photo-start strong { font-size: 1.2rem; font-weight: 500; }
+.photo-start em { margin-top: 4px; color: var(--muted); font-size: 0.8rem; }
+.book-total p:first-child { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: 1.6rem; line-height: 1.2; }
+.book-total .note-line { margin: 4px 0 0; }
+.home-block { display: flex; flex-direction: column; gap: 8px; }
+.home-block h3 {
+  margin: 8px 0 0;
+  color: var(--tan-eyebrow);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.home-block > .note-line { margin: 0; }
+.who-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-style: normal;
+  font-weight: 400;
+  vertical-align: 2px;
+}

@@ -142,7 +142,7 @@ test("a shared first name stays unsure", () => {
   assert.equal(proposeTie("Sam sent the pantry", people, []).confidence, "unsure");
 });
 
-test("a request lands on the client's record and Home, with no job and no open dollars", () => {
+test("a request lands on the client's record and Home as a Lead job, with no open dollars", () => {
   const book = openBook(memory());
   book.plantDemo("2026-12-07");
   const before = book.load();
@@ -166,16 +166,33 @@ test("a request lands on the client's record and Home, with no job and no open d
 
   const shelf = book.load();
   assert.equal(shelf.requests.length, 1);
-  assert.equal(shelf.jobs.length, before.jobs.length);
+  assert.equal(shelf.jobs.length, before.jobs.length + 1);
+  const lead = shelf.jobs.find((job) => job.id === saved.request.jobId);
+  assert.equal(lead?.status, "lead");
+  assert.equal(lead?.totalCents, 0);
+  assert.equal(lead?.visit?.spaceIds[0], "pantry");
+
+  const priced = book.saveJob(
+    {
+      clientName: "Sam Reyes",
+      input: { service: "reset", spaceIds: ["pantry"], rooms: 1, condition: "typical", town: "Brentwood" },
+    },
+    lead?.id,
+  );
+  assert.equal("job" in priced && priced.job.id, lead?.id);
+  assert.equal("job" in priced && priced.job.status, "quoted");
+  assert.equal(book.load().jobs.length, before.jobs.length + 1);
   const desk = commandCenter(shelf.jobs, shelf.clients, "2026-12-07", shelf.feed, shelf.messages, shelf.requests);
   const plain = commandCenter(shelf.jobs, shelf.clients, "2026-12-07", shelf.feed, shelf.messages);
   assert.equal(desk.due, plain.due);
-  assert.equal(desk.drafts.length, 1);
-  assert.equal(desk.drafts[0]?.name, "Sam Reyes");
-  assert.equal(desk.drafts[0]?.range, "About $600 to $900 + about $90 supplies");
-  assert.equal(desk.drafts[0]?.label, RANGE_LABEL);
-  assert.equal(desk.drafts[0]?.line, "Pantry from 1 photo.");
-  assert.equal(desk.next?.action, plain.next?.action);
+  assert.equal(desk.drafts.length, 0);
+  const row = desk.fresh.find((item) => item.id === lead?.id);
+  assert.equal(row?.name, "Sam Reyes");
+  assert.equal(row?.money, "About $600 to $900 + about $90 supplies");
+  assert.equal(row?.line, "Pantry from 1 photo");
+  assert.equal(row?.place, "lead");
+  assert.equal(row?.openId, saved.request.id);
+  assert.ok(RANGE_LABEL);
 });
 
 test("Home's next card says the range when it is about that client, and keeps its verb", () => {

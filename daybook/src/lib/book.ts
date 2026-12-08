@@ -339,7 +339,7 @@ export function openBook(memory: Memory = browserMemory()) {
       const quote = priced.quote;
       const previous =
         replaceId && /^[0-9a-f-]{36}$/i.test(replaceId)
-          ? shelf.jobs.find((job) => job.id === replaceId && job.status === "quoted")
+          ? shelf.jobs.find((job) => job.id === replaceId && (job.status === "quoted" || job.status === "lead"))
           : undefined;
       const run = keepRun(
         previous?.run,
@@ -562,6 +562,7 @@ export function openBook(memory: Memory = browserMemory()) {
       }
       if (request.jobId && !shelf.jobs.some((job) => job.id === request.jobId)) request.jobId = null;
       request.status = request.clientId ? "tied" : "captured";
+      openLead(shelf, request);
       shelf.requests = [request, ...shelf.requests].slice(0, 100);
       write(memory, shelf);
       return { request };
@@ -580,9 +581,16 @@ export function openBook(memory: Memory = browserMemory()) {
       if (jobId && !shelf.jobs.some((job) => job.id === jobId)) return { error: "That job isn't in the book." };
       let status = patch.status ?? (clientId ? (existing.status === "captured" ? "tied" : existing.status) : "captured");
       if (status !== "dropped" && status !== "captured" && !clientId) return { error: "Tie it to a client first." };
-      if (status === "priced" && !jobId) return { error: "Save the estimate first." };
+      const estimated = shelf.jobs.some((job) => job.id === jobId && job.status !== "lead");
+      if (status === "priced" && !estimated) return { error: "Save the estimate first." };
       if (status === "captured" && clientId) status = "tied";
       const request: Request = { ...existing, clientId, jobId, status };
+      const lead = shelf.jobs.find((job) => job.id === existing.jobId && job.status === "lead");
+      if (lead && (status === "dropped" || jobId !== lead.id || clientId !== existing.clientId)) {
+        shelf.jobs = shelf.jobs.filter((job) => job.id !== lead.id);
+        if (request.jobId === lead.id) request.jobId = null;
+      }
+      if (status === "tied") openLead(shelf, request);
       shelf.requests[index] = request;
       write(memory, shelf);
       return { request };
@@ -594,6 +602,39 @@ export function openBook(memory: Memory = browserMemory()) {
       return shelf;
     },
   };
+}
+
+/** Photos tied to a client become a Lead job on her book, with no price until she estimates it. */
+function openLead(shelf: Shelf, request: Request): void {
+  if (request.jobId || !request.clientId) return;
+  const person = shelf.clients.find((item) => item.id === request.clientId);
+  if (!person) return;
+  const draft = request.draft;
+  const job: SavedJob = {
+    id: crypto.randomUUID(),
+    clientId: person.id,
+    clientName: person.name,
+    phone: person.phone,
+    email: person.email,
+    town: person.town,
+    serviceName: serviceName(draft?.service ?? "reset"),
+    status: "lead",
+    laborCents: 0,
+    materialsCents: 0,
+    travelCents: 0,
+    totalCents: 0,
+    spoken: [],
+    lines: [],
+    calendarNote: null,
+    scheduledOn: null,
+    notes: request.body,
+    invoiceNo: null,
+    ...(draft
+      ? { visit: { service: draft.service, spaceIds: draft.spaceIds, rooms: draft.rooms, condition: draft.condition } }
+      : {}),
+  };
+  shelf.jobs = [job, ...shelf.jobs];
+  request.jobId = job.id;
 }
 
 function browserMemory(): Memory {

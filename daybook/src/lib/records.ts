@@ -168,6 +168,7 @@ function whole(value: unknown): number {
 }
 
 export const JOB_STATUSES = [
+  { id: "lead", name: "Lead" },
   { id: "walkthrough", name: "Walkthrough" },
   { id: "quoted", name: "Quoted" },
   { id: "booked", name: "Booked" },
