@@ -49,7 +49,7 @@ export function HomeScreen({
   const desk: HomeCommand = commandCenter(jobs, clients, today, feed, messages, requests, business);
   const empty = jobs.length === 0 && clients.length === 0 && requests.length === 0;
   return (
-    <section className="home">
+    <section className="home banded">
       <div className="back-row">
         <h2>Home</h2>
         {who ? (
@@ -59,105 +59,125 @@ export function HomeScreen({
         ) : null}
       </div>
 
-      {onCapture ? (
-        <button className="photo-start" type="button" onClick={onCapture}>
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <rect x="3" y="6.5" width="18" height="13" rx="3" />
-            <path d="M8.5 6.5 10 4h4l1.5 2.5" />
-            <circle cx="12" cy="13" r="3.5" />
-          </svg>
-          <span>
-            <strong>New from photos</strong>
-            <em>Save what a client sent. It becomes a lead with a price range.</em>
-          </span>
-        </button>
+      {onCapture || desk.drafts.length > 0 || desk.fresh.length > 0 ? (
+        <div className="band">
+          {onCapture ? (
+            <button className="photo-start" type="button" onClick={onCapture}>
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <rect x="3" y="6.5" width="18" height="13" rx="3" />
+                <path d="M8.5 6.5 10 4h4l1.5 2.5" />
+                <circle cx="12" cy="13" r="3.5" />
+              </svg>
+              <span>
+                <strong>New from photos</strong>
+                <em>Save what a client sent. It becomes a lead with a price range.</em>
+              </span>
+            </button>
+          ) : null}
+
+          {desk.drafts.map((draft) => (
+            <DraftCard
+              key={draft.id}
+              name={draft.name}
+              line={draft.line}
+              range={draft.range}
+              people={draft.clientId ? null : clients}
+              onStart={() => onDraft?.(draft.id, "start")}
+              onText={() => onDraft?.(draft.id, "text")}
+              onTie={(clientId) => onDraft?.(draft.id, { tie: clientId })}
+              onDrop={() => onDraft?.(draft.id, "drop")}
+            />
+          ))}
+          {desk.fresh.length > 0 ? <Rows title="Leads from photos" rows={desk.fresh} onOpen={onOpen} /> : null}
+        </div>
       ) : null}
 
-      {desk.drafts.map((draft) => (
-        <DraftCard
-          key={draft.id}
-          name={draft.name}
-          line={draft.line}
-          range={draft.range}
-          people={draft.clientId ? null : clients}
-          onStart={() => onDraft?.(draft.id, "start")}
-          onText={() => onDraft?.(draft.id, "text")}
-          onTie={(clientId) => onDraft?.(draft.id, { tie: clientId })}
-          onDrop={() => onDraft?.(draft.id, "drop")}
-        />
-      ))}
-      {desk.fresh.length > 0 ? <Rows title="Leads from photos" rows={desk.fresh} onOpen={onOpen} /> : null}
-
       {empty ? null : (
-        <div className="book-total" aria-label="Open dollars">
-          <p>{report?.open ?? desk.due}</p>
-          {report?.lines.length ? <p className="note-line">{report.lines.join(" · ")}</p> : null}
+        <div className="band">
+          <div className="book-total" aria-label="Open dollars">
+            <p>{report?.open ?? desk.due}</p>
+            {report?.lines.length ? <p className="note-line">{report.lines.join(" · ")}</p> : null}
+          </div>
         </div>
       )}
 
-      {answer ? <Answer answer={answer} onUndo={onUndo} /> : null}
-      {desk.next ? (
-        <article className="home-next">
-          <p className="step-label">Next</p>
-          <p className="say">{desk.next.line}</p>
-          <p className="note-line">{desk.next.why}</p>
-          {desk.next.href ? (
-            <a
-              className="primary"
-              href={desk.next.href}
-              onClick={(event) => {
-                event.preventDefault();
-                onNext(desk.next as HomeNext);
-              }}
-            >
-              {desk.next.label}
-            </a>
-          ) : (
-            <button className="primary" type="button" onClick={() => desk.next && onNext(desk.next)}>
-              {desk.next.label}
-            </button>
-          )}
-        </article>
-      ) : empty ? (
-        <article className="home-next">
-          <p className="say">Your book is open.</p>
-          <p className="note-line">
-            When a client sends photos, tap New from photos. {PRODUCT_NAME} reads the room and gives you a price range from your day rate.
-          </p>
-        </article>
-      ) : (
-        <article className="home-next">
-          <p className="say">Nothing needs you right now.</p>
-          <p className="note-line">New photos from a client start here.</p>
-        </article>
-      )}
+      <div className="band">
+        {answer ? <Answer answer={answer} onUndo={onUndo} /> : null}
+        {desk.next ? (
+          <article className="home-next">
+            <p className="step-label">Next</p>
+            <p className="say">{desk.next.line}</p>
+            <p className="note-line">{desk.next.why}</p>
+            {desk.next.href ? (
+              <a
+                className="primary"
+                href={desk.next.href}
+                onClick={(event) => {
+                  event.preventDefault();
+                  onNext(desk.next as HomeNext);
+                }}
+              >
+                {desk.next.label}
+              </a>
+            ) : (
+              <button className="primary" type="button" onClick={() => desk.next && onNext(desk.next)}>
+                {desk.next.label}
+              </button>
+            )}
+          </article>
+        ) : empty ? (
+          <article className="home-next">
+            <p className="say">Your book is open.</p>
+            <p className="note-line">
+              When a client sends photos, tap New from photos. {PRODUCT_NAME} reads the room and gives you a price range from your day rate.
+            </p>
+          </article>
+        ) : (
+          <article className="home-next">
+            <p className="say">Nothing needs you right now.</p>
+            <p className="note-line">New photos from a client start here.</p>
+          </article>
+        )}
+      </div>
 
-      {empty ? null : (
-        <>
-          <Rows
-            title="This week"
-            rows={desk.week}
-            onOpen={onOpen}
-            empty="Nothing else booked in the next seven days."
-          />
-          {desk.later > 0 ? (
-            <button className="text-btn" type="button" onClick={() => onOpen("calendar")}>
-              {desk.later} more booked after this week
+      {empty ? (
+        waiting > 0 ? (
+          <div className="band">
+            <button className="text-btn" type="button" onClick={onCheck}>
+              {waiting === 1 ? "1 new text" : `${waiting} new texts`}
             </button>
-          ) : null}
-          <Rows
-            title="Waiting on them"
-            rows={desk.waiting}
-            onOpen={onOpen}
-            empty="No estimates or invoices out. When you send one, it waits here."
-          />
+          </div>
+        ) : null
+      ) : (
+        <>
+          <div className="band">
+            <Rows
+              title="This week"
+              rows={desk.week}
+              onOpen={onOpen}
+              empty="Nothing else booked in the next seven days."
+            />
+            {desk.later > 0 ? (
+              <button className="text-btn" type="button" onClick={() => onOpen("calendar")}>
+                {desk.later} more booked after this week
+              </button>
+            ) : null}
+          </div>
+          <div className="band">
+            <Rows
+              title="Waiting on them"
+              rows={desk.waiting}
+              onOpen={onOpen}
+              empty="No estimates or invoices out. When you send one, it waits here."
+            />
+            {waiting > 0 ? (
+              <button className="text-btn" type="button" onClick={onCheck}>
+                {waiting === 1 ? "1 new text" : `${waiting} new texts`}
+              </button>
+            ) : null}
+          </div>
         </>
       )}
-      {waiting > 0 ? (
-        <button className="text-btn" type="button" onClick={onCheck}>
-          {waiting === 1 ? "1 new text" : `${waiting} new texts`}
-        </button>
-      ) : null}
     </section>
   );
 }
