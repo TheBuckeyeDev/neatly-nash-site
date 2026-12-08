@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Sortlight</string>
-    <string name="title_activity_main">Sortlight</string>
+    <string name="app_name">Neatly OS</string>
+    <string name="title_activity_main">Neatly OS</string>
     <string name="package_name">com.neatlynash.daybook</string>
     <string name="custom_url_scheme">com.neatlynash.daybook</string>
 </resources>
