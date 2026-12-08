@@ -295,6 +295,17 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     window.addEventListener("sortlight-offline", mark);
     window.addEventListener("online", back);
     if (!navigator.onLine) setOffline(true);
+    const code = openBook().load().shareCode;
+    if (code) {
+      void fetch(`/api/share?code=${encodeURIComponent(code)}`)
+        .then(async (response) => {
+          const body = (await response.json().catch(() => null)) as { shelf?: string } | null;
+          if (!response.ok || typeof body?.shelf !== "string") return;
+          const applied = openBook().applyRemote(body.shelf);
+          if ("changed" in applied && applied.changed) refreshBook();
+        })
+        .catch(() => undefined);
+    }
     return () => {
       window.removeEventListener("offline", mark);
       window.removeEventListener("sortlight-offline", mark);
@@ -1270,6 +1281,21 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
               signAs(returnTo ?? crew.find((member) => member.role === "owner")?.id ?? null);
             }}
             onOpen={openOwnBook}
+            onJoin={async (code) => {
+              try {
+                const response = await fetch(`/api/share?code=${encodeURIComponent(code.trim().toUpperCase())}`);
+                const body = (await response.json().catch(() => null)) as { shelf?: string; error?: string } | null;
+                if (!response.ok || typeof body?.shelf !== "string") return body?.error ?? "No book is shared with that code.";
+                const applied = openBook().applyRemote(body.shelf);
+                if ("error" in applied) return applied.error;
+                refreshBook();
+                setStarting(false);
+                setReturnTo(null);
+                return null;
+              } catch {
+                return "Offline. Open the shared book when you're back.";
+              }
+            }}
           />
         ) : ready ? (
           <SignIn
@@ -2301,15 +2327,20 @@ function Welcome({
   onStart,
   onSample,
   onOpen,
+  onJoin,
 }: {
   starting: boolean;
   onStart: () => void;
   onSample: () => void;
   onOpen: (businessName: string, dayRateCents: number) => { field: "name" | "rate"; message: string } | null;
+  onJoin: (code: string) => Promise<string | null>;
 }) {
   const [name, setName] = useState("");
   const [rate, setRate] = useState("600");
   const [problem, setProblem] = useState<{ field: "name" | "rate"; message: string } | null>(null);
+  const [joining, setJoining] = useState(false);
+  const [code, setCode] = useState("");
+  const [joinError, setJoinError] = useState("");
   const nameField = useRef<HTMLInputElement>(null);
   const rateField = useRef<HTMLInputElement>(null);
   if (!starting) {
@@ -2325,7 +2356,28 @@ function Welcome({
           <button className="secondary" type="button" onClick={onSample}>
             Look around the sample
           </button>
+          <button className="text-btn" type="button" onClick={() => setJoining((open) => !open)}>
+            Open a shared book
+          </button>
         </div>
+        {joining ? (
+          <form
+            className="gate-choices"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void onJoin(code).then((error) => setJoinError(error ?? ""));
+            }}
+          >
+            <label className="field">
+              Code from the other phone
+              <input value={code} onChange={(event) => setCode(event.target.value)} aria-label="Code from the other phone" autoCapitalize="characters" />
+            </label>
+            {joinError ? <p className="field-error">{joinError}</p> : null}
+            <button className="primary" type="submit">
+              Open it here
+            </button>
+          </form>
+        ) : null}
       </section>
     );
   }
@@ -3907,6 +3959,31 @@ function JobsPanel({
       <details className="fold backup">
         <summary>Back up the book</summary>
         <div className="row-actions">
+          <button
+            className="secondary"
+            type="button"
+            onClick={() => {
+              const code = openBook().beginShare();
+              void fetch("/api/share", {
+                method: "POST",
+                headers: { "content-type": "application/json", accept: "application/json" },
+                body: JSON.stringify({ code, shelf: openBook().exportJson() }),
+              })
+                .then(async (response) => {
+                  const body = (await response.json().catch(() => null)) as { shelf?: string; error?: string } | null;
+                  if (!response.ok || typeof body?.shelf !== "string") {
+                    setMessage(body?.error ?? "That didn't share. The code is saved on this phone.");
+                    return;
+                  }
+                  openBook().applyRemote(body.shelf);
+                  onImported();
+                  setMessage(`Other phones open this book with ${code}.`);
+                })
+                .catch(() => setMessage("Offline. The code is saved. Send the book when you're back."));
+            }}
+          >
+            Share with another phone
+          </button>
           <button className="secondary" type="button" onClick={downloadBook}>
             Keep a copy
           </button>

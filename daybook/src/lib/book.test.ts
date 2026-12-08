@@ -257,3 +257,21 @@ test("a new book has no business name, and the app's old name is not kept as her
   book.saveSettings({ ...DEFAULT_SETTINGS, businessName: " Neatly Nash " });
   assert.equal(book.load().settings.businessName, "Neatly Nash");
 });
+
+test("another phone opens the same book and keeps a client this phone does not have yet", () => {
+  const here = openBook(memory());
+  here.startOwn({ businessName: "Tidy Nest", dayRateCents: 60000 });
+  const code = here.beginShare();
+  assert.match(code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  assert.equal(here.beginShare(), code);
+  here.saveClient({ name: "Sam Reyes", phone: "615-555-0100", town: "Franklin" });
+  const there = openBook(memory());
+  there.plantDemo("2026-12-07");
+  const applied = there.applyRemote(here.exportJson());
+  assert.equal("changed" in applied && applied.changed, true);
+  assert.equal(there.load().shareCode, code);
+  assert.equal(there.load().clients.some((person) => person.name === "Sam Reyes"), true);
+  assert.equal(there.load().sample, false);
+  const again = there.applyRemote(here.exportJson());
+  assert.equal("changed" in again && again.changed, false);
+});
