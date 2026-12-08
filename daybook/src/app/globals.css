@@ -1013,6 +1013,7 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
   .run-qty { min-width: 0; text-align: left; }
 }
 
+body:has(.app.gate)::before { background: var(--paper); }
 .app.gate { padding-bottom: 48px; }
 .gate-screen { max-width: 24rem; }
 .gate-screen .mark.large { margin: 8px 0 34px; }
