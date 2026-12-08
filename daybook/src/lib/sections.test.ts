@@ -76,6 +76,24 @@ function ownBands(source: string, markers: string[]) {
   }
 }
 
+test("Today, Clients, and Business use the same section break", () => {
+  const screen = readFileSync(new URL("../components/daybook.tsx", import.meta.url), "utf8");
+  const today = between(screen, "function Today(", "function DayRow");
+  assert.match(today, /className="today banded"/);
+  ownBands(today, ["Also", "Price a room"]);
+  const price = today.indexOf("Price a room", today.indexOf("Also"));
+  const someone = today.indexOf("Someone new");
+  assert.equal(today.lastIndexOf('className="band"', price), today.lastIndexOf('className="band"', someone));
+
+  const clients = between(screen, 'const stages = book.stages.filter', "function ClientForm");
+  ownBands(clients, ["in the book", 'aria-label="Find a client"', "Add a client"]);
+  assert.match(clients, /className="today banded"/);
+
+  const business = between(screen, "function BusinessHub", "function JobsPanel");
+  assert.match(business, /className="today banded"/);
+  ownBands(business, ["Visits", "Money", "In touch", "How you work"]);
+});
+
 test("Home keeps New from photos, the money line, Next, This week, and Waiting on them apart", () => {
   const home = between(readFileSync(new URL("../components/home.tsx", import.meta.url), "utf8"), "export function HomeScreen", "function Rows");
   assert.match(home, /className="home banded"/);
