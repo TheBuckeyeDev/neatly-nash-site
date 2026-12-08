@@ -79,7 +79,11 @@ test("a helper's visits carry no price, phone, or last name, and the text says o
   book.updateJob(job.id, { assigneeId: helper.id, notes: "Gate code 4411. Quoted $1,200." });
   const after = book.load();
   const visits = helperVisits(
-    after.jobs.map((item) => ({ ...item, rooms: ["Pantry"] })),
+    after.jobs.map((item) => ({
+      ...item,
+      rooms: ["Pantry"],
+      checklist: item.id === job.id ? [{ spaceId: "pantry", done: ["edit", "sort"] }] : undefined,
+    })),
     after.crew,
     helper.id,
   );
@@ -90,6 +94,9 @@ test("a helper's visits carry no price, phone, or last name, and the text says o
   assert.equal(shown.includes(job.phone), false);
   assert.equal(shown.includes(job.clientName), job.clientName.split(" ").length < 2);
   assert.equal(visit.notes, "Gate code 4411. Quoted .");
+  assert.equal(visit.steps.find((step) => step.name === "Edit")?.done, true);
+  assert.equal(visit.steps.find((step) => step.name === "Contain")?.done, false);
+  assert.equal(visit.steps.some((step) => step.space === "Pantry"), true);
   assert.equal(helperVisits(after.jobs, after.crew, CREW_OWNER).some((item) => item.id === job.id), false);
 
   const text = visitText(helper, visit, "Thu, Dec 10, 9 AM", "Tidy Nest");

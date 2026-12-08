@@ -1,5 +1,8 @@
 // Who on the crew owns the visit. Passing work moves it to the other person.
 
+import { INSTALL_STEPS } from "./install";
+import { spaceName } from "./plan";
+import { isSpaceId } from "./pricing";
 import { PRODUCT_NAME } from "./product";
 
 export type CrewRole = "owner" | "helper";
@@ -51,7 +54,11 @@ export type HelperVisit = {
   rooms: string[];
   notes: string;
   done: boolean;
+  /** The install list for this visit. Names only. No prices. */
+  steps: HelperStep[];
 };
+
+export type HelperStep = { space: string; name: string; done: boolean };
 
 export type VisitJob = {
   id: string;
@@ -65,6 +72,7 @@ export type VisitJob = {
   assigneeId?: string | null;
   paidOn?: string | null;
   rooms?: string[];
+  checklist?: { spaceId: string; done: readonly string[] }[];
 };
 
 /** "Sam Reyes" becomes "Sam R." so a text or a helper's screen carries no full name. */
@@ -90,6 +98,11 @@ export function helperVisits(jobs: readonly VisitJob[], crew: readonly CrewMembe
       rooms: job.rooms ?? [],
       notes: job.notes.replace(/\$\s?[\d,]+(\.\d+)?/g, "").replace(/\s{2,}/g, " ").trim(),
       done: job.status === "done",
+      steps: (job.checklist ?? []).flatMap((row) => {
+        if (!isSpaceId(row.spaceId)) return [];
+        const space = spaceName(row.spaceId);
+        return INSTALL_STEPS.map((step) => ({ space, name: step.name, done: row.done.includes(step.id) }));
+      }),
     }));
 }
 
