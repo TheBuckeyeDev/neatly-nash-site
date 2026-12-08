@@ -148,9 +148,9 @@ test("smsQuote and mailtoQuote carry the terms and the deposit link", () => {
   const noLink = decodeURIComponent(smsQuote({ ...handoff, deposit: { ...handoff.deposit, payUrl: null } }));
   assert.match(noLink, /\$645 holds the day\.$/);
   const chime = decodeURIComponent(
-    smsQuote({ ...handoff, deposit: { ...handoff.deposit, payUrl: null, payNote: "Pay $645 in the Chime app with Pay Anyone to $NeatlyNash." } }),
+    smsQuote({ ...handoff, deposit: { ...handoff.deposit, payUrl: null, payNote: "Pay $645 to $NeatlyNash with Chime Pay Anyone." } }),
   );
-  assert.match(chime, /\$645 holds the day\.\nPay \$645 in the Chime app with Pay Anyone to \$NeatlyNash\.$/);
+  assert.match(chime, /\$645 holds the day\.\nPay \$645 to \$NeatlyNash with Chime Pay Anyone\.$/);
   const plain = decodeURIComponent(smsQuote({ ...handoff, deposit: undefined }));
   assert.doesNotMatch(plain, /holds the day/);
 });

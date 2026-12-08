@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { payInstruction, paymentUrl, type Connections } from "../lib/connections";
+import { CHIME_PAY_PAGE, chimeSign, payInstruction, paymentUrl, type Connections } from "../lib/connections";
 import {
   NEATLY_NASH_KIT,
   TERMS,
@@ -55,6 +55,7 @@ export function EstimateScreen({
   };
   const payUrl = paymentUrl(connections, base);
   const payNote = payUrl ? null : payInstruction(connections, base.totalCents);
+  const chime = chimeSign(connections);
   const estimate = useMemo(
     () => clientEstimate({ job, settings, jobs, today, payUrl, offerAddOn }),
     [job, settings, jobs, today, payUrl, offerAddOn],
@@ -145,8 +146,13 @@ export function EstimateScreen({
             <a className={css.pay} href={payUrl} target="_blank" rel="noopener noreferrer">
               Pay {estimate.deposit} to hold the day
             </a>
-          ) : payNote ? (
-            <p>{payNote}</p>
+          ) : payNote && chime ? (
+            <>
+              <a className={css.pay} href={CHIME_PAY_PAGE} target="_blank" rel="noopener noreferrer">
+                Pay {estimate.deposit} to {chime} on Chime
+              </a>
+              <p>Chime Pay Anyone works from a Chime account.</p>
+            </>
           ) : null}
           {estimate.openDays.length > 0 ? <p>Open: {estimate.openDays.join(" or ")}.</p> : null}
         </div>

@@ -14,6 +14,7 @@ import {
   connectionProblem,
   deskPicture,
   googleCalendarUrl,
+  chimeSign,
   payInstruction,
   payReady,
   paymentUrl,
@@ -112,7 +113,11 @@ test("Chime is a $ChimeSign the client pays in the Chime app, not a link", () =>
   const chime = cleanConnections({ ...connected, payWith: "chime", chimeSign: "$NeatlyNash" });
   assert.equal(chime.chimeSign, "NeatlyNash");
   assert.equal(paymentUrl(chime, handoff), null);
-  assert.equal(payInstruction(chime, 15000), "Pay $150 in the Chime app with Pay Anyone to $NeatlyNash.");
+  assert.equal(chimeSign(chime), "$NeatlyNash");
+  assert.equal(
+    payInstruction(chime, 15000),
+    "Pay $150 to $NeatlyNash with Chime Pay Anyone (from a Chime account): https://www.chime.com/pay-anyone/",
+  );
   assert.equal(payReady(chime), true);
   assert.equal(payInstruction({ ...chime, chimeSign: "" }, 15000), null);
   assert.equal(payInstruction({ ...chime, payWith: "venmo" }, 15000), null);

@@ -207,13 +207,22 @@ export function paymentUrl(connections: Connections, handoff: Handoff): string |
   return null;
 }
 
-/** Chime has no payment link a client can open, only a member's $ChimeSign. */
-export function payInstruction(connections: Connections, cents: number): string | null {
+// Chime documents no per-handle pay URL, so the link is its public Pay Anyone page
+// and the $ChimeSign and amount travel as words beside it.
+export const CHIME_PAY_PAGE = "https://www.chime.com/pay-anyone/";
+
+export function chimeSign(connections: Connections): string | null {
   if (connections.payWith !== "chime") return null;
   const sign = cleanHandle(connections.chimeSign, CHIME_SIGN, "$");
+  return sign ? `$${sign}` : null;
+}
+
+/** Chime has no payment link for an amount, only a member's $ChimeSign. */
+export function payInstruction(connections: Connections, cents: number): string | null {
+  const sign = chimeSign(connections);
   if (!sign) return null;
   const amount = cents > 0 ? `${dollarsWords(cents)} ` : "";
-  return `Pay ${amount}in the Chime app with Pay Anyone to $${sign}.`;
+  return `Pay ${amount}to ${sign} with Chime Pay Anyone (from a Chime account): ${CHIME_PAY_PAGE}`;
 }
 
 export function payReady(connections: Connections): boolean {

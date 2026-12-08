@@ -3766,8 +3766,9 @@ function ConnectionsPanel({
               />
             </label>
             <p className="note-line">
-              Chime has no business account, payment link, or sign-in for apps. Sortlight tells the client your $ChimeSign and the amount. Only a
-              client with a Chime account can pay it, so keep a second way to pay for everyone else.
+              Chime has no business account, payment link, or sign-in for apps. Its API is for approved partners only. Sortlight sends your
+              $ChimeSign, the amount, and a link to Chime Pay Anyone. Only a client with a Chime account can pay it, so keep a second way to pay
+              for everyone else. To see Chime deposits, connect your Chime bank account below.
             </p>
           </>
         ) : null}
