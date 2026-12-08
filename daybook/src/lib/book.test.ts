@@ -258,6 +258,27 @@ test("a new book has no business name, and the app's old name is not kept as her
   assert.equal(book.load().settings.businessName, "Neatly Nash");
 });
 
+test("turning color order on after the quote is saved reprices from the same quote", () => {
+  const book = openBook(memory());
+  const saved = book.saveJob({ clientName: "Sarah", input });
+  assert.equal("job" in saved, true);
+  if (!("job" in saved)) return;
+  const before = saved.job.laborCents;
+  const on = book.savePlan(saved.job.id, [{ spaceId: "pantry", groups: [], colorOrder: true }]);
+  assert.equal(on !== null && "job" in on, true);
+  if (!on || !("job" in on)) return;
+  const again = priceQuote({ ...input, colorOrder: true }, book.load().settings);
+  assert.equal(again.ok, true);
+  if (!again.ok) return;
+  assert.equal(on.job.laborCents, again.quote.laborCents);
+  assert.ok(on.job.laborCents > before);
+  assert.equal(on.job.visit?.colorOrder, true);
+  assert.equal(on.job.lines.some((line) => line.label === "Color order"), true);
+  const off = book.savePlan(saved.job.id, [{ spaceId: "pantry", groups: [] }]);
+  assert.equal(off !== null && "job" in off && off.job.laborCents, before);
+  assert.equal(off !== null && "job" in off && off.job.visit?.colorOrder, undefined);
+});
+
 test("another phone opens the same book and keeps a client this phone does not have yet", () => {
   const here = openBook(memory());
   here.startOwn({ businessName: "Tidy Nest", dayRateCents: 60000 });

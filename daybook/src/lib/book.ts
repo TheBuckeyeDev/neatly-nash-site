@@ -541,7 +541,12 @@ export function openBook(memory: Memory = browserMemory()) {
       const index = shelf.jobs.findIndex((job) => job.id === id);
       const existing = shelf.jobs[index];
       if (!existing) return null;
-      const job: SavedJob = { ...existing, plan };
+      let job: SavedJob = { ...existing, plan };
+      const color = plan.some((space) => space.colorOrder === true);
+      if (existing.visit && color !== (existing.visit.colorOrder === true)) {
+        const repriced = repriceColor(existing, color, shelf);
+        if (repriced) job = { ...repriced, plan };
+      }
       shelf.jobs[index] = job;
       write(memory, shelf);
       return { job };
@@ -675,6 +680,42 @@ export function openBook(memory: Memory = browserMemory()) {
 }
 
 /** Photos tied to a client become a Lead job on her book, with no price until she estimates it. */
+/** Color order is part of the same quote. Turning it on after a save runs priceQuote again. */
+function repriceColor(existing: SavedJob, color: boolean, shelf: Shelf): SavedJob | null {
+  const visit = existing.visit;
+  if (!visit) return null;
+  const input = parseQuoteInput({
+    service: visit.service,
+    spaceIds: visit.spaceIds,
+    rooms: visit.rooms,
+    condition: visit.condition,
+    town: existing.town,
+    materials: [],
+    ownedCreditCents: 0,
+    ...(visit.donate === true ? { donate: true } : {}),
+    ...(color ? { colorOrder: true } : {}),
+    ...(visit.organizers && visit.organizers > 1 ? { organizers: visit.organizers } : {}),
+  });
+  if ("error" in input) return null;
+  const priced = priceQuote(input, shelf.settings, paceFor(input, shelf.jobs));
+  if (!priced.ok) return null;
+  const quote = priced.quote;
+  const nextVisit = { ...visit };
+  if (color) nextVisit.colorOrder = true;
+  else delete nextVisit.colorOrder;
+  return {
+    ...existing,
+    laborCents: quote.laborCents,
+    laborDays: quote.laborDays,
+    lines: quote.lines,
+    spoken: quote.spoken,
+    calendarNote: quote.calendarNote,
+    travelCents: quote.travelCents,
+    totalCents: quote.laborCents + existing.materialsCents + quote.travelCents,
+    visit: nextVisit,
+  };
+}
+
 function openLead(shelf: Shelf, request: Request): void {
   if (request.jobId || !request.clientId) return;
   const person = shelf.clients.find((item) => item.id === request.clientId);
