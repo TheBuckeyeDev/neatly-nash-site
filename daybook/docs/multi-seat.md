@@ -8,7 +8,7 @@ Daybook already has two roles and a sign-in. This is how a helper gets a seat, w
 
 The book on the phone is the shelf in `openBook()` (`daybook/src/lib/book.ts`), stored under `neatly-nash-daybook`. PR #33 (merge `1e4281e`) put a crew on that shelf.
 
-`CrewRole` is `owner` or `helper` (`daybook/src/lib/crew.ts`). The sample crew is You, the owner, and Riley Chen, the helper. `cleanCrew` keeps at most eight people. A job with no assignee, or an assignee who is not on the crew, belongs to the owner (`assignedTo`). Sign-in stores a crew id on the shelf (`signIn`). There is no password, no invite, and no App Store product.
+`CrewRole` is `owner` or `helper` (`daybook/src/lib/crew.ts`). The sample crew is You, the owner, and Riley Green, the helper. `cleanCrew` keeps at most eight people. A job with no assignee, or an assignee who is not on the crew, belongs to the owner (`assignedTo`). Sign-in stores a crew id on the shelf (`signIn`). There is no password, no invite, and no App Store product.
 
 Who’s working lists every name. Switch returns to that list, and Back returns to the person who was just working. Home, Today, and Clients then narrow the list: a helper sees jobs assigned to them and the clients on those jobs. The owner’s Home list is also only her own assigned jobs. Her client list keeps people on her jobs and people on nobody’s job, so a client who exists only on Riley’s visit is hidden from her. The open-dollar line on Home is the whole book, split by person, for whoever is signed in.
 
