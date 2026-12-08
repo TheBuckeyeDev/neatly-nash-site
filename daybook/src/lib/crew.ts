@@ -6,7 +6,11 @@ export type CrewMember = {
   id: string;
   name: string;
   role: CrewRole;
+  /** Where the visit text goes. Never shown to clients. */
+  phone?: string;
 };
+
+export const MAX_CREW = 8;
 
 export const CREW_OWNER = "f6666666-6666-4666-8666-666666666661";
 export const CREW_HELPER = "f6666666-6666-4666-8666-666666666662";
@@ -21,9 +25,10 @@ export function cleanCrew(value: unknown): CrewMember[] {
     const name = typeof body.name === "string" ? body.name.trim().slice(0, 80) : "";
     const role = body.role === "helper" ? "helper" : body.role === "owner" ? "owner" : "";
     if (!id || name === "" || role === "") continue;
-    people.push({ id, name, role });
+    const phone = typeof body.phone === "string" ? body.phone.trim().slice(0, 40) : "";
+    people.push(phone ? { id, name, role, phone } : { id, name, role });
   }
-  return people.length > 0 ? people.slice(0, 8) : defaultCrew();
+  return people.length > 0 ? people.slice(0, MAX_CREW) : defaultCrew();
 }
 
 export function defaultCrew(): CrewMember[] {
@@ -31,6 +36,73 @@ export function defaultCrew(): CrewMember[] {
     { id: CREW_OWNER, name: "You", role: "owner" },
     { id: CREW_HELPER, name: "Riley Green", role: "helper" },
   ];
+}
+
+/** What a helper needs to do the visit, and nothing about the money or how to reach the client. */
+export type HelperVisit = {
+  id: string;
+  client: string;
+  town: string;
+  day: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  rooms: string[];
+  notes: string;
+  done: boolean;
+};
+
+export type VisitJob = {
+  id: string;
+  clientName: string;
+  town: string;
+  status: string;
+  scheduledOn: string | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  notes: string;
+  assigneeId?: string | null;
+  paidOn?: string | null;
+  rooms?: string[];
+};
+
+/** "Sam Reyes" becomes "Sam R." so a text or a helper's screen carries no full name. */
+export function shortName(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return parts[0] ?? "";
+  return `${parts[0]} ${parts[parts.length - 1].charAt(0).toUpperCase()}.`;
+}
+
+export function helperVisits(jobs: readonly VisitJob[], crew: readonly CrewMember[], memberId: string): HelperVisit[] {
+  return jobs
+    .filter((job) => assignedTo(job, crew) === memberId && !job.paidOn)
+    .filter((job) => job.status === "booked" || job.status === "in_progress" || job.status === "done")
+    .slice()
+    .sort((a, b) => `${a.scheduledOn ?? "9999"}${a.startsAt ?? ""}`.localeCompare(`${b.scheduledOn ?? "9999"}${b.startsAt ?? ""}`))
+    .map((job) => ({
+      id: job.id,
+      client: shortName(job.clientName),
+      town: job.town,
+      day: job.scheduledOn,
+      startsAt: job.startsAt ?? null,
+      endsAt: job.endsAt ?? null,
+      rooms: job.rooms ?? [],
+      notes: job.notes.replace(/\$\s?[\d,]+(\.\d+)?/g, "").replace(/\s{2,}/g, " ").trim(),
+      done: job.status === "done",
+    }));
+}
+
+/** The text a helper gets: who, when, where, and what rooms. No price, phone, or last name. */
+export function visitText(
+  helper: Pick<CrewMember, "name">,
+  visit: Pick<HelperVisit, "client" | "town" | "rooms">,
+  when: string,
+  business = "",
+): string {
+  const first = helper.name.trim().split(/\s+/)[0] || "there";
+  const rooms = visit.rooms.length > 0 ? ` ${visit.rooms.join(", ")}.` : "";
+  const where = visit.town ? ` in ${visit.town}` : "";
+  const from = business.trim() ? ` for ${business.trim()}` : "";
+  return `Hi ${first}, you have a visit${from}: ${visit.client}${where}, ${when}.${rooms} Open Sortlight to see it and mark it done.`;
 }
 
 export type WorkJob = {
@@ -46,7 +118,7 @@ export type WorkJob = {
 export type WorkStage = "lead" | "quoted" | "booked" | "due" | "paid";
 
 export function assignedTo(job: { assigneeId?: string | null }, crew: readonly CrewMember[]): string {
-  const people = (crew.length > 0 ? crew : defaultCrew()).slice(0, 8);
+  const people = (crew.length > 0 ? crew : defaultCrew()).slice(0, MAX_CREW);
   const ownerId = people.find((member) => member.role === "owner")?.id ?? people[0]?.id ?? "";
   if (job.assigneeId && people.some((member) => member.id === job.assigneeId)) return job.assigneeId;
   return ownerId;

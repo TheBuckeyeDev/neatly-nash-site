@@ -38,6 +38,8 @@ export type HomeJob = {
   laborCents?: number;
   materialsCents?: number;
   travelCents?: number;
+  /** First name of the helper going, when it isn't her. */
+  helperName?: string;
 };
 
 export type HomeNext = {
@@ -164,11 +166,11 @@ export function commandCenter(
                   : plan.next.action === "book"
                     ? `Book a day for ${plan.next.clientName}.`
                     : plan.next.label || `Next is ${plan.next.clientName}.`,
-        why: waitsOnDeposit
+        why: (nextJob?.helperName ? `${nextJob.helperName} has this visit. ` : "") + (waitsOnDeposit
           ? `${plan.next.clientName} has a price. The day waits on the deposit.`
           : nudging
             ? `${plan.next.clientName} hasn't answered the estimate in two days.`
-            : whyFor(plan.next.action ?? "book", plan.next.clientName, plan.next.when),
+            : whyFor(plan.next.action ?? "book", plan.next.clientName, plan.next.when)),
         label: plan.next.label || "Do this",
         action: plan.next.action ?? "book",
         jobId: nextJob?.id ?? null,
@@ -374,6 +376,7 @@ export function commandCenter(
       money: formatMoney(owedCents(job)),
       place: "calendar" as const,
       openId: job.id,
+      who: job.helperName,
     }));
   const later = booked.filter((job) => (job.scheduledOn ?? "") > weekEnd).length;
   const waiting: HomeRecord[] = jobs
@@ -394,6 +397,7 @@ export function commandCenter(
             money: formatMoney(owedCents(job)),
             place: "invoice" as const,
             openId: job.id,
+            who: job.helperName,
           }
         : {
             id: job.id,

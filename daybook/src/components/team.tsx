@@ -1,25 +1,70 @@
 "use client";
 
-import { workflow, type CrewMember } from "../lib/crew";
+import { useState } from "react";
+import { MAX_CREW, workflow, type CrewMember } from "../lib/crew";
+import { bookTotals, workCents } from "../lib/money";
 import { formatMoney } from "../lib/pricing";
 import { spokenDate } from "../lib/connections";
+
+type TeamJob = {
+  id: string;
+  clientName: string;
+  status: string;
+  totalCents: number;
+  laborCents?: number;
+  scheduledOn: string | null;
+  assigneeId?: string | null;
+  paidOn?: string | null;
+  depositOn?: string | null;
+};
 
 export function TeamScreen({
   jobs,
   crew,
+  passed,
+  passText,
   onAssign,
+  onUndo,
+  onAdd,
+  onCopy,
   onBack,
   onHome,
 }: {
-  jobs: { id: string; clientName: string; status: string; totalCents: number; scheduledOn: string | null; assigneeId?: string | null; paidOn?: string | null }[];
+  jobs: TeamJob[];
   crew: CrewMember[];
+  passed: { jobId: string; memberId: string } | null;
+  passText: (jobId: string, memberId: string) => { href: string | null; body: string };
   onAssign: (jobId: string, memberId: string) => void;
+  onUndo: () => void;
+  onAdd: (name: string, phone: string) => string | null;
+  onCopy: (line: string) => void;
   onBack: () => void;
   onHome: () => void;
 }) {
-  const board = workflow(jobs, crew);
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [problem, setProblem] = useState("");
+  const board = workflow(
+    jobs.map((job) => ({ ...job, totalCents: workCents(job) })),
+    crew,
+  );
   const owner = board.people.find((person) => person.role === "owner") ?? board.people[0];
-  const helper = board.people.find((person) => person.role === "helper");
+  const helpers = board.people.filter((person) => person.role === "helper");
+  const stages = board.stages.filter((stage) => stage.rows.length > 0 && stage.id === "booked");
+
+  function add() {
+    const error = onAdd(name, phone);
+    if (error) {
+      setProblem(error);
+      return;
+    }
+    setName("");
+    setPhone("");
+    setProblem("");
+    setAdding(false);
+  }
+
   return (
     <section className="today">
       <div className="back-row">
@@ -31,7 +76,7 @@ export function TeamScreen({
         </button>
       </div>
       <h2>The crew</h2>
-      <p className="say">{formatMoney(board.openCents)} of work is still open.</p>
+      <p className="say">{bookTotals(jobs).line}.</p>
       <div className="home-board">
         {board.people.map((person) => (
           <article key={person.id}>
@@ -43,14 +88,58 @@ export function TeamScreen({
           </article>
         ))}
       </div>
-      {board.stages
-        .filter((stage) => stage.rows.length > 0 && stage.id !== "paid")
-        .map((stage) => (
+
+      {adding ? (
+        <form
+          className="helper-add"
+          onSubmit={(event) => {
+            event.preventDefault();
+            add();
+          }}
+        >
+          <label className={`field${problem.includes("name") || problem.includes("crew") ? " bad" : ""}`}>
+            <span>Their name</span>
+            <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" autoFocus />
+          </label>
+          <label className={`field${problem.includes("phone") ? " bad" : ""}`}>
+            <span>Their cell, for visit texts</span>
+            <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" autoComplete="off" />
+          </label>
+          {problem ? (
+            <p className="field-error" role="alert">
+              {problem}
+            </p>
+          ) : null}
+          <p className="note-line">They see only the visits you pass them: first name, town, day, and rooms. Never prices.</p>
+          <div className="gate-choices">
+            <button className="primary" type="submit">
+              Add to the crew
+            </button>
+            <button className="text-btn" type="button" onClick={() => setAdding(false)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : board.people.length < MAX_CREW ? (
+        <button className="secondary" type="button" onClick={() => setAdding(true)}>
+          Add a helper
+        </button>
+      ) : null}
+
+      {helpers.length === 0 ? (
+        <p className="note-line">Add a helper and you can pass them a visit. They get a text, and the job stays on your Home with their name.</p>
+      ) : stages.length === 0 ? (
+        <p className="note-line">No visits to pass yet. Booked visits show up here.</p>
+      ) : (
+        stages.map((stage) => (
           <div key={stage.id}>
-            <p className="step-label">{stage.name}</p>
+            <p className="step-label">Booked visits</p>
             {stage.rows.map((row) => {
               const who = board.people.find((person) => person.id === row.assigneeId);
-              const other = who?.id === helper?.id ? owner : helper;
+              const others = board.people.filter((person) => person.id !== row.assigneeId && (person.role === "helper" || person.id === owner?.id));
+              const justPassed = passed?.jobId === row.id;
+              const text = justPassed && passed ? passText(row.id, passed.memberId) : null;
+              const to = who?.name.split(" ")[0] ?? "them";
               return (
                 <article className="job" key={row.id}>
                   <h3>{row.name}</h3>
@@ -59,16 +148,39 @@ export function TeamScreen({
                     {row.when ? ` · ${spokenDate(row.when)}` : ""}
                   </p>
                   <strong>{formatMoney(row.cents)}</strong>
-                  {other ? (
-                    <button className="secondary" type="button" onClick={() => onAssign(row.id, other.id)}>
-                      Pass to {other.name}
-                    </button>
-                  ) : null}
+                  {justPassed && text ? (
+                    <div className="answer" role="status">
+                      <p>
+                        {who?.role === "helper" ? `Passed to ${to}. It stays on your Home with their name.` : "Back with you."}
+                      </p>
+                      <div className="answer-actions">
+                        {who?.role === "helper" && text.href ? (
+                          <a className="primary" href={text.href}>
+                            Text {to} the visit
+                          </a>
+                        ) : who?.role === "helper" ? (
+                          <button className="secondary" type="button" onClick={() => onCopy(text.body)}>
+                            Copy the visit text
+                          </button>
+                        ) : null}
+                        <button className="text-btn" type="button" onClick={onUndo}>
+                          Undo
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    others.map((other) => (
+                      <button className="secondary" type="button" key={other.id} onClick={() => onAssign(row.id, other.id)}>
+                        {other.id === owner?.id ? "Take it back" : `Pass to ${other.name.split(" ")[0]}`}
+                      </button>
+                    ))
+                  )}
                 </article>
               );
             })}
           </div>
-        ))}
+        ))
+      )}
     </section>
   );
 }

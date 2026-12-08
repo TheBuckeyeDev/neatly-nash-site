@@ -167,3 +167,10 @@ test("a Lead job from photos asks her to start the estimate", () => {
   assert.equal(desk.next?.line, "Start Lee Park's estimate.");
   assert.equal(desk.due, "Nothing open yet");
 });
+
+test("a passed visit stays on her Home with the helper's name", () => {
+  const shelf = demoShelf("2026-12-07");
+  const jobs = shelf.jobs.map((job) => (job.clientName === "Casey Nguyen" ? { ...job, scheduledOn: "2026-12-11", helperName: "Jo" } : job));
+  const desk = commandCenter(jobs, shelf.clients, "2026-12-07");
+  assert.equal(desk.week.find((row) => row.name === "Casey Nguyen")?.who, "Jo");
+});

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { openBook } from "./book.ts";
-import { assignedTo, CREW_HELPER, CREW_OWNER, workflow } from "./crew.ts";
+import { assignedTo, CREW_HELPER, CREW_OWNER, helperVisits, shortName, visitText, workflow } from "./crew.ts";
 
 function memory() {
   const saved = new Map<string, string>();
@@ -51,4 +51,55 @@ test("a second person signs in to their own work, and a new client is still ther
   const open = workflow(again.jobs, again.crew);
   assert.ok(open.openCents > 0);
   assert.equal(open.people.length, 2);
+});
+
+test("she adds a helper by name and phone, up to the crew limit", () => {
+  const book = openBook(memory());
+  book.startOwn({ businessName: "Tidy Nest", dayRateCents: 60000 });
+  assert.deepEqual(book.addHelper({ name: " " }), { error: "Add their name." });
+  assert.deepEqual(book.addHelper({ name: "Jo", phone: "12" }), { error: "That phone number looks short." });
+  const added = book.addHelper({ name: "Jo Park", phone: "615-555-0199" });
+  assert.equal("member" in added && added.member.role, "helper");
+  assert.equal("member" in added && added.member.phone, "615-555-0199");
+  assert.deepEqual(book.addHelper({ name: "jo park" }), { error: "Jo Park is already on the crew." });
+  for (let index = 0; index < 6; index += 1) book.addHelper({ name: `Helper ${index}` });
+  assert.equal(book.load().crew.length, 8);
+  assert.deepEqual(book.addHelper({ name: "One more" }), { error: "The book holds 8 people." });
+  assert.equal(book.load().crew.find((member) => member.name === "Jo Park")?.phone, "615-555-0199");
+});
+
+test("a helper's visits carry no price, phone, or last name, and the text says only what the visit needs", () => {
+  const book = openBook(memory());
+  book.plantDemo("2026-12-07");
+  const shelf = book.load();
+  const helper = shelf.crew.find((member) => member.role === "helper");
+  assert.ok(helper);
+  const job = shelf.jobs.find((item) => item.status === "booked");
+  assert.ok(job);
+  book.updateJob(job.id, { assigneeId: helper.id, notes: "Gate code 4411. Quoted $1,200." });
+  const after = book.load();
+  const visits = helperVisits(
+    after.jobs.map((item) => ({ ...item, rooms: ["Pantry"] })),
+    after.crew,
+    helper.id,
+  );
+  const visit = visits.find((item) => item.id === job.id);
+  assert.ok(visit);
+  const shown = JSON.stringify(visit);
+  assert.equal(shown.includes("$"), false);
+  assert.equal(shown.includes(job.phone), false);
+  assert.equal(shown.includes(job.clientName), job.clientName.split(" ").length < 2);
+  assert.equal(visit.notes, "Gate code 4411. Quoted .");
+  assert.equal(helperVisits(after.jobs, after.crew, CREW_OWNER).some((item) => item.id === job.id), false);
+
+  const text = visitText(helper, visit, "Thu, Dec 10, 9 AM", "Tidy Nest");
+  assert.equal(text.startsWith(`Hi ${helper.name.split(" ")[0]}, you have a visit for Tidy Nest: ${shortName(job.clientName)}`), true);
+  assert.match(text, /Pantry\./);
+  assert.equal(/\$|\d{3}-\d{4}/.test(text), false);
+});
+
+test("short names keep the first name and an initial", () => {
+  assert.equal(shortName("Sam Reyes"), "Sam R.");
+  assert.equal(shortName("  Mary Ann  de la Cruz "), "Mary C.");
+  assert.equal(shortName("Cher"), "Cher");
 });

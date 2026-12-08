@@ -1192,3 +1192,13 @@ label.file-btn.primary { background: var(--bark); border-color: var(--bark); col
   font-weight: 400;
   vertical-align: 2px;
 }
+.helper-notes { margin: 8px 0 0; padding-left: 12px; border-left: 2px solid var(--green-soft); font-size: 1rem; }
+.helper-visit .primary { width: 100%; margin-top: 16px; }
+.done-line { margin: 16px 0 0; color: var(--ink); }
+.answer { margin-top: 8px; }
+.answer p { margin: 0; }
+.answer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 8px; }
+.answer-actions .primary, .answer-actions .secondary { margin: 0; }
+.helper-add { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 16px; }
+.helper-add .field { display: flex; flex-direction: column; gap: 4px; }
+.helper-add .field.bad input { border-color: var(--danger); }

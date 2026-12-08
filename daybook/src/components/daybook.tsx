@@ -29,13 +29,14 @@ import type { HomeNext } from "../lib/home";
 import { InvoiceScreen, MonthScreen, PostsScreen, ReviewsScreen, ThreadScreen } from "./desk";
 import { LedgerScreen } from "./ledger";
 import { TeamScreen } from "./team";
+import { HelperScreen, visitWhen as helperWhen } from "./helper";
 import { EstimateScreen } from "./estimate";
 import { BankRow } from "./bank";
 import type { DepositMatch } from "../lib/bank";
 import { PayAccountRow, PayAccountsProvider, PayButton, canAsk, usePayAccounts, type PayAsk } from "./pay";
 import { depositCents, nudgeText, withNudges } from "../lib/estimate";
 import { ProductRunPanel } from "./run";
-import { assignedTo, workflow, type CrewMember } from "../lib/crew";
+import { assignedTo, helperVisits, shortName, visitText, workflow, type CrewMember } from "../lib/crew";
 import type { Expense } from "../lib/ledger";
 import type { ProductRun } from "../lib/run";
 import { DEMO_SAM } from "../lib/sample";
@@ -43,7 +44,7 @@ import { pipeline, type PipelineStage } from "../lib/pipeline";
 import { deskPosts } from "../lib/posts";
 import { HomeScreen } from "./home";
 import { TuneUpCard } from "./tuneup";
-import { clientBusinessName, icsForQuote, mailtoQuote, smsHello, smsQuote, type Handoff } from "../lib/handoff";
+import { clientBusinessName, icsForQuote, mailtoQuote, smsHello, smsQuote, textOnPhone, type Handoff } from "../lib/handoff";
 import { CaptureScreen, DraftCard, type CaptureSave } from "./capture";
 import { RANGE_LABEL, estimateFill, isOpen, rangeLine, rangeText, requestScope, type Request } from "../lib/capture";
 import { openPhotos } from "../lib/photo";
@@ -164,6 +165,10 @@ type Draft = {
   tasks?: KeptTask[];
 };
 
+function roomNames(job: { visit?: { spaceIds: SpaceId[] } }): string[] {
+  return (job.visit?.spaceIds ?? []).map((id) => SPACES.find((space) => space.id === id)?.name ?? "").filter(Boolean);
+}
+
 const FIRST_SPACES: SpaceId[] = ["pantry", "closet", "kids-closet", "playroom", "kitchen", "garage"];
 
 const MESSY: Record<ConditionId, string> = {
@@ -232,6 +237,8 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [requests, setRequests] = useState<Request[]>([]);
   const [captureFor, setCaptureFor] = useState<string | null>(null);
   const [pricingRequest, setPricingRequest] = useState<Request | null>(null);
+  const [helperDone, setHelperDone] = useState<string | null>(null);
+  const [passed, setPassed] = useState<{ jobId: string; memberId: string; from: string | null } | null>(null);
   const [signedIn, setSignedIn] = useState<string | null>(null);
   const [sample, setSample] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -485,6 +492,42 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     setDraft((current) => ({ ...current, notes: "Estimated from their photos.", tasks: requestScope(request).tasks }));
     setFromPhoto(true);
     setPricingRequest(request);
+  }
+
+  function helperMark(jobId: string, done: boolean) {
+    const job = jobs.find((item) => item.id === jobId);
+    if (!job) return;
+    const saved = openBook().updateJob(jobId, { status: done ? "done" : "booked" });
+    if (!saved || "error" in saved) {
+      setBanner(!saved ? "That visit isn't in the book." : saved.error);
+      return;
+    }
+    const name = crew.find((member) => member.id === signedIn)?.name ?? "The helper";
+    if (done) remember("booking", job.clientName, `${name} marked the visit done.`, job.clientId ?? "", job.id);
+    setHelperDone(done ? jobId : null);
+    setBanner("");
+    refreshBook();
+  }
+
+  function passJob(jobId: string, memberId: string) {
+    const job = jobs.find((item) => item.id === jobId);
+    if (!job) return;
+    const from = job.assigneeId ?? null;
+    const saved = openBook().updateJob(jobId, { assigneeId: memberId });
+    if (!saved || "error" in saved) {
+      setBanner(!saved ? "That visit isn't in the book." : saved.error);
+      return;
+    }
+    setPassed({ jobId, memberId, from });
+    setBanner("");
+    refreshBook();
+  }
+
+  function undoPass() {
+    if (!passed) return;
+    openBook().updateJob(passed.jobId, { assigneeId: passed.from });
+    setPassed(null);
+    refreshBook();
   }
 
   /** A Lead row opens on its photos when there are some, else on a blank estimate for that client. */
@@ -1123,14 +1166,18 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   const ownerId = crew.find((member) => member.role === "owner")?.id ?? "";
-  const mine = signedIn ? jobs.filter((job) => assignedTo(job, crew) === signedIn) : jobs;
-  const dayJobs = withNudges(mine, messages, localToday());
+  const mine = signedIn && signedIn !== ownerId ? jobs.filter((job) => assignedTo(job, crew) === signedIn) : jobs;
+  const helperOf = (job: Job) => {
+    const member = crew.find((item) => item.id === assignedTo(job, crew));
+    return member && member.role === "helper" ? member.name.split(" ")[0] : undefined;
+  };
+  const dayJobs = withNudges(mine, messages, localToday()).map((job) => ({ ...job, helperName: helperOf(job) }));
   const estimateJob = jobs.find((job) => job.id === estimateFor) ?? null;
   const onJobs = (person: Person, list: Job[]) => list.some((job) => job.clientId === person.id || job.clientName === person.name);
   const visibleClients = !signedIn
     ? clients
     : signedIn === ownerId
-      ? clients.filter((person) => onJobs(person, mine) || !onJobs(person, jobs))
+      ? clients
       : clients.filter((person) => onJobs(person, mine));
   const board = workflow(jobs, crew);
   const who = crew.find((member) => member.id === signedIn);
@@ -1160,6 +1207,31 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
             <p className="say">Opening the book.</p>
           </div>
         )}
+      </main>
+    );
+  }
+
+  if (who?.role === "helper") {
+    const owner = crew.find((member) => member.role === "owner")?.name;
+    return (
+      <main className="app">
+        <header className="top">
+          <Mark />
+        </header>
+        {banner ? <p className="banner">{banner}</p> : null}
+        <HelperScreen
+          name={who.name}
+          owner={!owner || owner === "You" ? rates.businessName.trim() || "your organizer" : owner.split(" ")[0]}
+          visits={helperVisits(
+            jobs.map((job) => ({ ...job, rooms: roomNames(job) })),
+            crew,
+            who.id,
+          )}
+          justDone={helperDone}
+          onDone={(id) => helperMark(id, true)}
+          onUndo={(id) => helperMark(id, false)}
+          onSwitch={() => signAs(null)}
+        />
       </main>
     );
   }
@@ -1355,16 +1427,29 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
         <TeamScreen
           jobs={jobs}
           crew={crew}
-          onAssign={(jobId, memberId) => {
-            const saved = openBook().updateJob(jobId, { assigneeId: memberId });
-            if (!saved || "error" in saved) {
-              setBanner(!saved ? "That visit isn't in the book." : saved.error);
-              return;
-            }
-            const who = crew.find((member) => member.id === memberId)?.name ?? "the crew";
-            refreshBook();
-            setBanner(`${saved.job.clientName} is with ${who}.`);
+          passed={passed}
+          passText={(jobId, memberId) => {
+            const job = jobs.find((item) => item.id === jobId);
+            const member = crew.find((item) => item.id === memberId);
+            if (!job || !member) return { href: null, body: "" };
+            const body = visitText(
+              member,
+              { client: shortName(job.clientName), town: job.town, rooms: roomNames(job) },
+              helperWhen({ day: job.scheduledOn, startsAt: job.startsAt ?? null, endsAt: job.endsAt ?? null }),
+              rates.businessName,
+            );
+            return { href: member.phone ? textOnPhone(member.phone, body) : null, body };
           }}
+          onAssign={passJob}
+          onUndo={undoPass}
+          onAdd={(name, phone) => {
+            const added = openBook().addHelper({ name, phone });
+            if ("error" in added) return added.error;
+            refreshBook();
+            setBanner(`${added.member.name} is on the crew.`);
+            return null;
+          }}
+          onCopy={(line) => void copyLine(line)}
           onBack={goBack}
           onHome={showHome}
         />

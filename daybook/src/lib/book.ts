@@ -19,7 +19,7 @@ import {
 } from "./pricing";
 import { cleanPeople, ensurePeople, upsertPerson, type Person } from "./clients";
 import { DEFAULT_CONNECTIONS, cleanConnections, connectionProblem, type Connections } from "./connections";
-import { CREW_OWNER, cleanCrew, type CrewMember } from "./crew";
+import { CREW_OWNER, MAX_CREW, cleanCrew, type CrewMember } from "./crew";
 import { cleanExpense, cleanExpenses, type Expense } from "./ledger";
 import { billedCents, cleanRun, runFromMaterials, spentCents, type ProductRun } from "./run";
 import { demoCrew, demoExpenses, demoMessages, demoShelf, demoWaiting, looksLikeSample, untouchedDemo, DEMO_SAM } from "./sample";
@@ -594,6 +594,20 @@ export function openBook(memory: Memory = browserMemory()) {
       shelf.requests[index] = request;
       write(memory, shelf);
       return { request };
+    },
+    addHelper(value: { name: unknown; phone?: unknown }): { member: CrewMember } | { error: string } {
+      const name = cleanPerson(value.name, 80);
+      if (name === "") return { error: "Add their name." };
+      const phone = cleanPerson(value.phone, 40);
+      if (phone !== "" && phone.replace(/\D/g, "").length < 7) return { error: "That phone number looks short." };
+      const shelf = read(memory);
+      if (shelf.crew.length >= MAX_CREW) return { error: `The book holds ${MAX_CREW} people.` };
+      const same = shelf.crew.find((member) => member.name.toLowerCase() === name.toLowerCase());
+      if (same) return { error: `${same.name} is already on the crew.` };
+      const member: CrewMember = phone ? { id: crypto.randomUUID(), name, role: "helper", phone } : { id: crypto.randomUUID(), name, role: "helper" };
+      shelf.crew = [...shelf.crew, member];
+      write(memory, shelf);
+      return { member };
     },
     signIn(memberId: string | null): Shelf {
       const shelf = read(memory);
