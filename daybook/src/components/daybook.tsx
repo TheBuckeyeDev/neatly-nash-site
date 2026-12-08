@@ -1992,24 +1992,31 @@ function Today({
   }
 
   return (
-    <section className="today">
+    <section className="today banded">
       <h2>Today</h2>
-      {jobs.flatMap((job) =>
-        (job.checklist ?? []).flatMap((row) =>
-          row.tally && row.tally.aside > 0 && row.tally.asideOn
-            ? [
-                <p className="note-line" key={`${job.id}-${row.spaceId}`}>
-                  Check back with {job.clientName.split(" ")[0]} on {row.tally.asideOn} about what you set aside.
-                </p>,
-              ]
-            : [],
-        ),
-      )}
-      <p className="say">{glance}</p>
-      {plan.owedCents > 0 && plan.next?.action !== "pay" ? <p className="say say-next">{bookTotals(jobs).line}.</p> : null}
-      {plan.next ? row(plan.next, true) : null}
-      {plan.waiting.length > 0 ? <h3 className="today-wait">Also</h3> : null}
-      {plan.waiting.map((card) => row(card, false))}
+      <div className="band">
+        {jobs.flatMap((job) =>
+          (job.checklist ?? []).flatMap((row) =>
+            row.tally && row.tally.aside > 0 && row.tally.asideOn
+              ? [
+                  <p className="note-line" key={`${job.id}-${row.spaceId}`}>
+                    Check back with {job.clientName.split(" ")[0]} on {row.tally.asideOn} about what you set aside.
+                  </p>,
+                ]
+              : [],
+          ),
+        )}
+        <p className="say">{glance}</p>
+        {plan.owedCents > 0 && plan.next?.action !== "pay" ? <p className="say say-next">{bookTotals(jobs).line}.</p> : null}
+        {plan.next ? row(plan.next, true) : null}
+      </div>
+      {plan.waiting.length > 0 ? (
+        <div className="band">
+          <h3 className="today-wait">Also</h3>
+          <div className="band-rows">{plan.waiting.map((card) => row(card, false))}</div>
+        </div>
+      ) : null}
+      <div className="band">
       {writing ? (
         <form
           className="intake"
@@ -2037,6 +2044,7 @@ function Today({
       <button className="primary today-new" type="button" onClick={() => onQuote()}>
         Price a room
       </button>
+      </div>
     </section>
   );
 }
@@ -3458,8 +3466,11 @@ function Clients({
     const plan = planDay(open.jobs, today);
     const lead = plan.next ? jobs.find((job) => job.id === plan.next?.id) ?? null : null;
     const phone = callUrl(open.person.phone);
+    const openDrafts = requests.filter((request) => request.clientId === open.person.id && isOpen(request) && request.draft);
+    const sentPhotos = requests.filter((request) => request.clientId === open.person.id && !(isOpen(request) && request.draft));
+    const earlier = open.jobs.filter((job) => job.id !== lead?.id);
     return (
-      <section className="today">
+      <section className="today banded">
         <div className="back-row">
           <button className="text-btn" type="button" onClick={onBack}>
             Back
@@ -3469,6 +3480,7 @@ function Clients({
           </button>
         </div>
         <h2>{open.person.name}</h2>
+        <div className="band">
         <p className="say">{[sourceLabel(open.person.source), open.person.town, open.next].filter(Boolean).join(" · ")}</p>
         <div className="row-actions">
           {phone ? (
@@ -3488,21 +3500,25 @@ function Clients({
             Their photos
           </button>
         </div>
-        {requests
-          .filter((request) => request.clientId === open.person.id && isOpen(request) && request.draft)
-          .map((request) => (
-            <DraftCard
-              key={request.id}
-              name={open.person.name}
-              line={`${request.body || (request.imageIds.length === 1 ? "1 photo" : `${request.imageIds.length} photos`)} · ${spokenDate(request.at.slice(0, 10))}`}
-              range={request.draft ? `About ${rangeLine(request.draft)}` : ""}
-              people={null}
-              onStart={() => onDraft(request.id, "start")}
-              onText={() => onDraft(request.id, "text")}
-              onTie={() => undefined}
-              onDrop={() => onDraft(request.id, "drop")}
-            />
-          ))}
+        </div>
+        {openDrafts.length > 0 ? (
+          <div className="band">
+            {openDrafts.map((request) => (
+              <DraftCard
+                key={request.id}
+                name={open.person.name}
+                line={`${request.body || (request.imageIds.length === 1 ? "1 photo" : `${request.imageIds.length} photos`)} · ${spokenDate(request.at.slice(0, 10))}`}
+                range={request.draft ? `About ${rangeLine(request.draft)}` : ""}
+                people={null}
+                onStart={() => onDraft(request.id, "start")}
+                onText={() => onDraft(request.id, "text")}
+                onTie={() => undefined}
+                onDrop={() => onDraft(request.id, "drop")}
+              />
+            ))}
+          </div>
+        ) : null}
+        <div className="band">
         {lead && plan.next ? (
           <DayRow
             card={plan.next}
@@ -3518,6 +3534,8 @@ function Clients({
         ) : (
           <p className="empty">No job yet. Price a room, and it lands here.</p>
         )}
+        </div>
+        <div className="band">
         <form
           className="intake"
           onSubmit={(event) => {
@@ -3546,55 +3564,67 @@ function Clients({
             Save the review
           </button>
         </form>
-        {open.jobs.filter((job) => job.id !== lead?.id).map((job) => (
-          <article className="job" key={job.id}>
-            <h3>{job.serviceName}</h3>
-            <p>
-              {STAGE[job.status] ?? job.status}
-              {job.scheduledOn ? ` · ${spokenDate(job.scheduledOn)}` : ""}
-            </p>
-            <strong>{priceLine(job)}</strong>
-          </article>
-        ))}
-        {requests.some((request) => request.clientId === open.person.id && !(isOpen(request) && request.draft)) ? (
-          <>
+        </div>
+        {earlier.length > 0 ? (
+          <div className="band">
+            <div className="band-rows">
+              {earlier.map((job) => (
+                <article className="job" key={job.id}>
+                  <h3>{job.serviceName}</h3>
+                  <p>
+                    {STAGE[job.status] ?? job.status}
+                    {job.scheduledOn ? ` · ${spokenDate(job.scheduledOn)}` : ""}
+                  </p>
+                  <strong>{priceLine(job)}</strong>
+                </article>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {sentPhotos.length > 0 ? (
+          <div className="band">
             <p className="step-label">What they sent</p>
             <ul className="biz">
-              {requests
-                .filter((request) => request.clientId === open.person.id && !(isOpen(request) && request.draft))
-                .map((request) => (
-                  <li key={request.id}>
-                    <p>
-                      {request.body || request.understood || "Photos"} · {spokenDate(request.at.slice(0, 10))} ·{" "}
-                      {request.status === "priced" ? "Priced" : request.status === "dropped" ? "Dismissed" : "Tied"}
-                    </p>
-                  </li>
-                ))}
+              {sentPhotos.map((request) => (
+                <li key={request.id}>
+                  <p>
+                    {request.body || request.understood || "Photos"} · {spokenDate(request.at.slice(0, 10))} ·{" "}
+                    {request.status === "priced" ? "Priced" : request.status === "dropped" ? "Dismissed" : "Tied"}
+                  </p>
+                </li>
+              ))}
             </ul>
-          </>
+          </div>
         ) : null}
       </section>
     );
   }
 
+  const stages = book.stages.filter((item) => item.count > 0 || stage === item.id);
   return (
-    <section className="today">
+    <section className="today banded">
       <h2>Clients</h2>
-      <p className="say">
-        {book.count === 0 ? "No one is in the book yet. On Home, tap New from photos and the first client is added with the lead." : `${book.count} in the book. ${bookTotals(jobs).line}.`}
-      </p>
-      <div className="door-row" role="group" aria-label="Stages">
-        {book.stages.filter((item) => item.count > 0 || stage === item.id).map((item) => (
-          <button key={item.id} type="button" aria-pressed={stage === item.id} onClick={() => setStage(stage === item.id ? "" : item.id)}>
-            {item.name} {item.count}
-          </button>
-        ))}
+      <div className="band">
+        <p className="say">
+          {book.count === 0 ? "No one is in the book yet. On Home, tap New from photos and the first client is added with the lead." : `${book.count} in the book. ${bookTotals(jobs).line}.`}
+        </p>
       </div>
-      <label className="find">
-        <span className="sr">Find a client</span>
-        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name or town" aria-label="Find a client" />
-      </label>
-      {shown.length === 0 && rows.length > 0 ? <p className="empty">No one matches that.</p> : null}
+      <div className="band">
+        {stages.length > 0 ? (
+          <div className="door-row" role="group" aria-label="Stages">
+            {stages.map((item) => (
+              <button key={item.id} type="button" aria-pressed={stage === item.id} onClick={() => setStage(stage === item.id ? "" : item.id)}>
+                {item.name} {item.count}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <label className="find">
+          <span className="sr">Find a client</span>
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name or town" aria-label="Find a client" />
+        </label>
+        {shown.length === 0 && rows.length > 0 ? <p className="empty">No one matches that.</p> : null}
+        {shown.length > 0 ? <div className="band-rows">
       {shown.map((row) => (
         <button className="job-open client-row" type="button" key={row.person.id} onClick={() => onOpen(row.person.id)}>
           <span>
@@ -3610,9 +3640,13 @@ function Clients({
           })()}
         </button>
       ))}
-      <button className="primary today-new" type="button" onClick={() => onAdding(true)}>
-        Add a client
-      </button>
+        </div> : null}
+      </div>
+      <div className="band">
+        <button className="primary today-new" type="button" onClick={() => onAdding(true)}>
+          Add a client
+        </button>
+      </div>
     </section>
   );
 }
@@ -3719,45 +3753,63 @@ function BusinessHub({
   onBack: () => void;
 }) {
   return (
-    <section className="today">
+    <section className="today banded">
       <h2>The business</h2>
-      <div className="home-board">
-        <button className="home-tile" type="button" onClick={onBookings}>
-          <h3>Bookings</h3>
-          <p>{booked} booked</p>
-        </button>
-        <button className="home-tile" type="button" onClick={() => onOpen("calendar")}>
-          <h3>Calendar</h3>
-          <p>The month</p>
-        </button>
-        <button className="home-tile" type="button" onClick={() => onOpen("invoice")}>
-          <h3>Invoices</h3>
-          <p>Open a bill</p>
-        </button>
-        <button className="home-tile" type="button" onClick={() => onOpen("thread")}>
-          <h3>Texts and calls</h3>
-          <p>Stay in {PRODUCT_NAME}</p>
-        </button>
-        <button className="home-tile" type="button" onClick={() => onOpen("posts")}>
-          <h3>Marketing</h3>
-          <p>Post from the book</p>
-        </button>
-        <button className="home-tile" type="button" onClick={() => onOpen("reviews")}>
-          <h3>Reviews</h3>
-          <p>Ask and keep them</p>
-        </button>
-        <button className="home-tile" type="button" onClick={() => onOpen("team")}>
-          <h3>Team</h3>
-          <p>Pass the visit</p>
-        </button>
-        <button className="home-tile" type="button" onClick={() => onOpen("ledger")}>
-          <h3>Books</h3>
-          <p>Money in and out</p>
-        </button>
-        <button className="home-tile" type="button" onClick={onRates}>
-          <h3>Rates and settings</h3>
-          <p>Your day rate, materials, towns</p>
-        </button>
+      <div className="band">
+        <h3 className="band-label">Visits</h3>
+        <div className="home-board">
+          <button className="home-tile" type="button" onClick={onBookings}>
+            <h3>Bookings</h3>
+            <p>{booked} booked</p>
+          </button>
+          <button className="home-tile" type="button" onClick={() => onOpen("calendar")}>
+            <h3>Calendar</h3>
+            <p>The month</p>
+          </button>
+        </div>
+      </div>
+      <div className="band">
+        <h3 className="band-label">Money</h3>
+        <div className="home-board">
+          <button className="home-tile" type="button" onClick={() => onOpen("invoice")}>
+            <h3>Invoices</h3>
+            <p>Open a bill</p>
+          </button>
+          <button className="home-tile" type="button" onClick={() => onOpen("ledger")}>
+            <h3>Books</h3>
+            <p>Money in and out</p>
+          </button>
+        </div>
+      </div>
+      <div className="band">
+        <h3 className="band-label">In touch</h3>
+        <div className="home-board">
+          <button className="home-tile" type="button" onClick={() => onOpen("thread")}>
+            <h3>Texts and calls</h3>
+            <p>Stay in {PRODUCT_NAME}</p>
+          </button>
+          <button className="home-tile" type="button" onClick={() => onOpen("posts")}>
+            <h3>Marketing</h3>
+            <p>Post from the book</p>
+          </button>
+          <button className="home-tile" type="button" onClick={() => onOpen("reviews")}>
+            <h3>Reviews</h3>
+            <p>Ask and keep them</p>
+          </button>
+        </div>
+      </div>
+      <div className="band">
+        <h3 className="band-label">How you work</h3>
+        <div className="home-board">
+          <button className="home-tile" type="button" onClick={() => onOpen("team")}>
+            <h3>Team</h3>
+            <p>Pass the visit</p>
+          </button>
+          <button className="home-tile" type="button" onClick={onRates}>
+            <h3>Rates and settings</h3>
+            <p>Your day rate, materials, towns</p>
+          </button>
+        </div>
       </div>
     </section>
   );
