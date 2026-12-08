@@ -27,6 +27,7 @@ import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } fr
 import { cleanClock, clocksInOrder } from "./when";
 import { cleanRequests, newRequest, type Request, type RequestStatus } from "./capture";
 import { FIRST_INVOICE, numberInvoices } from "./invoice";
+import { cleanUsername, looksLikeHash, looksLikeSalt, nameFromUsername, usernameProblem, DECOY_SALT } from "./auth";
 import { PRODUCT_NAME } from "./product";
 import { cleanChecklist, type SpaceCheck } from "./install";
 import { cleanPlan, type SpacePlan } from "./plan";
@@ -195,24 +196,65 @@ export function openBook(memory: Memory = browserMemory()) {
       if (planted) write(memory, shelf);
       return read(memory);
     },
-    /** Clears the sample and opens her own empty book, with her business name and day rate. */
-    startOwn(value: { businessName?: unknown; dayRateCents?: unknown; code?: unknown }): Shelf | { error: "name" | "rate" | "code"; message: string } {
+    /** Clears the sample and opens her own empty book, with her business name, day rate, and sign-in. */
+    startOwn(value: {
+      businessName?: unknown;
+      dayRateCents?: unknown;
+      username?: unknown;
+      passwordSalt?: unknown;
+      passwordHash?: unknown;
+      code?: unknown;
+    }): Shelf | { error: "name" | "rate" | "username" | "password" | "code"; message: string } {
       const businessName = cleanPerson(value.businessName, 80);
       if (businessName === "") return { error: "name", message: "Add your business name. Clients see it on estimates." };
       const rate = Number(value.dayRateCents);
       if (!Number.isInteger(rate) || rate < 5000 || rate > 1000000) {
         return { error: "rate", message: "Add a day rate between $50 and $10,000." };
       }
+      const login = readLogin(value);
+      if ("error" in login) return login;
       const code = typeof value.code === "string" ? value.code.trim() : "";
-      if (code !== "" && !/^\d{4}$/.test(code)) return { error: "code", message: "Use 4 numbers. It's how you sign in." };
+      if (code !== "" && !/^\d{4}$/.test(code)) return { error: "code", message: "Use 4 numbers." };
       const fresh = emptyShelf();
       write(memory, {
         ...fresh,
         settings: { ...fresh.settings, businessName, dayRateCents: rate },
-        crew: [{ id: CREW_OWNER, name: "You", role: "owner", ...(code ? { passcode: code } : {}) }],
+        crew: [
+          {
+            id: CREW_OWNER,
+            name: nameFromUsername(login.username),
+            role: "owner",
+            username: login.username,
+            passwordSalt: login.passwordSalt,
+            passwordHash: login.passwordHash,
+            ...(code ? { passcode: code } : {}),
+          },
+        ],
         signedIn: CREW_OWNER,
         sample: false,
       });
+      return read(memory);
+    },
+    /** Adds a sign-in to a book that already has a business name, without clearing it. */
+    setOrganizerLogin(value: { username?: unknown; passwordSalt?: unknown; passwordHash?: unknown }): Shelf | { error: "username" | "password"; message: string } {
+      const login = readLogin(value);
+      if ("error" in login) return login;
+      const shelf = read(memory);
+      const index = shelf.crew.findIndex((member) => member.role === "owner");
+      const existing = shelf.crew[index];
+      if (!existing) return { error: "username", message: "Add your username." };
+      if (shelf.crew.some((member) => member.username === login.username && member.id !== existing.id)) {
+        return { error: "username", message: "That username is already on the crew." };
+      }
+      shelf.crew[index] = {
+        ...existing,
+        username: login.username,
+        passwordSalt: login.passwordSalt,
+        passwordHash: login.passwordHash,
+        name: existing.name === "You" ? nameFromUsername(login.username) : existing.name,
+      };
+      shelf.signedIn = existing.id;
+      write(memory, shelf);
       return read(memory);
     },
     saveSettings(value: unknown): Settings | { error: string } {
@@ -640,21 +682,34 @@ export function openBook(memory: Memory = browserMemory()) {
       write(memory, shelf);
       return { request };
     },
-    addHelper(value: { name: unknown; phone?: unknown; code?: unknown }): { member: CrewMember } | { error: string } {
+    addHelper(value: {
+      name: unknown;
+      phone?: unknown;
+      username?: unknown;
+      passwordSalt?: unknown;
+      passwordHash?: unknown;
+      code?: unknown;
+    }): { member: CrewMember } | { error: string } {
       const name = cleanPerson(value.name, 80);
       if (name === "") return { error: "Add their name." };
       const phone = cleanPerson(value.phone, 40);
       if (phone !== "" && phone.replace(/\D/g, "").length < 7) return { error: "That phone number looks short." };
-      const code = typeof value.code === "string" ? value.code.trim() : "";
-      if (code !== "" && !/^\d{4}$/.test(code)) return { error: "Use 4 numbers for the code." };
       const shelf = read(memory);
       if (shelf.crew.length >= MAX_CREW) return { error: `The book holds ${MAX_CREW} people.` };
       const same = shelf.crew.find((member) => member.name.toLowerCase() === name.toLowerCase());
       if (same) return { error: `${same.name} is already on the crew.` };
+      const login = readLogin(value);
+      if ("error" in login) return { error: login.message };
+      if (shelf.crew.some((member) => member.username === login.username)) return { error: "That username is already on the crew." };
+      const code = typeof value.code === "string" ? value.code.trim() : "";
+      if (code !== "" && !/^\d{4}$/.test(code)) return { error: "Use 4 numbers for the code." };
       const member: CrewMember = {
         id: crypto.randomUUID(),
         name,
         role: "helper",
+        username: login.username,
+        passwordSalt: login.passwordSalt,
+        passwordHash: login.passwordHash,
         ...(phone ? { phone } : {}),
         ...(code ? { passcode: code } : {}),
       };
@@ -681,6 +736,23 @@ export function openBook(memory: Memory = browserMemory()) {
       shelf.signedIn = memberId && shelf.crew.some((member) => member.id === memberId) ? memberId : null;
       write(memory, shelf);
       return shelf;
+    },
+    /** The salt for this username, or a stand-in so a miss still takes a hash. */
+    saltFor(username: string): string {
+      const name = cleanUsername(username);
+      const member = read(memory).crew.find((person) => person.username === name);
+      return member?.passwordSalt && looksLikeSalt(member.passwordSalt) ? member.passwordSalt : DECOY_SALT;
+    },
+    signInWith(username: string, passwordHash: string): Shelf | { error: string } {
+      const shelf = read(memory);
+      const name = cleanUsername(username);
+      const member = shelf.crew.find((person) => person.username === name);
+      if (!member?.passwordHash || !looksLikeHash(passwordHash) || member.passwordHash !== passwordHash) {
+        return { error: "That username or password doesn't match." };
+      }
+      shelf.signedIn = member.id;
+      write(memory, shelf);
+      return read(memory);
     },
     /** Makes a code the first time, and keeps it after that. */
     beginShare(): string {
@@ -869,6 +941,16 @@ function emptyShelf(): Shelf {
     savedAt: "",
     touches: {},
   };
+}
+
+function readLogin(value: { username?: unknown; passwordSalt?: unknown; passwordHash?: unknown }): { username: string; passwordSalt: string; passwordHash: string } | { error: "username" | "password"; message: string } {
+  const username = cleanUsername(value.username);
+  const problem = usernameProblem(typeof value.username === "string" ? value.username : username);
+  if (problem) return { error: "username", message: problem };
+  if (!looksLikeSalt(value.passwordSalt) || !looksLikeHash(value.passwordHash)) {
+    return { error: "password", message: "Use 8 or more characters." };
+  }
+  return { username, passwordSalt: value.passwordSalt, passwordHash: value.passwordHash };
 }
 
 function cleanSeq(value: unknown): number {

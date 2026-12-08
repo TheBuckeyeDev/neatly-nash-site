@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { openBook, type SavedJob } from "../lib/book";
+import { EMPTY } from "../lib/empty";
 import { BIN_SIZES, binCounts, labelList, labelText, planFor, productLines, spaceName, type Group, type SpacePlan } from "../lib/plan";
 import type { Settings, SpaceId } from "../lib/pricing";
 import { runOf, setBins } from "../lib/run";
@@ -108,7 +109,7 @@ export function PlanPanel({
               Color order
             </button>
           </div>
-          {plan.groups.length === 0 ? <p className="note-line">No groups yet. Add the first thing that will live here.</p> : null}
+          {plan.groups.length === 0 ? <p className="note-line">{EMPTY.planGroups}</p> : null}
           {plan.groups.map((group, groupIndex) => (
             <div className="plan-group" key={`${plan.spaceId}-${groupIndex}`}>
               <label className="plan-name">
@@ -201,7 +202,7 @@ export function PlanPanel({
               if (field) field.value = "";
             }}
           >
-            <input name="group" placeholder="Add a group, like Snacks" aria-label={`Add a group to the ${spaceName(plan.spaceId).toLowerCase()}`} />
+            <input name="group"  aria-label={`Add a group to the ${spaceName(plan.spaceId).toLowerCase()}`} />
             <button className="secondary" type="submit">
               Add
             </button>
@@ -211,7 +212,7 @@ export function PlanPanel({
 
       <p className="step-label">The labels</p>
       {labels.length === 0 ? (
-        <p className="note-line">Add a group and its label shows up here.</p>
+        <p className="note-line">{EMPTY.planLabels}</p>
       ) : (
         <>
           <ul className="label-list">
@@ -231,7 +232,7 @@ export function PlanPanel({
 
       <p className="step-label">The product list</p>
       {products.length === 0 ? (
-        <p className="note-line">No bins yet. Give a group a bin and it shows up here.</p>
+        <p className="note-line">{EMPTY.planBins}</p>
       ) : (
         <>
           <ul className="product-lines">

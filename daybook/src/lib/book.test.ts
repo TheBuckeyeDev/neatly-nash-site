@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { sealPassword } from "./auth.ts";
 import { latestVisit, matchesJob, openBook } from "./book.ts";
 import { DEFAULT_SETTINGS, priceQuote } from "./pricing.ts";
 
@@ -279,9 +280,9 @@ test("turning color order on after the quote is saved reprices from the same quo
   assert.equal(off !== null && "job" in off && off.job.visit?.colorOrder, undefined);
 });
 
-test("another phone opens the same book and keeps a client this phone does not have yet", () => {
+test("another phone opens the same book and keeps a client this phone does not have yet", async () => {
   const here = openBook(memory());
-  here.startOwn({ businessName: "Tidy Nest", dayRateCents: 60000 });
+  here.startOwn({ businessName: "Tidy Nest", dayRateCents: 60000, username: "krista", ...(await sealPassword("tidy-nest-book")) });
   const code = here.beginShare();
   assert.match(code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
   assert.equal(here.beginShare(), code);

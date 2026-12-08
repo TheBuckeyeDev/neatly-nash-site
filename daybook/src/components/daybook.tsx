@@ -43,13 +43,16 @@ import { ToolList, useToolStatus } from "./tools";
 import { LATER_SECTIONS, LEAD_SECTIONS, connectBanner } from "../lib/tools";
 import { depositCents, nudgeText, withNudges } from "../lib/estimate";
 import { ProductRunPanel } from "./run";
-import { assignedTo, helperVisits, passcodeMatches, shortName, visitText, workflow, type CrewMember } from "../lib/crew";
+import { hashPassword, memberHasLogin, passwordProblem, sealPassword, usernameProblem } from "../lib/auth";
+import { EMPTY } from "../lib/empty";
+import { assignedTo, helperVisits, shortName, visitText, workflow, type CrewMember } from "../lib/crew";
 import type { Expense } from "../lib/ledger";
 import type { ProductRun } from "../lib/run";
 import { DEMO_SAM } from "../lib/sample";
 import { pipeline, type PipelineStage } from "../lib/pipeline";
 import { deskPosts, revealPair } from "../lib/posts";
 import { Answer, HomeScreen } from "./home";
+import { LegalLinks, LegalScreen } from "./legal";
 import { TuneUpCard } from "./tuneup";
 import { clientBusinessName, icsForQuote, mailtoQuote, smsHello, smsQuote, textOnPhone, type Handoff } from "../lib/handoff";
 import { CaptureScreen, DraftCard, type CaptureSave } from "./capture";
@@ -258,8 +261,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [passed, setPassed] = useState<{ jobId: string; memberId: string; from: string | null } | null>(null);
   const [signedIn, setSignedIn] = useState<string | null>(null);
   const [sample, setSample] = useState(false);
-  const [starting, setStarting] = useState(false);
-  const [returnTo, setReturnTo] = useState<string | null>(null);
+  const [legal, setLegal] = useState<null | "privacy" | "terms">(null);
   const [ready, setReady] = useState(false);
   const [posted, setPosted] = useState<string[]>([]);
   const [calling, setCalling] = useState<string | null>(null);
@@ -331,7 +333,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }, [draft, savedMark]);
 
   useEffect(() => {
-    const shelf = openBook().plantDemo(utcToday());
+    const shelf = openBook().load();
     setSettings(shelf.settings);
     setConnections(shelf.connections);
     setJobs(shelf.jobs);
@@ -466,7 +468,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   function refreshBook() {
-    const shelf = openBook().plantDemo(utcToday());
+    const shelf = openBook().load();
     setSettings(shelf.settings);
     setConnections(shelf.connections);
     setJobs(shelf.jobs);
@@ -483,17 +485,19 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   function startMyOwn() {
-    setStarting(true);
-    setReturnTo(signedIn);
-    setSignedIn(null);
+    signAs(null);
   }
 
-  function openOwnBook(businessName: string, dayRateCents: number, code: string): { field: "name" | "rate" | "code"; message: string } | null {
-    const opened = openBook().startOwn({ businessName, dayRateCents, code });
-    if ("error" in opened) return { field: opened.error, message: opened.message };
+  function openOwnBook(
+    fields: { businessName: string; dayRateCents: number; username: string; passwordSalt: string; passwordHash: string },
+    fresh: boolean,
+  ): { field: "name" | "rate" | "username" | "password"; message: string } | null {
+    const opened = fresh ? openBook().startOwn(fields) : openBook().setOrganizerLogin(fields);
+    if ("error" in opened) {
+      const field = opened.error === "code" ? "password" : opened.error;
+      return { field, message: opened.message };
+    }
     refreshBook();
-    setStarting(false);
-    setReturnTo(null);
     setTab("home");
     setTool(null);
     setFace("today");
@@ -627,8 +631,6 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   function signAs(memberId: string | null) {
-    if (memberId === null) setReturnTo(signedIn);
-    else setReturnTo(null);
     const shelf = openBook().signIn(memberId);
     setSignedIn(shelf.signedIn);
     setTab("home");
@@ -1276,17 +1278,41 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const board = workflow(jobs, crew);
   const who = crew.find((member) => member.id === signedIn);
 
+  if (legal) {
+    return (
+      <main className="app gate">
+        <LegalScreen kind={legal} onBack={() => setLegal(null)} />
+      </main>
+    );
+  }
+
+  const ownerAccount = crew.find((member) => member.role === "owner");
+  const askBusiness = sample || rates.businessName.trim() === "";
+
   if (!signedIn) {
     return (
       <main className="app gate">
-        {ready && (starting || (sample && returnTo === null)) ? (
-          <Welcome
-            starting={starting}
-            onStart={() => setStarting(true)}
-            onSample={() => {
-              setStarting(false);
-              signAs(returnTo ?? crew.find((member) => member.role === "owner")?.id ?? null);
+        {!ready ? (
+          <div className="gate-screen">
+            <Mark large />
+            <p className="say">Opening the book.</p>
+          </div>
+        ) : memberHasLogin(ownerAccount) ? (
+          <SignIn
+            onSubmit={async (username, password) => {
+              const problem = usernameProblem(username) ?? passwordProblem(password);
+              if (problem) return problem;
+              const hash = await hashPassword(password, openBook().saltFor(username));
+              const signed = openBook().signInWith(username, hash);
+              if ("error" in signed) return signed.error;
+              refreshBook();
+              return null;
             }}
+            onLegal={setLegal}
+          />
+        ) : (
+          <FirstRun
+            askBusiness={askBusiness}
             onOpen={openOwnBook}
             onJoin={async (code) => {
               try {
@@ -1296,25 +1322,13 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
                 const applied = openBook().applyRemote(body.shelf);
                 if ("error" in applied) return applied.error;
                 refreshBook();
-                setStarting(false);
-                setReturnTo(null);
                 return null;
               } catch {
                 return "Offline. Open the shared book when you're back.";
               }
             }}
+            onLegal={setLegal}
           />
-        ) : ready ? (
-          <SignIn
-            crew={crew}
-            onSignIn={signAs}
-            onBack={returnTo ? () => signAs(returnTo) : undefined}
-          />
-        ) : (
-          <div className="gate-screen">
-            <Mark large />
-            <p className="say">Opening the book.</p>
-          </div>
         )}
       </main>
     );
@@ -1341,6 +1355,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           onDone={(id) => helperMark(id, true)}
           onUndo={(id) => helperMark(id, false)}
           onSwitch={() => signAs(null)}
+          onLegal={setLegal}
         />
       </main>
     );
@@ -1553,8 +1568,10 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           }}
           onAssign={passJob}
           onUndo={undoPass}
-          onAdd={(name, phone, code) => {
-            const added = openBook().addHelper({ name, phone, code });
+          onAdd={async (name, phone, username, password) => {
+            const problem = usernameProblem(username) ?? passwordProblem(password);
+            if (problem) return problem;
+            const added = openBook().addHelper({ name, phone, username, ...(await sealPassword(password)) });
             if ("error" in added) return added.error;
             refreshBook();
             setBanner(`${added.member.name} is on the crew.`);
@@ -1771,6 +1788,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
               onConnections={openConnections}
               onHome={showHome}
               onBack={goBack}
+              onLegal={setLegal}
             />
           ) : null}
           {desk === "book" ? (
@@ -1859,7 +1877,7 @@ function Today({
   const plan = useMemo(() => planDay(jobs, today, leads), [jobs, today, leads]);
   const glance = !plan.next
     ? jobs.length === 0 && clients.length === 0
-      ? "No jobs yet."
+      ? EMPTY.today
       : "Nothing waiting."
     : plan.next.action === "call"
       ? `Call ${plan.next.clientName}.`
@@ -2032,7 +2050,6 @@ function Today({
           <input
             value={line}
             onChange={(event) => setLine(event.target.value)}
-            placeholder="Alex in Franklin. Pantry is stuffed."
             aria-label="Someone new"
           />
           <button className="primary" type="submit">
@@ -2166,7 +2183,6 @@ function DayRow({
               onChange={(event) => setPhone(event.target.value)}
               inputMode="tel"
               autoComplete="tel"
-              placeholder="615-555-0100"
               aria-label={`Phone for ${card.clientName}`}
             />
           </label>
@@ -2208,7 +2224,6 @@ function DayRow({
               onChange={(event) => setPhone(event.target.value)}
               inputMode="tel"
               autoComplete="tel"
-              placeholder="615-555-0100"
               aria-label={`Phone for ${card.clientName}`}
             />
           </label>
@@ -2274,7 +2289,6 @@ function LeadRow({
               onChange={(event) => setPhone(event.target.value)}
               inputMode="tel"
               autoComplete="tel"
-              placeholder="615-555-0100"
               aria-label={`Phone for ${person.name}`}
             />
           </label>
@@ -2340,228 +2354,210 @@ function Mark({ large = false }: { large?: boolean }) {
   );
 }
 
-function Welcome({
-  starting,
-  onStart,
-  onSample,
+function FirstRun({
+  askBusiness,
   onOpen,
   onJoin,
+  onLegal,
 }: {
-  starting: boolean;
-  onStart: () => void;
-  onSample: () => void;
-  onOpen: (businessName: string, dayRateCents: number, code: string) => { field: "name" | "rate" | "code"; message: string } | null;
+  askBusiness: boolean;
+  onOpen: (
+    fields: { businessName: string; dayRateCents: number; username: string; passwordSalt: string; passwordHash: string },
+    fresh: boolean,
+  ) => { field: "name" | "rate" | "username" | "password"; message: string } | null;
   onJoin: (code: string) => Promise<string | null>;
+  onLegal: (kind: "privacy" | "terms") => void;
 }) {
   const [name, setName] = useState("");
-  const [rate, setRate] = useState("600");
-  const [ownCode, setOwnCode] = useState("");
-  const [problem, setProblem] = useState<{ field: "name" | "rate" | "code"; message: string } | null>(null);
+  const [rate, setRate] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [problem, setProblem] = useState<{ field: "name" | "rate" | "username" | "password"; message: string } | null>(null);
   const [joining, setJoining] = useState(false);
   const [code, setCode] = useState("");
   const [joinError, setJoinError] = useState("");
   const nameField = useRef<HTMLInputElement>(null);
   const rateField = useRef<HTMLInputElement>(null);
-  if (!starting) {
-    return (
-      <section className="gate-screen">
-        <Mark large />
-        <h2>Welcome to {PRODUCT_NAME}</h2>
-        <p className="say">This phone opens with a sample book, so you can see a working week before you add your own.</p>
-        <div className="gate-choices">
-          <button className="primary" type="button" onClick={onStart}>
-            Start my own
-          </button>
-          <button className="secondary" type="button" onClick={onSample}>
-            Look around the sample
-          </button>
-          <button className="text-btn" type="button" onClick={() => setJoining((open) => !open)}>
-            Open a shared book
-          </button>
-        </div>
-        {joining ? (
-          <form
-            className="gate-choices"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void onJoin(code).then((error) => setJoinError(error ?? ""));
-            }}
-          >
-            <label className="field">
-              Code from the other phone
-              <input value={code} onChange={(event) => setCode(event.target.value)} aria-label="Code from the other phone" autoCapitalize="characters" />
-            </label>
-            {joinError ? <p className="field-error">{joinError}</p> : null}
-            <button className="primary" type="submit">
-              Open it here
-            </button>
-          </form>
-        ) : null}
-      </section>
+  const userField = useRef<HTMLInputElement>(null);
+  const passwordField = useRef<HTMLInputElement>(null);
+
+  async function submit() {
+    if (askBusiness && name.trim() === "") {
+      setProblem({ field: "name", message: "Add your business name. Clients see it on estimates." });
+      nameField.current?.focus();
+      return;
+    }
+    if (askBusiness) {
+      const cents = Math.round(Number(rate.replace(/[^\d.]/g, "") || 0) * 100);
+      if (!Number.isFinite(cents) || cents < 5000 || cents > 1000000) {
+        setProblem({ field: "rate", message: "Add a day rate between $50 and $10,000." });
+        rateField.current?.focus();
+        return;
+      }
+    }
+    const user = usernameProblem(username);
+    const pass = passwordProblem(password);
+    if (user) {
+      setProblem({ field: "username", message: user });
+      userField.current?.focus();
+      return;
+    }
+    if (pass) {
+      setProblem({ field: "password", message: pass });
+      passwordField.current?.focus();
+      return;
+    }
+    const sealed = await sealPassword(password);
+    const found = onOpen(
+      {
+        businessName: name,
+        dayRateCents: Math.round(Number(rate.replace(/[^\d.]/g, "") || 0) * 100),
+        username,
+        ...sealed,
+      },
+      askBusiness,
     );
+    setProblem(found);
+    if (found?.field === "name") nameField.current?.focus();
+    if (found?.field === "rate") rateField.current?.focus();
   }
+
   return (
     <form
       className="gate-screen"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (!/^\d{4}$/.test(ownCode.trim())) {
-          setProblem({ field: "code", message: "Use 4 numbers. It's how you sign in." });
-          return;
-        }
-        const found = onOpen(name, Math.round(Number(rate.replace(/[^\d.]/g, "") || 0) * 100), ownCode);
-        setProblem(found);
-        if (found?.field === "name") nameField.current?.focus();
-        if (found?.field === "rate") rateField.current?.focus();
+        void submit();
       }}
     >
       <Mark large />
-      <h2>Your book</h2>
-      <p className="say">Two things, once. You can change both later in Business.</p>
-      <label className={problem?.field === "name" ? "field bad" : "field"}>
-        Your business name
+      <h2>{askBusiness ? "Your book" : "Your sign-in"}</h2>
+      <p className="say">
+        {askBusiness
+          ? "Your business name and day rate, once, then a username and password."
+          : "A username and password, once, and the book you already have stays."}
+      </p>
+      {askBusiness ? (
+        <>
+          <label className={problem?.field === "name" ? "field bad" : "field"}>
+            Your business name
+            <input
+              ref={nameField}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Clients see it on estimates"
+              autoComplete="organization"
+              aria-invalid={problem?.field === "name"}
+            />
+            {problem?.field === "name" ? <span className="field-error">{problem.message}</span> : null}
+          </label>
+          <label className={problem?.field === "rate" ? "field bad" : "field"}>
+            Your day rate, $
+            <input
+              ref={rateField}
+              value={rate}
+              onChange={(event) => setRate(event.target.value)}
+              inputMode="decimal"
+              aria-invalid={problem?.field === "rate"}
+            />
+            {problem?.field === "rate" ? <span className="field-error">{problem.message}</span> : null}
+          </label>
+        </>
+      ) : null}
+      <label className={problem?.field === "username" ? "field bad" : "field"}>
+        Username
         <input
-          ref={nameField}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          placeholder="Clients see it on estimates"
-          autoComplete="organization"
-          aria-invalid={problem?.field === "name"}
-          aria-describedby={problem?.field === "name" ? "start-problem" : undefined}
+          ref={userField}
+          value={username}
+          onChange={(event) => setUsername(event.target.value)}
+          autoComplete="username"
+          autoCapitalize="none"
+          aria-invalid={problem?.field === "username"}
         />
-        {problem?.field === "name" ? (
-          <span className="field-error" id="start-problem">
-            {problem.message}
-          </span>
-        ) : null}
+        {problem?.field === "username" ? <span className="field-error">{problem.message}</span> : null}
       </label>
-      <label className={problem?.field === "rate" ? "field bad" : "field"}>
-        Your day rate, $
+      <label className={problem?.field === "password" ? "field bad" : "field"}>
+        Password
         <input
-          ref={rateField}
-          value={rate}
-          onChange={(event) => setRate(event.target.value)}
-          inputMode="decimal"
-          aria-invalid={problem?.field === "rate"}
-          aria-describedby={problem?.field === "rate" ? "start-problem" : undefined}
+          ref={passwordField}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          type="password"
+          autoComplete="new-password"
+          aria-invalid={problem?.field === "password"}
         />
-        {problem?.field === "rate" ? (
-          <span className="field-error" id="start-problem">
-            {problem.message}
-          </span>
-        ) : null}
-      </label>
-      <label className={problem?.field === "code" ? "field bad" : "field"}>
-        A 4-number code, so this phone isn't open to anyone
-        <input
-          value={ownCode}
-          onChange={(event) => setOwnCode(event.target.value)}
-          inputMode="numeric"
-          autoComplete="off"
-          aria-invalid={problem?.field === "code"}
-          aria-describedby={problem?.field === "code" ? "start-problem" : undefined}
-        />
-        {problem?.field === "code" ? (
-          <span className="field-error" id="start-problem">
-            {problem.message}
-          </span>
-        ) : null}
+        {problem?.field === "password" ? <span className="field-error">{problem.message}</span> : null}
       </label>
       <div className="gate-choices">
         <button className="primary" type="submit">
-          Open my book
+          {askBusiness ? "Open my book" : "Save and open"}
         </button>
-        <button className="text-btn" type="button" onClick={onSample}>
-          Back to the sample
+        <button className="text-btn" type="button" onClick={() => setJoining((open) => !open)}>
+          Open a shared book
         </button>
       </div>
+      {joining ? (
+        <div className="gate-choices">
+          <label className="field">
+            Code from the other phone
+            <input value={code} onChange={(event) => setCode(event.target.value)} aria-label="Code from the other phone" autoCapitalize="characters" />
+          </label>
+          {joinError ? <p className="field-error">{joinError}</p> : null}
+          <button
+            className="primary"
+            type="button"
+            onClick={() => {
+              void onJoin(code).then((error) => setJoinError(error ?? ""));
+            }}
+          >
+            Open it here
+          </button>
+        </div>
+      ) : null}
+      <LegalLinks onPick={onLegal} />
     </form>
   );
 }
 
-function SignIn({ crew, onSignIn, onBack }: { crew: CrewMember[]; onSignIn: (id: string) => void; onBack?: () => void }) {
-  const [chosen, setChosen] = useState("");
-  const [code, setCode] = useState("");
-  const [wrong, setWrong] = useState(false);
-  const signIn = useRef(onSignIn);
-  signIn.current = onSignIn;
-  const person = crew.find((member) => member.id === chosen);
-
-  useEffect(() => {
-    if (!chosen || person?.passcode) return;
-    const timer = window.setTimeout(() => signIn.current(chosen), 180);
-    return () => window.clearTimeout(timer);
-  }, [chosen, person?.passcode]);
+function SignIn({
+  onSubmit,
+  onLegal,
+}: {
+  onSubmit: (username: string, password: string) => Promise<string | null>;
+  onLegal: (kind: "privacy" | "terms") => void;
+}) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [problem, setProblem] = useState("");
 
   return (
-    <section className="gate-screen">
-      {onBack ? (
-        <div className="back-row">
-          <button className="text-btn" type="button" onClick={onBack}>
-            Back
-          </button>
-        </div>
-      ) : null}
+    <form
+      className="gate-screen"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void onSubmit(username, password).then((error) => setProblem(error ?? ""));
+      }}
+    >
       <Mark large />
-      <h2>Who&apos;s working?</h2>
-      <p className="say">Sign in to see your own work.</p>
-      <div className="gate-people">
-        {crew.map((member) => (
-          <button
-            key={member.id}
-            className={`gate-person ${member.role}`}
-            type="button"
-            aria-pressed={chosen === member.id}
-            disabled={chosen !== "" && chosen !== member.id}
-            onClick={() => {
-              setCode("");
-              setWrong(false);
-              setChosen(member.id);
-            }}
-          >
-            <span className="gate-avatar" aria-hidden="true">
-              {member.name.trim().charAt(0).toUpperCase()}
-            </span>
-            <span className="gate-who">
-              <span className="gate-name">{member.name}</span>
-              <span className="gate-role">{member.role === "owner" ? "Runs the book" : "On the visits"}</span>
-            </span>
-          </button>
-        ))}
+      <h2>Sign in</h2>
+      <p className="say">Your username and password.</p>
+      <label className={problem ? "field bad" : "field"}>
+        Username
+        <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" autoCapitalize="none" />
+      </label>
+      <label className={problem ? "field bad" : "field"}>
+        Password
+        <input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete="current-password" />
+        {problem ? <span className="field-error">{problem}</span> : null}
+      </label>
+      <div className="gate-choices">
+        <button className="primary" type="submit">
+          Sign in
+        </button>
       </div>
-      {person?.passcode ? (
-        <form
-          className="gate-choices"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!passcodeMatches(person, code)) {
-              setWrong(true);
-              return;
-            }
-            onSignIn(person.id);
-          }}
-        >
-          <label className={wrong ? "field bad" : "field"}>
-            Your code
-            <input
-              value={code}
-              onChange={(event) => {
-                setWrong(false);
-                setCode(event.target.value);
-              }}
-              inputMode="numeric"
-              autoComplete="off"
-              aria-label="Your code"
-            />
-            {wrong ? <span className="field-error">That code doesn't match.</span> : null}
-          </label>
-          <button className="primary" type="submit">
-            Sign in
-          </button>
-        </form>
-      ) : null}
-    </section>
+      <LegalLinks onPick={onLegal} />
+    </form>
   );
 }
 
@@ -3273,7 +3269,6 @@ function QuotePanel({
               value={draft.town}
               list="towns"
               onChange={(event) => setDraft({ ...draft, town: event.target.value })}
-              placeholder="Mount Juliet"
             />
             <datalist id="towns">
               {towns.map((town) => (
@@ -3303,7 +3298,6 @@ function QuotePanel({
             <input
               value={draft.notes}
               onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
-              placeholder="School hours, where to start"
             />
           </label>
         </div>
@@ -3535,7 +3529,7 @@ function Clients({
             lead
           />
         ) : (
-          <p className="empty">No job yet. Price a room, and it lands here.</p>
+          <p className="empty">{EMPTY.clientJob}</p>
         )}
         </div>
         <div className="band">
@@ -3559,7 +3553,6 @@ function Clients({
             <input
               value={said}
               onChange={(event) => setSaid(event.target.value)}
-              placeholder="The pantry finally makes sense."
               aria-label="What they said"
             />
           </label>
@@ -3609,7 +3602,7 @@ function Clients({
       <h2>Clients</h2>
       <div className="band">
         <p className="say">
-          {book.count === 0 ? "No one is in the book yet. On Home, tap New from photos and the first client is added with the lead." : `${book.count} in the book. ${bookTotals(jobs).line}.`}
+          {book.count === 0 ? EMPTY.clients : `${book.count} in the book. ${bookTotals(jobs).line}.`}
         </p>
       </div>
       <div className="band">
@@ -3626,7 +3619,7 @@ function Clients({
           <span className="sr">Find a client</span>
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name or town" aria-label="Find a client" />
         </label>
-        {shown.length === 0 && rows.length > 0 ? <p className="empty">No one matches that.</p> : null}
+        {shown.length === 0 && rows.length > 0 ? <p className="empty">{EMPTY.clientsSearch}</p> : null}
         {shown.length > 0 ? <div className="band-rows">
       {shown.map((row) => (
         <button className="job-open client-row" type="button" key={row.person.id} onClick={() => onOpen(row.person.id)}>
@@ -3697,11 +3690,11 @@ function ClientForm({
       </label>
       <label>
         Phone
-        <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" autoComplete="tel" placeholder="615-555-0100" />
+        <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" autoComplete="tel"  />
       </label>
       <label>
         Town
-        <input value={town} onChange={(event) => setTown(event.target.value)} placeholder="Franklin" />
+        <input value={town} onChange={(event) => setTown(event.target.value)}  />
       </label>
       <p className="step-label">How they found you</p>
       <div className="chips">
@@ -3748,6 +3741,7 @@ function BusinessHub({
   onConnections,
   onHome,
   onBack,
+  onLegal,
 }: {
   booked: number;
   onOpen: (place: "calendar" | "thread" | "invoice" | "reviews" | "posts" | "team" | "ledger") => void;
@@ -3756,6 +3750,7 @@ function BusinessHub({
   onConnections: () => void;
   onHome: () => void;
   onBack: () => void;
+  onLegal: (kind: "privacy" | "terms") => void;
 }) {
   return (
     <section className="today banded">
@@ -3819,6 +3814,7 @@ function BusinessHub({
             <p>Your day rate, materials, towns</p>
           </button>
         </div>
+        <LegalLinks onPick={onLegal} />
       </div>
     </section>
   );
@@ -3910,13 +3906,12 @@ function JobsPanel({
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Sarah, pantry, Franklin"
           aria-label="Find a job"
         />
       </label>
       {message ? <p className="warn">{message}</p> : null}
-      {jobs.length === 0 ? <p className="empty">No jobs yet. On Home, tap New from photos. Or price a room from Today.</p> : null}
-      {shown.length === 0 && jobs.length > 0 ? <p className="empty">Nothing in the book matches that.</p> : null}
+      {jobs.length === 0 ? <p className="empty">{EMPTY.bookings}</p> : null}
+      {shown.length === 0 && jobs.length > 0 ? <p className="empty">{EMPTY.bookingsSearch}</p> : null}
       {shown.map((job) => {
         const expanded = open === job.id;
         return (
@@ -4380,7 +4375,6 @@ function ConnectionsPanel({
             <input
               value={draft.venmo}
               onChange={(event) => setDraft({ ...draft, venmo: event.target.value })}
-              placeholder="yourname"
               autoCapitalize="none"
               autoCorrect="off"
             />
@@ -4392,7 +4386,6 @@ function ConnectionsPanel({
             <input
               value={draft.cashTag}
               onChange={(event) => setDraft({ ...draft, cashTag: event.target.value })}
-              placeholder="yourname"
               autoCapitalize="none"
               autoCorrect="off"
             />
@@ -4406,7 +4399,6 @@ function ConnectionsPanel({
             <input
               value={draft.stripeLink}
               onChange={(event) => setDraft({ ...draft, stripeLink: event.target.value })}
-              placeholder="https://buy.stripe.com/..."
               inputMode="url"
               autoCapitalize="none"
               autoCorrect="off"
@@ -4419,7 +4411,6 @@ function ConnectionsPanel({
             <input
               value={draft.squareLink}
               onChange={(event) => setDraft({ ...draft, squareLink: event.target.value })}
-              placeholder="https://square.link/..."
               inputMode="url"
               autoCapitalize="none"
               autoCorrect="off"
@@ -4433,7 +4424,6 @@ function ConnectionsPanel({
               <input
                 value={draft.chimeSign}
                 onChange={(event) => setDraft({ ...draft, chimeSign: event.target.value })}
-                placeholder="yourname"
                 autoCapitalize="none"
                 autoCorrect="off"
               />
@@ -4459,7 +4449,6 @@ function ConnectionsPanel({
             type="email"
             value={draft.bookkeeperEmail}
             onChange={(event) => setDraft({ ...draft, bookkeeperEmail: event.target.value })}
-            placeholder="books@example.com"
             autoComplete="email"
           />
         </label>
@@ -4560,7 +4549,7 @@ function RatesPanel({
     <form className="panel rates" onSubmit={(event) => void save(event)}>
       <h2>Your rates</h2>
       <p className="lede">
-        The starter day rate is $600 so a quote has a number before you've set yours.
+        {EMPTY.rates}
       </p>
       <div className="grid two" style={{ marginTop: 16 }}>
         <label>
@@ -4644,7 +4633,7 @@ function RatesPanel({
         </label>
       </div>
       <h2 style={{ marginTop: 22 }}>What materials cost you</h2>
-      <p className="empty">Starter prices. Change them to what you actually pay. A quote uses these until you edit a line.</p>
+      <p className="empty">{EMPTY.materials}</p>
       <div className="materials">
         {MATERIALS.map((item) => (
           <label className="cost-line" key={item.id}>

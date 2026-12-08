@@ -199,7 +199,7 @@ export function runState(run: ProductRun): RunState {
 export function runStatus(run: ProductRun, clientName: string): string {
   const first = firstName(clientName) || "The client";
   const state = runState(run);
-  if (state === "empty") return "Nothing to buy on this estimate.";
+  if (state === "empty") return "Start the list and the products show up here.";
   if (state === "draft") return `Send ${firstName(clientName) || "them"} the list before you buy anything.`;
   if (state === "sent") return `${first} has the list. Wait for a yes before you buy.`;
   if (state === "approved") return `${first} said yes. You can buy.`;

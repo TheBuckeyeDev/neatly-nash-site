@@ -4,7 +4,7 @@ import type { BookMessage, FeedItem } from "../lib/book";
 import { commandCenter, type HomeCommand, type HomeJob, type HomeNext, type HomeRecord } from "../lib/home";
 import type { Person } from "../lib/clients";
 import type { Request } from "../lib/capture";
-import { PRODUCT_NAME } from "../lib/product";
+import { EMPTY } from "../lib/empty";
 import { DraftCard } from "./capture";
 
 export function HomeScreen({
@@ -127,15 +127,11 @@ export function HomeScreen({
           </article>
         ) : empty ? (
           <article className="home-next">
-            <p className="say">Your book is open.</p>
-            <p className="note-line">
-              When a client sends photos, tap New from photos. {PRODUCT_NAME} reads the room and gives you a price range from your day rate.
-            </p>
+            <p className="say">{EMPTY.home}</p>
           </article>
         ) : (
           <article className="home-next">
-            <p className="say">Nothing needs you right now.</p>
-            <p className="note-line">New photos from a client start here.</p>
+            <p className="say">{EMPTY.homeQuiet}</p>
           </article>
         )}
       </div>
@@ -155,7 +151,7 @@ export function HomeScreen({
               title="This week"
               rows={desk.week}
               onOpen={onOpen}
-              empty="Nothing else booked in the next seven days."
+              empty={EMPTY.week}
             />
             {desk.later > 0 ? (
               <button className="text-btn" type="button" onClick={() => onOpen("calendar")}>
@@ -168,7 +164,7 @@ export function HomeScreen({
               title="Waiting on them"
               rows={desk.waiting}
               onOpen={onOpen}
-              empty="No estimates or invoices out. When you send one, it waits here."
+              empty={EMPTY.waiting}
             />
             {waiting > 0 ? (
               <button className="text-btn" type="button" onClick={onCheck}>
