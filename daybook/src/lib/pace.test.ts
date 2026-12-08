@@ -76,14 +76,14 @@ test("the first guess is the tables before pace, minimum, or rounding", () => {
   assert.equal(firstGuessDays(visit({ spaceIds: ["lunch"], condition: "typical" })), 0.25);
 });
 
-test("Donate's quarter day is part of the first guess, and pace applies after it", () => {
+test("the edit's time is part of the first guess, and pace applies after it", () => {
   assert.equal(firstGuessDays(visit({ condition: "typical", donate: true })), 1.25);
   const donated = Array.from({ length: 3 }, () => ({ visit: visit({ condition: "typical", donate: true }), actualDays: 1.25 }));
   assert.equal(paceFor(input({ condition: "typical" }), donated)?.factor, 1);
   const slow = Array.from({ length: 3 }, () => ({ visit: visit({ condition: "typical" }), actualDays: 1.2 }));
   const priced = quote(input({ condition: "typical", donate: true }), DEFAULT_SETTINGS, slow);
   assert.equal(priced.laborDays, 1.5);
-  assert.ok(priced.lines.some((line) => line.label === "Donate"));
+  assert.ok(priced.lines.some((line) => line.label === "Edit"));
 });
 
 test("the book keeps Donate on the visit it learns from", () => {

@@ -192,17 +192,18 @@ export function estimateFill(request: Pick<Request, "fill" | "draft">): NoteFill
 }
 
 /**
- * The scope card's starting work for an estimate begun from their photos. Contain and Label start on.
- * Donate is only offered, from a full room, their words, or the read, and goes on when she taps it.
+ * The scope card's starting work for an estimate begun from their photos. The edit, Contain and Label start on.
+ * The edit is offered back only if it was off, from a full room, their words, or the read.
  */
 export function requestScope(request: Pick<Request, "body" | "draft" | "fill">): { tasks: KeptTask[]; offer: TaskId[] } {
   const said = tasksFromNote(request.body);
   const seen = tasksFromModel(request.fill?.tasks);
   const named = [...said.filter((task) => task !== "donate"), ...seen.named];
   const full = request.draft?.condition === "packed" || request.draft?.condition === "no-system";
+  const tasks = startTasks(undefined, [...new Set(named)], new Set());
   return {
-    tasks: startTasks(undefined, [...new Set(named)], new Set()),
-    offer: full || said.includes("donate") || seen.offer.length > 0 ? ["donate"] : [],
+    tasks,
+    offer: !tasks.includes("donate") && (full || said.includes("donate") || seen.offer.length > 0) ? ["donate"] : [],
   };
 }
 

@@ -118,7 +118,7 @@ export function tasksOnJob(job: Pick<EstimateJob, "lines" | "visit">): {
   return {
     contain: containerNames.some((name) => names.has(name)),
     label: names.has(labelName),
-    donate: names.has("Donate"),
+    donate: names.has("Edit") || names.has("Donate"),
     hang: (job.visit?.spaceIds ?? []).some((id) => HANGING.has(id)),
   };
 }

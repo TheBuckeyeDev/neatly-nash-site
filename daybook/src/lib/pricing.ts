@@ -101,8 +101,17 @@ export const DAYS_PER_ROOM = 0.75;
 /** A dorm is quoted as one day, and condition cannot push it past a day and a half. */
 export const DORM_CAP_DAYS = 1.5;
 
-/** Donate adds this much time for what leaves the house, only while she keeps it on. */
+/** The least the edit adds: a quarter day to decide what goes and get it out the door. */
 export const DONATE_DAYS = 0.25;
+
+/** The edit's share of the room's days. A fuller room has more to let go of. */
+export const EDIT_SHARE: Record<ConditionId, number> = { "kept-up": 0.1, typical: 0.2, "no-system": 0.3, packed: 0.4 };
+
+/** Days the edit adds to a room, in quarter days, never under a quarter day. */
+export function editDays(baseDays: number, condition: ConditionId): number {
+  const share = EDIT_SHARE[condition] ?? EDIT_SHARE.typical;
+  return Math.max(DONATE_DAYS, quarterUp(baseDays * share));
+}
 
 export type Settings = {
   businessName: string;
@@ -226,8 +235,9 @@ export function priceQuote(input: QuoteInput, settings: Settings, measured: Kind
 
   let worked = base.days * factor;
   if (input.donate === true) {
-    worked += DONATE_DAYS;
-    lines.push({ label: "Donate", detail: `+${trimNumber(DONATE_DAYS)} day for what leaves.` });
+    const edit = editDays(base.days, condition.id);
+    worked += edit;
+    lines.push({ label: "Edit", detail: `+${formatDays(edit)} to decide what goes and get it out. More when it's full.` });
   }
 
   const pace = clampPace(measured ? measured.factor : settings.measuredFactor);
@@ -589,14 +599,14 @@ export function paceKind(visit: VisitShape): { kind: string; name: string } | nu
   return { kind: `${visit.service}|${visit.condition}`, name: `${how} ${SERVICE_WORDS[visit.service]}` };
 }
 
-/** The days the tables give, with Donate's quarter day, before any pace, minimum, or rounding. */
+/** The days the tables give, with the edit, before any pace, minimum, or rounding. */
 export function firstGuessDays(visit: VisitShape): number | null {
   if (!isServiceId(visit.service)) return null;
   const condition = CONDITIONS.find((item) => item.id === visit.condition);
   if (!condition) return null;
   const base = baseDays(visit);
   if ("error" in base) return null;
-  return base.days * conditionFactor(visit.service, condition) + (visit.donate === true ? DONATE_DAYS : 0);
+  return base.days * conditionFactor(visit.service, condition) + (visit.donate === true ? editDays(base.days, condition.id) : 0);
 }
 
 /** Every kind of work with a finished job, including kinds still short of `PACE_AFTER_JOBS`. */

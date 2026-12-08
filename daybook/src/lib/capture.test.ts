@@ -99,14 +99,13 @@ test("the on-site estimate starts from the photo scope, labeled as a guess", () 
   assert.equal(fill.understood, RANGE_LABEL);
 });
 
-test("the scope card starts from their photos with Donate only offered", () => {
+test("the scope card starts from their photos with the edit already on", () => {
   const stuffed = range(draftRange({ service: "reset", spaceIds: ["pantry"], condition: "packed", understood: "" }, DEFAULT_SETTINGS));
-  assert.deepEqual(requestScope({ body: "", draft: stuffed, fill: null }), { tasks: ["contain", "label"], offer: ["donate"] });
+  assert.deepEqual(requestScope({ body: "", draft: stuffed, fill: null }), { tasks: ["donate", "contain", "label"], offer: [] });
   const neat = range(draftRange({ service: "reset", spaceIds: ["closet"], condition: "typical", understood: "" }, DEFAULT_SETTINGS));
-  assert.deepEqual(requestScope({ body: "We're donating a lot", draft: neat, fill: null }), { tasks: ["contain", "label"], offer: ["donate"] });
-  assert.deepEqual(requestScope({ body: "Just the closet", draft: neat, fill: null }), { tasks: ["contain", "label"], offer: [] });
+  assert.deepEqual(requestScope({ body: "We're donating a lot", draft: neat, fill: null }), { tasks: ["donate", "contain", "label"], offer: [] });
   const read = { understood: "", tasks: ["sort", "label", "donate"] as TaskId[] };
-  assert.deepEqual(requestScope({ body: "", draft: neat, fill: read }), { tasks: ["contain", "label"], offer: ["donate"] });
+  assert.deepEqual(requestScope({ body: "", draft: neat, fill: read }), { tasks: ["donate", "contain", "label"], offer: [] });
 });
 
 test("the tie comes only from people in her book", () => {

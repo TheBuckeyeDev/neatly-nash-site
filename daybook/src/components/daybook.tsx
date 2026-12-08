@@ -52,7 +52,8 @@ import { spokenSpan } from "../lib/when";
 import { framesFromVideo, shrinkPhoto } from "../lib/frames";
 import { readSight, samplePixels, type SightSample } from "../lib/sight";
 import {
-  DONATE_LINE,
+  editLine,
+  STARTING_TASKS,
   HOURS_PER_DAY,
   TASKS,
   dayRateFromHourly,
@@ -208,6 +209,7 @@ const starter: Draft = {
   condition: "typical",
   materials: suggestMaterials({ service: "reset", spaceIds: ["pantry"], rooms: 6 }, DEFAULT_SETTINGS),
   ownedCreditCents: 0,
+  tasks: [...STARTING_TASKS],
 };
 
 export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
@@ -402,7 +404,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
       spaceIds: visit.spaceIds.length > 0 ? visit.spaceIds : defaultSpaces(visit.service),
       rooms: visit.rooms,
       condition: visit.condition,
-      tasks: undefined,
+      tasks: visit.donate === true || job.status === "lead" ? [...STARTING_TASKS] : STARTING_TASKS.filter((task) => task !== "donate"),
       scheduledOn: "",
       notes: "",
       ownedCreditCents: 0,
@@ -2768,16 +2770,7 @@ function QuotePanel({
               </button>
             ))}
           </div>
-          {draft.tasks.includes("donate") ? (
-            <p className="prior">
-              Donate. {DONATE_LINE}
-              <button className="text-btn" type="button" onClick={() => tapTask("donate")} aria-label="Remove Donate">
-                Remove
-              </button>
-            </p>
-          ) : read?.offer.includes("donate") ? (
-            <p className="note-line">A lot leaving? Donate adds a quarter day.</p>
-          ) : null}
+          <p className="note-line">{editLine(priced.ok ? priced.quote : null, draft.tasks.includes("donate"))}</p>
           {priced.ok ? (
             daysLine(priced.quote, rates).map((line) => (
               <p className="note-line" key={line}>
