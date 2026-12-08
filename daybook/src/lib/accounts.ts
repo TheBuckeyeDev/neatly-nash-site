@@ -2,12 +2,12 @@
 // except through openToken, and accountViews returns only what the phone may show.
 
 import { sql } from "./db";
-import type { AccountProvider, AccountView, PayProvider } from "./pay";
+import { isAccountProvider, type AccountView, type PayProvider } from "./pay";
 import { seal, tokenKey, unseal } from "./secrets";
 
 export type AccountRecord = {
   owner: string;
-  provider: AccountProvider;
+  provider: string;
   state: "connected" | "error";
   label: string;
   externalAccountId: string;
@@ -31,12 +31,20 @@ type AccountRow = {
   connected_at: string | Date | null;
 };
 
-export async function readAccount(owner: string, provider: AccountProvider): Promise<AccountRecord | null> {
+export async function readAccount(owner: string, provider: string): Promise<AccountRecord | null> {
   const rows = await sql<AccountRow>("select * from connected_accounts where owner = $1 and provider = $2", [owner, provider]);
   return rows[0] ? fromRow(rows[0]) : null;
 }
 
-export async function accountViews(owner: string): Promise<AccountView[]> {
+export type StoredAccount = {
+  provider: string;
+  state: "connected" | "error";
+  label: string;
+  detail: string;
+  connectedAt: string | null;
+};
+
+export async function listAccounts(owner: string): Promise<StoredAccount[]> {
   const rows = await sql<AccountRow>("select * from connected_accounts where owner = $1 order by provider", [owner]);
   return rows.map(fromRow).map((record) => ({
     provider: record.provider,
@@ -45,6 +53,11 @@ export async function accountViews(owner: string): Promise<AccountView[]> {
     detail: record.detail,
     connectedAt: record.connectedAt,
   }));
+}
+
+export async function accountViews(owner: string): Promise<AccountView[]> {
+  const rows = await listAccounts(owner);
+  return rows.flatMap((record) => (isAccountProvider(record.provider) ? [{ ...record, provider: record.provider }] : []));
 }
 
 export async function saveAccount(record: AccountRecord): Promise<void> {
@@ -76,7 +89,7 @@ export async function saveAccount(record: AccountRecord): Promise<void> {
   );
 }
 
-export async function markAttention(owner: string, provider: AccountProvider, detail: string): Promise<void> {
+export async function markAttention(owner: string, provider: string, detail: string): Promise<void> {
   await sql("update connected_accounts set state = 'error', status_detail = $3 where owner = $1 and provider = $2", [
     owner,
     provider,
@@ -84,11 +97,11 @@ export async function markAttention(owner: string, provider: AccountProvider, de
   ]);
 }
 
-export async function markSynced(owner: string, provider: AccountProvider): Promise<void> {
+export async function markSynced(owner: string, provider: string): Promise<void> {
   await sql("update connected_accounts set last_sync_at = now() where owner = $1 and provider = $2", [owner, provider]);
 }
 
-export async function forgetAccount(owner: string, provider: AccountProvider): Promise<void> {
+export async function forgetAccount(owner: string, provider: string): Promise<void> {
   await sql("delete from connected_accounts where owner = $1 and provider = $2", [owner, provider]);
   await sql("delete from pay_links where owner = $1 and provider = $2", [owner, provider]);
 }
@@ -137,7 +150,7 @@ function fromRow(row: AccountRow): AccountRecord {
   }
   return {
     owner: row.owner,
-    provider: row.provider as AccountProvider,
+    provider: row.provider,
     state: row.state === "connected" ? "connected" : "error",
     label: row.account_label,
     externalAccountId: row.external_account_id,

@@ -39,6 +39,8 @@ import { EstimateScreen } from "./estimate";
 import { BankRow } from "./bank";
 import type { DepositMatch } from "../lib/bank";
 import { PayAccountRow, PayAccountsProvider, PayButton, canAsk, usePayAccounts, type PayAsk } from "./pay";
+import { ToolList, useToolStatus } from "./tools";
+import { LATER_SECTIONS, LEAD_SECTIONS, connectBanner } from "../lib/tools";
 import { depositCents, nudgeText, withNudges } from "../lib/estimate";
 import { ProductRunPanel } from "./run";
 import { assignedTo, helperVisits, passcodeMatches, shortName, visitText, workflow, type CrewMember } from "../lib/crew";
@@ -381,7 +383,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }, []);
 
   useEffect(() => {
-    const back = connectReturn(window.location.search);
+    const back = connectBanner(window.location.search);
     if (!back) return;
     window.history.replaceState(null, "", window.location.pathname);
     setDeskFrom("hub");
@@ -3810,7 +3812,7 @@ function BusinessHub({
           </button>
           <button className="home-tile" type="button" onClick={onConnections}>
             <h3>Connections</h3>
-            <p>Pay, calendar, the books</p>
+            <p>Pay, phone, the books</p>
           </button>
           <button className="home-tile" type="button" onClick={onRates}>
             <h3>Rates and settings</h3>
@@ -4300,6 +4302,7 @@ function ConnectionsPanel({
   const [draft, setDraft] = useState(connections);
   const [message, setMessage] = useState("");
   const [booksNote, setBooksNote] = useState("");
+  const tools = useToolStatus();
   const clientName = CLIENT_TOOLS.find((tool) => tool.id === draft.clientTool)?.name ?? "HoneyBook";
 
   useEffect(() => {
@@ -4342,10 +4345,15 @@ function ConnectionsPanel({
         {PRODUCT_NAME} stays where you price the work. These open the other tools with the job already filled in. No password is stored here. An account you connect signs in on its own site, and its key stays on {PRODUCT_NAME}&apos;s server, never on this phone.
       </p>
 
-      <section className="connect">
-        <h3>Calendar, mail, and text</h3>
-        <p>Ready. Google Calendar, the calendar on this phone, mail, and messages open from a job.</p>
-      </section>
+      {LEAD_SECTIONS.map((section) => (
+        <section className="connect" key={section}>
+          <h3>{section}</h3>
+          {section === "Phone" ? <p>Quo is the business number. Call and text on a job still open this phone.</p> : null}
+          {section === "Calendar" ? <p>Sign in, or keep opening the calendar on this phone from a job.</p> : null}
+          {section === "Mail" ? <p>Sign in, or keep opening mail from a job.</p> : null}
+          <ToolList section={section} phase={tools.phase} status={tools.status} refresh={tools.refresh} />
+        </section>
+      ))}
 
       <section className="connect">
         <h3>Pay</h3>
@@ -4353,6 +4361,7 @@ function ConnectionsPanel({
           Venmo and Cash App request the exact total. Stripe and Square can sign in and make a link for each job, or open the link you paste. Chime
           shares your $ChimeSign.
         </p>
+        <ToolList section="Pay" phase={tools.phase} status={tools.status} refresh={tools.refresh} />
         <div className="chips" role="group" aria-label="How they pay">
           {PAY_TOOLS.map((tool) => (
             <button
@@ -4442,7 +4451,8 @@ function ConnectionsPanel({
 
       <section className="connect">
         <h3>Books</h3>
-        <p>QuickBooks and Wave can open the file. Or send one job to your bookkeeper.</p>
+        <p>Sign in to QuickBooks Online, or download the file. Wave can open the file too, and one job can go to your bookkeeper.</p>
+        <ToolList section="Books" phase={tools.phase} status={tools.status} refresh={tools.refresh} />
         <label>
           Bookkeeper email
           <input
@@ -4464,6 +4474,7 @@ function ConnectionsPanel({
       <section className="connect">
         <h3>Clients</h3>
         <p>HoneyBook or Dubsado opens, and the brief is ready to paste into a new project.</p>
+        <ToolList section="Clients" phase={tools.phase} status={tools.status} refresh={tools.refresh} />
         <div className="chips" role="group" aria-label="Client tool">
           {CLIENT_TOOLS.map((tool) => (
             <button
@@ -4488,6 +4499,13 @@ function ConnectionsPanel({
           />
         </label>
       </section>
+
+      {LATER_SECTIONS.map((section) => (
+        <section className="connect" key={section}>
+          <h3>{section}</h3>
+          <ToolList section={section} phase={tools.phase} status={tools.status} refresh={tools.refresh} />
+        </section>
+      ))}
 
       <section className="connect">
         <h3>Supplies</h3>
@@ -4843,17 +4861,6 @@ function Pace({ jobs, onUsePace }: { jobs: Job[]; onUsePace: (factor: number) =>
       )}
     </p>
   );
-}
-
-function connectReturn(search: string): string | null {
-  const query = new URLSearchParams(search);
-  const names: Record<string, string> = { stripe: "Stripe", square: "Square" };
-  const name = names[query.get("connect") ?? ""];
-  if (!name) return null;
-  const result = query.get("result");
-  if (result === "ok") return `${name} is connected. Pay links now come from your account.`;
-  if (result === "denied") return `${name} wasn't connected. The pasted link still works.`;
-  return `${name} didn't connect. Try again, or keep using the pasted link.`;
 }
 
 /** ref is the job id, so a pay link never carries the client's name. */
