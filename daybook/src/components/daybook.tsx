@@ -2320,11 +2320,8 @@ function loadFrame(url: string): Promise<ImageBitmap> {
 function Mark({ large = false }: { large?: boolean }) {
   return (
     <span className={large ? "mark large" : "mark"}>
-      <span className="mark-name">
-        Neatly <span className="light">OS</span>
-      </span>
-      <span className="mark-rule" aria-hidden="true" />
-      <span className="mark-business">neatly nash</span>
+      <span className="mark-neatly">neatly</span>
+      <span className="mark-os">os</span>
     </span>
   );
 }

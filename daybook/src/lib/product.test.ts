@@ -32,7 +32,10 @@ test("the installed app and the phone page are named Neatly OS", () => {
   assert.equal(screen.includes("Sortlight"), false);
   assert.equal(layout.includes("Sortlight"), false);
   assert.equal(manifest.includes("Sortlight"), false);
-  assert.match(screen, /Neatly <span className="light">OS<\/span>/);
+  assert.match(screen, /className="mark-neatly">neatly</);
+  assert.match(screen, /className="mark-os">os</);
+  assert.equal(screen.includes("mark-rule"), false);
+  assert.equal(screen.includes("mark-business"), false);
   assert.match(layout, /title: PRODUCT_NAME/);
   assert.match(manifest, /name: PRODUCT_NAME/);
 });
