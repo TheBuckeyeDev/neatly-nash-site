@@ -2554,6 +2554,7 @@ function SignIn({
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState("");
+  const [filling, setFilling] = useState(false);
 
   return (
     <form
@@ -2592,11 +2593,19 @@ function SignIn({
           <button
             className="secondary"
             type="button"
+            disabled={filling}
             onClick={() => {
+              if (filling) return;
+              setFilling(true);
               setUsername(demo.username);
               setPassword(demo.password);
               setProblem("");
-              void onSubmit(demo.username, demo.password).then((error) => setProblem(error ?? ""));
+              window.setTimeout(() => {
+                void onSubmit(demo.username, demo.password).then((error) => {
+                  setProblem(error ?? "");
+                  setFilling(false);
+                });
+              }, 450);
             }}
           >
             Fill and sign in
