@@ -133,14 +133,17 @@ button.brand {
   letter-spacing: 0.3em;
   text-indent: 0.3em;
 }
-.mark-neatly { color: var(--bark); }
-.mark-os { color: var(--sage-deep); justify-self: center; margin-top: 0.08em; }
+.mark-neatly { color: var(--bark); grid-row: 1; }
+.mark-os { color: var(--sage-deep); justify-self: center; grid-row: 2; grid-column: 1; align-self: start; z-index: 1; margin: 0; padding-bottom: 0.55em; }
 .mark-line {
+  grid-row: 2;
+  grid-column: 1;
   justify-self: stretch;
+  align-self: end;
   width: 0;
   min-width: 100%;
   height: auto;
-  margin-top: 0.22em;
+  margin: 0;
   color: var(--tan);
 }
 .mark.large { font-size: clamp(2.5rem, 14vw, 3.5rem); }

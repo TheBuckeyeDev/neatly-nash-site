@@ -36,12 +36,12 @@ test("the installed app and the phone page are named Neatly OS", () => {
   assert.match(screen, /className="mark-os">os</);
   assert.match(screen, /className="mark-line"/);
   assert.match(screen, /M212 702Q512 730 812 702/);
-  const mark = screen.slice(screen.indexOf("function Mark("), screen.indexOf("function Welcome("));
+  const mark = screen.slice(screen.indexOf("function Mark("), screen.indexOf("function FirstRun("));
   const neatlyAt = mark.indexOf('className="mark-neatly"');
   const lineAt = mark.indexOf('className="mark-line"');
   const osAt = mark.indexOf('className="mark-os"');
   assert.ok(neatlyAt !== -1 && lineAt !== -1 && osAt !== -1);
-  assert.ok(neatlyAt < lineAt && lineAt < osAt, "os stays on its own line, under neatly and under the curve");
+  assert.ok(neatlyAt < lineAt && lineAt < osAt, "sage os is painted over the tan curve, and neatly stays above both");
   assert.equal(mark.includes("neatly os"), false);
   assert.equal(screen.includes("mark-rule"), false);
   assert.equal(screen.includes("mark-business"), false);
@@ -71,9 +71,9 @@ test("the wordmark copies the site logo's type, weight, color, and line", () => 
   assert.match(app, /\.mark \{[^}]*gap: 2px/);
   assert.match(site, /\.logo \.logo-neatly \{ color: var\(--bark\)/);
   assert.match(site, /\.logo \.logo-nash \{ color: var\(--sage-deep\)/);
-  assert.match(app, /\.mark-neatly \{ color: var\(--bark\)/);
-  assert.match(app, /\.mark-os \{ color: var\(--sage-deep\); justify-self: center;/);
-  assert.match(app, /\.mark-line \{[^}]*color: var\(--tan\)/);
+  assert.match(app, /\.mark-neatly \{ color: var\(--bark\); grid-row: 1;/);
+  assert.match(app, /\.mark-os \{ color: var\(--sage-deep\); justify-self: center;[^}]*grid-row: 2/);
+  assert.match(app, /\.mark-line \{[^}]*grid-row: 2;[^}]*color: var\(--tan\)/);
   assert.equal(app.includes(".mark-rule"), false);
   assert.equal(app.includes("width: 42%"), false);
   assert.match(app, /\.tabs \{[\s\S]*?padding: 8px 8px calc\(8px \+ env\(safe-area-inset-bottom\)\)/);
