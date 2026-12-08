@@ -1,7 +1,7 @@
 // Hands a quote to the tools she already uses: mail, a text, and a calendar.
 // Nothing here signs into those tools. The file and the links open them.
 
-import { isProductName } from "./product";
+import { isProductName, PRODUCT_NAME } from "./product";
 import { formatMoney } from "./pricing";
 
 export type Handoff = {
@@ -74,7 +74,7 @@ export function icsForQuote(handoff: Handoff): { filename: string; body: string 
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Sortlight//EN",
+    `PRODID:-//${PRODUCT_NAME}//EN`,
     "BEGIN:VEVENT",
     `UID:${uid}`,
     `DTSTAMP:${stamp()}`,
@@ -86,7 +86,7 @@ export function icsForQuote(handoff: Handoff): { filename: string; body: string 
     "END:VEVENT",
     "END:VCALENDAR",
   ].filter(Boolean);
-  const filename = `sortlight-${slug(handoff.clientName) || "quote"}.ics`;
+  const filename = `neatly-os-${slug(handoff.clientName) || "quote"}.ics`;
   return { filename, body: `${lines.join("\r\n")}\r\n` };
 }
 

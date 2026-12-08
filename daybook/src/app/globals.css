@@ -130,7 +130,6 @@ button.brand {
   font-size: 1.85rem;
   line-height: 0.85;
   letter-spacing: 0.12em;
-  text-transform: lowercase;
   color: var(--bark);
   white-space: nowrap;
 }

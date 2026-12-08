@@ -4,6 +4,7 @@ import type { BookMessage, FeedItem } from "../lib/book";
 import { commandCenter, type HomeCommand, type HomeJob, type HomeNext, type HomeRecord } from "../lib/home";
 import type { Person } from "../lib/clients";
 import type { Request } from "../lib/capture";
+import { PRODUCT_NAME } from "../lib/product";
 import { DraftCard } from "./capture";
 
 export function HomeScreen({
@@ -121,7 +122,7 @@ export function HomeScreen({
         <article className="home-next">
           <p className="say">Your book is open.</p>
           <p className="note-line">
-            When a client sends photos, tap New from photos. Sortlight reads the room and gives you a price range from your day rate.
+            When a client sends photos, tap New from photos. {PRODUCT_NAME} reads the room and gives you a price range from your day rate.
           </p>
         </article>
       ) : (

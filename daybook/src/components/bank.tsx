@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { cleanDeposits, matchDeposits, type BankDeposit, type DepositMatch, type MatchJob } from "../lib/bank";
 import { formatMoney } from "../lib/pricing";
+import { PRODUCT_NAME } from "../lib/product";
 import { usePayAccounts } from "./pay";
 
 type PlaidHandler = { open: () => void; destroy?: () => void };
@@ -109,7 +110,7 @@ export function BankRow({
       <h3>Bank</h3>
       {account?.state === "connected" ? (
         <p>
-          <strong>Connected</strong> · {account.label}. Sortlight reads only money that came in over the last 45 days and matches it to jobs on this
+          <strong>Connected</strong> · {account.label}. {PRODUCT_NAME} reads only money that came in over the last 45 days and matches it to jobs on this
           phone.
         </p>
       ) : account ? (
@@ -117,7 +118,7 @@ export function BankRow({
           <strong>Needs attention</strong> · {account.detail || "Your bank asked to sign in again."}
         </p>
       ) : (
-        <p>Connect the account your pay lands in, Chime included, through Plaid. Sortlight sees deposits and payouts, not your spending.</p>
+        <p>Connect the account your pay lands in, Chime included, through Plaid. {PRODUCT_NAME} sees deposits and payouts, not your spending.</p>
       )}
       <div className="row-actions">
         {account?.state === "connected" ? (

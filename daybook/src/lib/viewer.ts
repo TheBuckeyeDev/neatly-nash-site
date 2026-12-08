@@ -1,4 +1,5 @@
 import { requireIdentity } from "../../cursor/identity.js";
+import { PRODUCT_NAME } from "./product";
 
 const noStore = { "cache-control": "private, no-store" };
 
@@ -14,7 +15,7 @@ export async function requireViewer(request: Request): Promise<Viewer | Response
   const identity = await requireIdentity(request);
   if (identity instanceof Response) return identity;
   if (identity.kind !== "person") {
-    return Response.json({ error: "Sign in to use Sortlight." }, { status: 403, headers: noStore });
+    return Response.json({ error: `Sign in to use ${PRODUCT_NAME}.` }, { status: 403, headers: noStore });
   }
   return identity as Viewer;
 }

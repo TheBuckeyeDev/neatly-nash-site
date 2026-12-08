@@ -9,6 +9,7 @@ import { callUrl, spokenDate } from "../lib/connections";
 import { recordCardPayment } from "../lib/card";
 import { helloText, textOnPhone } from "../lib/handoff";
 import { spokenSpan } from "../lib/when";
+import { PRODUCT_NAME } from "../lib/product";
 import { PayButton, type PayAsk } from "./pay";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
@@ -372,10 +373,10 @@ export function InvoiceScreen({
         </div>
       )}
       {doc.paid ? null : pay ? (
-        <p className="note-line">Sortlight doesn't charge cards. Your pay link takes the payment.</p>
+        <p className="note-line">{PRODUCT_NAME} doesn&apos;t charge cards. Your pay link takes the payment.</p>
       ) : (
         <p className="note-line">
-          Sortlight doesn't charge cards, and no pay link is set up.{" "}
+          {PRODUCT_NAME} doesn&apos;t charge cards, and no pay link is set up.{" "}
           <button className="text-btn" type="button" onClick={onConnections}>
             Add your Venmo, Cash App, Stripe, or Square link
           </button>

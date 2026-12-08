@@ -35,7 +35,7 @@ const stripe = { secretKey: "sk_test_platform", clientId: "ca_platform" };
 const square = { appId: "sandbox-sq0idb-app", appSecret: "sandbox-sq0csb-secret", base: "https://connect.squareupsandbox.com" };
 const ask: PayRequest = { provider: "stripe", ref: "job-1:deposit", cents: 64500, label: "Deposit, The Reset" };
 
-test("Stripe Connect asks for read_write and comes back to Sortlight with the signed state", () => {
+test("Stripe Connect asks for read_write and comes back with the signed state", () => {
   const url = new URL(stripeAuthorizeUrl(stripe, "state-1", "https://app.example.com/api/pay/stripe/callback"));
   assert.equal(url.origin + url.pathname, "https://connect.stripe.com/oauth/authorize");
   assert.equal(url.searchParams.get("client_id"), "ca_platform");
@@ -122,6 +122,7 @@ test("a Square quick pay link carries the amount, the work, and the job referenc
   assert.deepEqual(body.quick_pay, { name: "Deposit, The Reset", price_money: { amount: 64500, currency: "USD" }, location_id: "L1" });
   assert.equal(body.idempotency_key, "idem-2");
   assert.equal(body.pre_populated_data, undefined);
+  assert.equal(body.payment_note, "Neatly OS job-1:deposit");
 });
 
 test("Square refreshes a token close to expiring and keeps the old refresh token if none comes back", async () => {

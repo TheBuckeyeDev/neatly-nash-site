@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { bankDeposits, type BankDeposit, type PlaidTransaction } from "./bank";
 import { ProviderError, type Fetcher } from "./connectors";
 import type { PlaidConfig } from "./payconfig";
+import { PRODUCT_NAME } from "./product";
 
 const DAYS_REQUESTED = 60;
 const MAX_PAGES = 8;
@@ -16,7 +17,7 @@ export async function plaidLinkToken(config: PlaidConfig, owner: string, fetcher
     config,
     "/link/token/create",
     {
-      client_name: "Sortlight",
+      client_name: PRODUCT_NAME,
       language: "en",
       country_codes: ["US"],
       user: { client_user_id: plaidUserId(owner) },

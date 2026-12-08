@@ -81,7 +81,7 @@ test("the offer goes out through the text, email, and calendar handoffs", () => 
   assert.match(links.mail ?? "", /^mailto:sarah%40example.com\?/);
   assert.match(decodeURIComponent(links.mail ?? ""), /subject=Neatly Nash quote for Sarah Chen/);
   assert.match(links.google ?? "", /dates=20270308%2F20270309/);
-  assert.equal(links.file?.filename, "sortlight-sarah-chen.ics");
+  assert.equal(links.file?.filename, "neatly-os-sarah-chen.ics");
   assert.match(links.file?.body ?? "", /DTSTART;VALUE=DATE:20270308/);
   assert.match(links.file?.body ?? "", /SUMMARY:Seasonal Tune-Up\\, Sarah Chen/);
 

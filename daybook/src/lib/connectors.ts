@@ -5,6 +5,7 @@
 
 import type { PayProvider, PayRequest } from "./pay";
 import type { SquareConfig, StripeConfig } from "./payconfig";
+import { PRODUCT_NAME } from "./product";
 
 export type Fetcher = typeof fetch;
 
@@ -158,7 +159,7 @@ export async function squareMint(
     {
       idempotency_key: idempotencyKey,
       quick_pay: { name: request.label, price_money: { amount: request.cents, currency: "USD" }, location_id: locationId },
-      payment_note: `Sortlight ${request.ref}`,
+      payment_note: `${PRODUCT_NAME} ${request.ref}`,
     },
     fetcher,
   );
