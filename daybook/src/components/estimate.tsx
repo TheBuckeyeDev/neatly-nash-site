@@ -14,6 +14,7 @@ import {
 import { mailtoQuote, quoteBody, smsQuote, type Handoff } from "../lib/handoff";
 import type { Settings } from "../lib/pricing";
 import css from "./estimate.module.css";
+import { usePayHref } from "./pay";
 
 type Job = EstimateJob & { phone: string; email: string };
 
@@ -53,7 +54,13 @@ export function EstimateScreen({
     totalCents: depositCents(job.totalCents),
     businessName: business,
   };
-  const payUrl = paymentUrl(connections, base);
+  const pasted = paymentUrl(connections, base);
+  const provider = connections.payWith === "stripe" || connections.payWith === "square" ? connections.payWith : null;
+  const { href: payUrl, making } = usePayHref({
+    href: pasted,
+    note: null,
+    mint: provider ? { provider, ref: `${job.id}:deposit`, cents: base.totalCents, label: `Deposit, ${job.serviceName}` } : null,
+  });
   const payNote = payUrl ? null : payInstruction(connections, base.totalCents);
   const chime = chimeSign(connections);
   const estimate = useMemo(
@@ -163,21 +170,21 @@ export function EstimateScreen({
           <input type="checkbox" checked={offerAddOn} onChange={(event) => setOfferAddOn(event.target.checked)} />
           <span>Offer one add-on</span>
         </label>
-        <button className="primary wide" type="button" onClick={() => void sendPicture()} disabled={drawing}>
-          {drawing ? "Getting it ready…" : `Send it to ${first}`}
+        <button className="primary wide" type="button" onClick={() => void sendPicture()} disabled={drawing || making}>
+          {drawing ? "Getting it ready…" : making ? "Making the pay link…" : `Send it to ${first}`}
         </button>
         <div className="day-quiet">
-          {text ? (
+          {text && !making ? (
             <a className="text-btn" href={text} onClick={() => onSent("text")}>
               Send as a text
             </a>
           ) : null}
-          {mail ? (
+          {mail && !making ? (
             <a className="text-btn" href={mail} onClick={() => onSent("email")}>
               Send as an email
             </a>
           ) : null}
-          {payUrl || payNote ? null : (
+          {payUrl || payNote || making ? null : (
             <button className="text-btn" type="button" onClick={onOpenConnections}>
               Add a pay link
             </button>
