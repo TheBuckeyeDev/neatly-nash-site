@@ -890,7 +890,7 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
 }
 .rates-save .primary { flex: 1; }
 @media (max-width: 800px) {
-  .rates-save { bottom: calc(67px + env(safe-area-inset-bottom)); padding-bottom: 12px; }
+  .rates-save { bottom: var(--tab-bar); padding-bottom: 12px; }
 }
 .job-remove { display: flex; justify-content: flex-end; margin-top: 32px; padding-top: 8px; border-top: 1px solid var(--line); }
 .backup { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--line); }
@@ -923,6 +923,11 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
 .savebar strong { font-family: var(--font-display); font-weight: 500; font-size: 1.6rem; }
 
 @media (max-width: 800px) {
+  /* 8px pad + 64px link (icon, gap, label) + 8px pad + 1px border, measured at 81px. 82px keeps a subpixel from tucking the last control back under the bar. */
+  :root {
+    --tab-bar: calc(82px + env(safe-area-inset-bottom));
+    --above-tabs: 16px;
+  }
   .quote-layout, .two, .space-list, .condition { grid-template-columns: 1fr; }
   .quote-layout { display: flex; flex-direction: column; }
   .top { flex-direction: column; align-items: stretch; margin-bottom: 24px; }
@@ -960,11 +965,12 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
   .result { position: static; order: -1; }
   .result .row-actions .primary { display: none; }
   .app { width: min(1080px, calc(100% - 40px)); padding: 16px 0 64px; }
+  .app:has(.tabs) { padding-bottom: calc(var(--tab-bar) + var(--above-tabs)); }
   .commit {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: calc(67px + env(safe-area-inset-bottom));
+    bottom: var(--tab-bar);
     z-index: 5;
     background: var(--paper);
     border-top: 1px solid var(--line);
