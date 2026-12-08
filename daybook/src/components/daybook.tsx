@@ -2031,8 +2031,14 @@ function SignIn({ crew, onSignIn, onBack }: { crew: CrewMember[]; onSignIn: (id:
       <p className="say">Sign in to see your own work.</p>
       <div className="gate-people">
         {crew.map((member) => (
-          <button key={member.id} type="button" onClick={() => onSignIn(member.id)}>
-            {member.name}
+          <button key={member.id} className={`gate-person ${member.role}`} type="button" onClick={() => onSignIn(member.id)}>
+            <span className="gate-avatar" aria-hidden="true">
+              {member.name.trim().charAt(0).toUpperCase()}
+            </span>
+            <span className="gate-who">
+              <span className="gate-name">{member.name}</span>
+              <span className="gate-role">{member.role === "owner" ? "Runs the book" : "On the visits"}</span>
+            </span>
           </button>
         ))}
       </div>
