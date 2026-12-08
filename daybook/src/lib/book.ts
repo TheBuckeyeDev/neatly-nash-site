@@ -19,10 +19,10 @@ import {
 } from "./pricing";
 import { cleanPeople, ensurePeople, upsertPerson, type Person } from "./clients";
 import { DEFAULT_CONNECTIONS, cleanConnections, connectionProblem, type Connections } from "./connections";
-import { cleanCrew, type CrewMember } from "./crew";
+import { CREW_OWNER, cleanCrew, type CrewMember } from "./crew";
 import { cleanExpense, cleanExpenses, type Expense } from "./ledger";
 import { billedCents, cleanRun, runFromMaterials, spentCents, type ProductRun } from "./run";
-import { demoCrew, demoExpenses, demoMessages, demoShelf, demoWaiting, untouchedDemo, DEMO_SAM } from "./sample";
+import { demoCrew, demoExpenses, demoMessages, demoShelf, demoWaiting, looksLikeSample, untouchedDemo, DEMO_SAM } from "./sample";
 import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } from "./records";
 import { cleanClock, clocksInOrder } from "./when";
 import { cleanRequests, newRequest, type Request, type RequestStatus } from "./capture";
@@ -109,6 +109,8 @@ type Shelf = {
   requests: Request[];
   signedIn: string | null;
   invoiceSeq: number;
+  /** True while the book is the sample she was handed on first open. */
+  sample: boolean;
 };
 
 type Memory = {
@@ -133,6 +135,7 @@ export function openBook(memory: Memory = browserMemory()) {
           expenses: demoExpenses(today),
           requests: [],
           signedIn: null,
+          sample: true,
         });
         return read(memory);
       }
@@ -154,6 +157,7 @@ export function openBook(memory: Memory = browserMemory()) {
           expenses: shelf.expenses.length > 0 ? shelf.expenses : demoExpenses(today),
           requests: shelf.requests,
           signedIn: shelf.signedIn,
+          sample: true,
         });
         return read(memory);
       }
@@ -171,6 +175,24 @@ export function openBook(memory: Memory = browserMemory()) {
         planted = true;
       }
       if (planted) write(memory, shelf);
+      return read(memory);
+    },
+    /** Clears the sample and opens her own empty book, with her business name and day rate. */
+    startOwn(value: { businessName?: unknown; dayRateCents?: unknown }): Shelf | { error: "name" | "rate"; message: string } {
+      const businessName = cleanPerson(value.businessName, 80);
+      if (businessName === "") return { error: "name", message: "Add your business name. Clients see it on estimates." };
+      const rate = Number(value.dayRateCents);
+      if (!Number.isInteger(rate) || rate < 5000 || rate > 1000000) {
+        return { error: "rate", message: "Add a day rate between $50 and $10,000." };
+      }
+      const fresh = emptyShelf();
+      write(memory, {
+        ...fresh,
+        settings: { ...fresh.settings, businessName, dayRateCents: rate },
+        crew: [{ id: CREW_OWNER, name: "You", role: "owner" }],
+        signedIn: CREW_OWNER,
+        sample: false,
+      });
       return read(memory);
     },
     saveSettings(value: unknown): Settings | { error: string } {
@@ -473,6 +495,7 @@ export function openBook(memory: Memory = browserMemory()) {
         requests: cleanRequests((body as { requests?: unknown }).requests),
         signedIn: cleanMember((body as { signedIn?: unknown }).signedIn),
         invoiceSeq: Math.max(existing.invoiceSeq, cleanSeq((body as { invoiceSeq?: unknown }).invoiceSeq)),
+        sample: false,
       });
       return { jobs: jobs.length };
     },
@@ -612,6 +635,7 @@ function read(memory: Memory): Shelf {
       requests?: unknown;
       signedIn?: unknown;
       invoiceSeq?: unknown;
+      sample?: unknown;
     };
     const settings = parseSettings(parsed.settings);
     const saved = Array.isArray(parsed.jobs) ? parsed.jobs.filter(isSavedJob).map(normalizeJob) : [];
@@ -631,6 +655,7 @@ function read(memory: Memory): Shelf {
       requests: cleanRequests(parsed.requests),
       signedIn: cleanMember(parsed.signedIn),
       invoiceSeq: numbered.seq,
+      sample: typeof parsed.sample === "boolean" ? parsed.sample : looksLikeSample(jobs),
     };
     if (numbered.changed) write(memory, shelf);
     return shelf;
@@ -654,6 +679,7 @@ function emptyShelf(): Shelf {
     requests: [],
     signedIn: null,
     invoiceSeq: FIRST_INVOICE,
+    sample: false,
   };
 }
 
@@ -661,7 +687,7 @@ function cleanSeq(value: unknown): number {
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 0;
 }
 
-function write(memory: Memory, shelf: Omit<Shelf, "invoiceSeq"> & { invoiceSeq?: number }) {
+function write(memory: Memory, shelf: Omit<Shelf, "invoiceSeq" | "sample"> & { invoiceSeq?: number; sample?: boolean }) {
   const numbered = numberInvoices(shelf.jobs, shelf.invoiceSeq ?? 0);
   memory.setItem(STORAGE_KEY, JSON.stringify({ ...shelf, jobs: numbered.jobs, invoiceSeq: numbered.seq }));
 }

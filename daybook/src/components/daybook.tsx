@@ -233,6 +233,8 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [captureFor, setCaptureFor] = useState<string | null>(null);
   const [pricingRequest, setPricingRequest] = useState<Request | null>(null);
   const [signedIn, setSignedIn] = useState<string | null>(null);
+  const [sample, setSample] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [returnTo, setReturnTo] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [posted, setPosted] = useState<string[]>([]);
@@ -276,6 +278,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     setExpenses(shelf.expenses);
     setRequests(shelf.requests);
     setSignedIn(shelf.signedIn);
+    setSample(shelf.sample);
     setReady(true);
   }, []);
 
@@ -283,6 +286,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     let sentNew = false;
     const arrive = () => {
       const book = openBook();
+      if (!book.load().sample) return;
       const saved = book.deliver();
       if ("error" in saved) {
         if (!sentNew) {
@@ -409,6 +413,26 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     setExpenses(shelf.expenses);
     setRequests(shelf.requests);
     setSignedIn(shelf.signedIn);
+    setSample(shelf.sample);
+  }
+
+  function startMyOwn() {
+    setStarting(true);
+    setReturnTo(signedIn);
+    setSignedIn(null);
+  }
+
+  function openOwnBook(businessName: string, dayRateCents: number): { field: "name" | "rate"; message: string } | null {
+    const opened = openBook().startOwn({ businessName, dayRateCents });
+    if ("error" in opened) return { field: opened.error, message: opened.message };
+    refreshBook();
+    setStarting(false);
+    setReturnTo(null);
+    setTab("home");
+    setTool(null);
+    setFace("today");
+    setBanner("");
+    return null;
   }
 
   function openCapture(clientId: string | null) {
@@ -1094,7 +1118,17 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   if (!signedIn) {
     return (
       <main className="app gate">
-        {ready ? (
+        {ready && (starting || (sample && returnTo === null)) ? (
+          <Welcome
+            starting={starting}
+            onStart={() => setStarting(true)}
+            onSample={() => {
+              setStarting(false);
+              signAs(returnTo ?? crew.find((member) => member.role === "owner")?.id ?? null);
+            }}
+            onOpen={openOwnBook}
+          />
+        ) : ready ? (
           <SignIn
             crew={crew}
             onSignIn={signAs}
@@ -1118,6 +1152,14 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
         </button>
         <Tabs on={sectionOn} onPick={pickSection} />
       </header>
+      {sample ? (
+        <p className="sample-ribbon">
+          This is a sample book.{" "}
+          <button className="text-btn" type="button" onClick={startMyOwn}>
+            Start my own
+          </button>
+        </p>
+      ) : null}
 
       {banner ? <p className="banner">{banner}</p> : null}
       {howLong && afterDone && !afterDone.naming ? (
@@ -1406,7 +1448,6 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
             lines: crew.length > 1 ? ["Everyone's work"] : [],
           }}
           onSwitch={() => signAs(null)}
-          onName={clientBusinessName(settings.businessName) ? undefined : openRates}
           requests={requests}
           onCapture={() => openCapture(null)}
           onDraft={draftStep}
@@ -2054,6 +2095,99 @@ function Mark({ large = false }: { large?: boolean }) {
       <span className="mark-rule" aria-hidden="true" />
       <span className="mark-business">neatly nash</span>
     </span>
+  );
+}
+
+function Welcome({
+  starting,
+  onStart,
+  onSample,
+  onOpen,
+}: {
+  starting: boolean;
+  onStart: () => void;
+  onSample: () => void;
+  onOpen: (businessName: string, dayRateCents: number) => { field: "name" | "rate"; message: string } | null;
+}) {
+  const [name, setName] = useState("");
+  const [rate, setRate] = useState("600");
+  const [problem, setProblem] = useState<{ field: "name" | "rate"; message: string } | null>(null);
+  const nameField = useRef<HTMLInputElement>(null);
+  const rateField = useRef<HTMLInputElement>(null);
+  if (!starting) {
+    return (
+      <section className="gate-screen">
+        <Mark large />
+        <h2>Welcome to Sortlight</h2>
+        <p className="say">This phone opens with a sample book, so you can see a working week before you add your own.</p>
+        <div className="gate-choices">
+          <button className="primary" type="button" onClick={onStart}>
+            Start my own
+          </button>
+          <button className="secondary" type="button" onClick={onSample}>
+            Look around the sample
+          </button>
+        </div>
+      </section>
+    );
+  }
+  return (
+    <form
+      className="gate-screen"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        const found = onOpen(name, Math.round(Number(rate.replace(/[^\d.]/g, "") || 0) * 100));
+        setProblem(found);
+        if (found?.field === "name") nameField.current?.focus();
+        if (found?.field === "rate") rateField.current?.focus();
+      }}
+    >
+      <Mark large />
+      <h2>Your book</h2>
+      <p className="say">Two things, once. You can change both later in Business.</p>
+      <label className={problem?.field === "name" ? "field bad" : "field"}>
+        Your business name
+        <input
+          ref={nameField}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder="Clients see it on estimates"
+          autoComplete="organization"
+          aria-invalid={problem?.field === "name"}
+          aria-describedby={problem?.field === "name" ? "start-problem" : undefined}
+        />
+        {problem?.field === "name" ? (
+          <span className="field-error" id="start-problem">
+            {problem.message}
+          </span>
+        ) : null}
+      </label>
+      <label className={problem?.field === "rate" ? "field bad" : "field"}>
+        Your day rate, $
+        <input
+          ref={rateField}
+          value={rate}
+          onChange={(event) => setRate(event.target.value)}
+          inputMode="decimal"
+          aria-invalid={problem?.field === "rate"}
+          aria-describedby={problem?.field === "rate" ? "start-problem" : undefined}
+        />
+        {problem?.field === "rate" ? (
+          <span className="field-error" id="start-problem">
+            {problem.message}
+          </span>
+        ) : null}
+      </label>
+      <div className="gate-choices">
+        <button className="primary" type="submit">
+          Open my book
+        </button>
+        <button className="text-btn" type="button" onClick={onSample}>
+          Back to the sample
+        </button>
+      </div>
+    </form>
   );
 }
 

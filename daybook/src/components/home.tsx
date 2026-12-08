@@ -94,6 +94,11 @@ export function HomeScreen({
             </button>
           )}
         </article>
+      ) : jobs.length === 0 && clients.length === 0 ? (
+        <article className="home-next">
+          <p className="say">Your book is open.</p>
+          <p className="note-line">Start with photos a client sent, or price a room from Today. Everything stays on this phone.</p>
+        </article>
       ) : (
         <article className="home-next">
           <p className="say">Nothing is waiting.</p>
