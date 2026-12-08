@@ -46,7 +46,7 @@ import type { Expense } from "../lib/ledger";
 import type { ProductRun } from "../lib/run";
 import { DEMO_SAM } from "../lib/sample";
 import { pipeline, type PipelineStage } from "../lib/pipeline";
-import { deskPosts } from "../lib/posts";
+import { deskPosts, revealPair } from "../lib/posts";
 import { Answer, HomeScreen } from "./home";
 import { TuneUpCard } from "./tuneup";
 import { clientBusinessName, icsForQuote, mailtoQuote, smsHello, smsQuote, textOnPhone, type Handoff } from "../lib/handoff";
@@ -1591,7 +1591,9 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
               const quoted = jobs.find((job) => job.status === "quoted");
               return quoted ? formatMoney(quoted.totalCents) : "";
             })(),
+            photos: revealPair(jobs, requests),
           })}
+          photoUrl={(id) => openPhotos().get(id)}
           posted={posted}
           instagram={connections.instagram}
           facebook={connections.facebook}

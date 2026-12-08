@@ -6,7 +6,7 @@ import { googleCalendarUrl, spokenDate } from "./connections";
 import { spokenSpan } from "./when";
 import { planDay, type DayAction } from "./day";
 import { invoiceNumber } from "./invoice";
-import { deskPosts, type DeskPost } from "./posts";
+import { deskPosts, revealPair, type DeskPost } from "./posts";
 import { formatMoney, SPACES } from "./pricing";
 import { latestThreads } from "./thread";
 import { RANGE_LABEL, isOpen, rangePrice, type Request } from "./capture";
@@ -345,6 +345,7 @@ export function commandCenter(
     offerAmount: financing?.amount ?? "",
     offerRoom: quoted ? room(quoted).toLowerCase() : "",
     reveal: jobs.some((job) => job.checklist?.some((row) => row.afterId)),
+    photos: revealPair(jobs, requests),
   });
 
   const due = bookTotals(jobs).line;
