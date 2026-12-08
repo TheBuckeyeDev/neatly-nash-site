@@ -493,7 +493,10 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     fresh: boolean,
   ): { field: "name" | "rate" | "username" | "password"; message: string } | null {
     const opened = fresh ? openBook().startOwn(fields) : openBook().setOrganizerLogin(fields);
-    if ("error" in opened) return { field: opened.error, message: opened.message };
+    if ("error" in opened) {
+      const field = opened.error === "code" ? "password" : opened.error;
+      return { field, message: opened.message };
+    }
     refreshBook();
     setTab("home");
     setTool(null);

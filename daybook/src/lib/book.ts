@@ -214,7 +214,7 @@ export function openBook(memory: Memory = browserMemory()) {
       const login = readLogin(value);
       if ("error" in login) return login;
       const code = typeof value.code === "string" ? value.code.trim() : "";
-      if (code !== "" && !/^\d{4}$/.test(code)) return { error: "code", message: "Use 4 numbers. It's how you sign in." };
+      if (code !== "" && !/^\d{4}$/.test(code)) return { error: "code", message: "Use 4 numbers." };
       const fresh = emptyShelf();
       write(memory, {
         ...fresh,
