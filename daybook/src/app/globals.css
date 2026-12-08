@@ -1029,7 +1029,7 @@ body:has(.app.gate)::before { background: var(--paper); }
   line-height: 1.45;
   color: var(--muted);
 }
-.gate-screen .text-btn { font-size: 1rem; }
+.gate-screen .text-btn { font-size: 0.95rem; }
 .gate-people {
   display: flex;
   flex-direction: column;
