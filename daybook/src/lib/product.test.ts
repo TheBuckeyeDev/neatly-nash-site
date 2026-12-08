@@ -47,6 +47,12 @@ test("the installed app and the phone page are named Neatly OS", () => {
   assert.equal(screen.includes("mark-business"), false);
   assert.match(layout, /title: PRODUCT_NAME/);
   assert.match(manifest, /name: PRODUCT_NAME/);
+  const plist = readFileSync(new URL("../../ios/App/App/Info.plist", import.meta.url), "utf8");
+  assert.match(plist, /<key>CFBundleDisplayName<\/key>\s*<string>Neatly OS<\/string>/);
+  assert.match(plist, /<key>CFBundleName<\/key>\s*<string>Neatly OS<\/string>/);
+  assert.match(plist, /<key>NSCameraUsageDescription<\/key>\s*<string>[^<]*Neatly OS[^<]*<\/string>/);
+  assert.match(plist, /<key>NSPhotoLibraryUsageDescription<\/key>\s*<string>[^<]*Neatly OS[^<]*<\/string>/);
+  assert.match(plist, /<key>NSMicrophoneUsageDescription<\/key>\s*<string>[^<]*Neatly OS[^<]*<\/string>/);
 });
 
 test("the wordmark copies the site logo's type, weight, color, and line", () => {

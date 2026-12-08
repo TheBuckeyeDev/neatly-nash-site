@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>$(PRODUCT_NAME)</string>
+	<string>Neatly OS</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -68,7 +68,11 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Neatly OS uses the camera so you can photograph a space while you price it. The photo stays on this phone.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Neatly OS uses the microphone when you record a video of a space. The video stays on this phone.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Neatly OS can open a photo you already took. The photo stays on this phone.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>
