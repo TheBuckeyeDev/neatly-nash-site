@@ -56,6 +56,32 @@ test("sections sit 48px apart on cream, with a tan rule and the same type", () =
   assert.equal(prop(rule(css, ".home-block h3"), "font-size"), "0.8rem");
 });
 
+function between(source: string, start: string, end: string): string {
+  const from = source.indexOf(start);
+  assert.ok(from >= 0, start);
+  const to = source.indexOf(end, from + start.length);
+  assert.ok(to > from, end);
+  return source.slice(from, to);
+}
+
+/** Each marker opens its own section, in order. */
+function ownBands(source: string, markers: string[]) {
+  let after = 0;
+  for (const marker of markers) {
+    const at = source.indexOf(marker, after);
+    assert.ok(at > after, marker);
+    const band = source.lastIndexOf('className="band"', at);
+    assert.ok(band > after, `${marker} has its own section`);
+    after = at;
+  }
+}
+
+test("Home keeps New from photos, the money line, Next, This week, and Waiting on them apart", () => {
+  const home = between(readFileSync(new URL("../components/home.tsx", import.meta.url), "utf8"), "export function HomeScreen", "function Rows");
+  assert.match(home, /className="home banded"/);
+  ownBands(home, ["New from photos", 'className="book-total"', "Next", "This week", "Waiting on them"]);
+});
+
 test("the wordmark and the phone tab bar padding stay as they are", () => {
   const name = rule(css, ".mark-name");
   assert.equal(prop(name, "font-size"), "1.85rem");
