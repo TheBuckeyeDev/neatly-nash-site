@@ -101,14 +101,12 @@ test("Home keeps New from photos, the money line, Next, This week, and Waiting o
 });
 
 test("the wordmark and the phone tab bar padding stay as they are", () => {
-  const name = rule(css, ".mark-name");
-  assert.equal(prop(name, "font-size"), "1.85rem");
-  assert.equal(prop(name, "letter-spacing"), "0.12em");
-  assert.equal(prop(name, "font-weight"), "200");
-  const shelf = rule(css, ".mark-rule");
-  assert.equal(prop(shelf, "height"), "2px");
-  assert.equal(prop(shelf, "background"), "var(--tan)");
-  assert.equal(prop(shelf, "width"), "42%");
+  const words = rule(css, ".mark-os");
+  assert.equal(prop(words, "font-weight"), "200");
+  assert.equal(prop(words, "letter-spacing"), "0.3em");
+  assert.equal(prop(words, "line-height"), "1.15");
+  assert.equal(prop(rule(css, ".mark-line"), "color"), "var(--tan)");
+  assert.equal(css.includes(".mark-rule"), false);
 
   const mobile = css.slice(css.indexOf("@media (max-width: 800px)"));
   const tabs = rule(mobile, ".tabs");
