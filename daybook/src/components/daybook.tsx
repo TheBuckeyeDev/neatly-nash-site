@@ -1766,6 +1766,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
               onOpen={(place) => openTool(place)}
               onBookings={() => setDesk("book")}
               onRates={() => setDesk("rates")}
+              onConnections={openConnections}
               onHome={showHome}
               onBack={goBack}
             />
@@ -3742,6 +3743,7 @@ function BusinessHub({
   onOpen,
   onBookings,
   onRates,
+  onConnections,
   onHome,
   onBack,
 }: {
@@ -3749,6 +3751,7 @@ function BusinessHub({
   onOpen: (place: "calendar" | "thread" | "invoice" | "reviews" | "posts" | "team" | "ledger") => void;
   onBookings: () => void;
   onRates: () => void;
+  onConnections: () => void;
   onHome: () => void;
   onBack: () => void;
 }) {
@@ -3804,6 +3807,10 @@ function BusinessHub({
           <button className="home-tile" type="button" onClick={() => onOpen("team")}>
             <h3>Team</h3>
             <p>Pass the visit</p>
+          </button>
+          <button className="home-tile" type="button" onClick={onConnections}>
+            <h3>Connections</h3>
+            <p>Pay, calendar, the books</p>
           </button>
           <button className="home-tile" type="button" onClick={onRates}>
             <h3>Rates and settings</h3>
