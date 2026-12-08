@@ -41,7 +41,7 @@ import type { DepositMatch } from "../lib/bank";
 import { PayAccountRow, PayAccountsProvider, PayButton, canAsk, usePayAccounts, type PayAsk } from "./pay";
 import { depositCents, nudgeText, withNudges } from "../lib/estimate";
 import { ProductRunPanel } from "./run";
-import { assignedTo, helperVisits, shortName, visitText, workflow, type CrewMember } from "../lib/crew";
+import { assignedTo, helperVisits, passcodeMatches, shortName, visitText, workflow, type CrewMember } from "../lib/crew";
 import type { Expense } from "../lib/ledger";
 import type { ProductRun } from "../lib/run";
 import { DEMO_SAM } from "../lib/sample";
@@ -486,8 +486,8 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     setSignedIn(null);
   }
 
-  function openOwnBook(businessName: string, dayRateCents: number): { field: "name" | "rate"; message: string } | null {
-    const opened = openBook().startOwn({ businessName, dayRateCents });
+  function openOwnBook(businessName: string, dayRateCents: number, code: string): { field: "name" | "rate" | "code"; message: string } | null {
+    const opened = openBook().startOwn({ businessName, dayRateCents, code });
     if ("error" in opened) return { field: opened.error, message: opened.message };
     refreshBook();
     setStarting(false);
@@ -1551,8 +1551,8 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           }}
           onAssign={passJob}
           onUndo={undoPass}
-          onAdd={(name, phone) => {
-            const added = openBook().addHelper({ name, phone });
+          onAdd={(name, phone, code) => {
+            const added = openBook().addHelper({ name, phone, code });
             if ("error" in added) return added.error;
             refreshBook();
             setBanner(`${added.member.name} is on the crew.`);
@@ -2339,12 +2339,13 @@ function Welcome({
   starting: boolean;
   onStart: () => void;
   onSample: () => void;
-  onOpen: (businessName: string, dayRateCents: number) => { field: "name" | "rate"; message: string } | null;
+  onOpen: (businessName: string, dayRateCents: number, code: string) => { field: "name" | "rate" | "code"; message: string } | null;
   onJoin: (code: string) => Promise<string | null>;
 }) {
   const [name, setName] = useState("");
   const [rate, setRate] = useState("600");
-  const [problem, setProblem] = useState<{ field: "name" | "rate"; message: string } | null>(null);
+  const [ownCode, setOwnCode] = useState("");
+  const [problem, setProblem] = useState<{ field: "name" | "rate" | "code"; message: string } | null>(null);
   const [joining, setJoining] = useState(false);
   const [code, setCode] = useState("");
   const [joinError, setJoinError] = useState("");
@@ -2394,7 +2395,11 @@ function Welcome({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        const found = onOpen(name, Math.round(Number(rate.replace(/[^\d.]/g, "") || 0) * 100));
+        if (!/^\d{4}$/.test(ownCode.trim())) {
+          setProblem({ field: "code", message: "Use 4 numbers. It's how you sign in." });
+          return;
+        }
+        const found = onOpen(name, Math.round(Number(rate.replace(/[^\d.]/g, "") || 0) * 100), ownCode);
         setProblem(found);
         if (found?.field === "name") nameField.current?.focus();
         if (found?.field === "rate") rateField.current?.focus();
@@ -2436,6 +2441,22 @@ function Welcome({
           </span>
         ) : null}
       </label>
+      <label className={problem?.field === "code" ? "field bad" : "field"}>
+        A 4-number code, so this phone isn't open to anyone
+        <input
+          value={ownCode}
+          onChange={(event) => setOwnCode(event.target.value)}
+          inputMode="numeric"
+          autoComplete="off"
+          aria-invalid={problem?.field === "code"}
+          aria-describedby={problem?.field === "code" ? "start-problem" : undefined}
+        />
+        {problem?.field === "code" ? (
+          <span className="field-error" id="start-problem">
+            {problem.message}
+          </span>
+        ) : null}
+      </label>
       <div className="gate-choices">
         <button className="primary" type="submit">
           Open my book
@@ -2450,14 +2471,17 @@ function Welcome({
 
 function SignIn({ crew, onSignIn, onBack }: { crew: CrewMember[]; onSignIn: (id: string) => void; onBack?: () => void }) {
   const [chosen, setChosen] = useState("");
+  const [code, setCode] = useState("");
+  const [wrong, setWrong] = useState(false);
   const signIn = useRef(onSignIn);
   signIn.current = onSignIn;
+  const person = crew.find((member) => member.id === chosen);
 
   useEffect(() => {
-    if (!chosen) return;
+    if (!chosen || person?.passcode) return;
     const timer = window.setTimeout(() => signIn.current(chosen), 180);
     return () => window.clearTimeout(timer);
-  }, [chosen]);
+  }, [chosen, person?.passcode]);
 
   return (
     <section className="gate-screen">
@@ -2479,7 +2503,11 @@ function SignIn({ crew, onSignIn, onBack }: { crew: CrewMember[]; onSignIn: (id:
             type="button"
             aria-pressed={chosen === member.id}
             disabled={chosen !== "" && chosen !== member.id}
-            onClick={() => setChosen(member.id)}
+            onClick={() => {
+              setCode("");
+              setWrong(false);
+              setChosen(member.id);
+            }}
           >
             <span className="gate-avatar" aria-hidden="true">
               {member.name.trim().charAt(0).toUpperCase()}
@@ -2491,6 +2519,37 @@ function SignIn({ crew, onSignIn, onBack }: { crew: CrewMember[]; onSignIn: (id:
           </button>
         ))}
       </div>
+      {person?.passcode ? (
+        <form
+          className="gate-choices"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!passcodeMatches(person, code)) {
+              setWrong(true);
+              return;
+            }
+            onSignIn(person.id);
+          }}
+        >
+          <label className={wrong ? "field bad" : "field"}>
+            Your code
+            <input
+              value={code}
+              onChange={(event) => {
+                setWrong(false);
+                setCode(event.target.value);
+              }}
+              inputMode="numeric"
+              autoComplete="off"
+              aria-label="Your code"
+            />
+            {wrong ? <span className="field-error">That code doesn't match.</span> : null}
+          </label>
+          <button className="primary" type="submit">
+            Sign in
+          </button>
+        </form>
+      ) : null}
     </section>
   );
 }

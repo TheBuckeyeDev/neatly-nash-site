@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { openBook } from "./book.ts";
-import { assignedTo, CREW_HELPER, CREW_OWNER, helperVisits, shortName, visitText, workflow } from "./crew.ts";
+import { assignedTo, CREW_HELPER, CREW_OWNER, helperVisits, passcodeMatches, shortName, visitText, workflow } from "./crew.ts";
 
 function memory() {
   const saved = new Map<string, string>();
@@ -105,6 +105,23 @@ test("a helper's visits carry no price, phone, or last name, and the text says o
   assert.match(text, /Open Neatly OS to see it and mark it done/);
   assert.doesNotMatch(text, /Sortlight/);
   assert.equal(/\$|\d{3}-\d{4}/.test(text), false);
+});
+
+test("a sign-in code is four numbers, and a name without one still opens on a tap", () => {
+  const store = memory();
+  const book = openBook(store);
+  book.startOwn({ businessName: "Tidy Nest", dayRateCents: 60000, code: "2468" });
+  const owner = book.load().crew.find((member) => member.role === "owner");
+  assert.ok(owner);
+  assert.equal(passcodeMatches(owner, "2468"), true);
+  assert.equal(passcodeMatches(owner, "0000"), false);
+  assert.equal(passcodeMatches({}, ""), true);
+  assert.deepEqual(book.addHelper({ name: "Jo Park", code: "12" }), { error: "Use 4 numbers for the code." });
+  const added = book.addHelper({ name: "Jo Park", phone: "615-555-0199", code: "1357" });
+  assert.equal("member" in added && added.member.passcode, "1357");
+  const stored = openBook(store).load().crew.find((member) => member.name === "Jo Park");
+  assert.equal(stored?.passcode, "1357");
+  assert.equal(visitText({ name: "Jo Park" }, { client: "Sam R.", town: "Franklin", rooms: ["Pantry"] }, "Thu").includes("1357"), false);
 });
 
 test("short names keep the first name and an initial", () => {

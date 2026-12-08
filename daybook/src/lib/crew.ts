@@ -13,6 +13,8 @@ export type CrewMember = {
   role: CrewRole;
   /** Where the visit text goes. Never shown to clients. */
   phone?: string;
+  /** Four numbers. When set, tapping the name is not enough to sign in. */
+  passcode?: string;
 };
 
 export const MAX_CREW = 8;
@@ -31,7 +33,8 @@ export function cleanCrew(value: unknown): CrewMember[] {
     const role = body.role === "helper" ? "helper" : body.role === "owner" ? "owner" : "";
     if (!id || name === "" || role === "") continue;
     const phone = typeof body.phone === "string" ? body.phone.trim().slice(0, 40) : "";
-    people.push(phone ? { id, name, role, phone } : { id, name, role });
+    const passcode = typeof body.passcode === "string" && /^\d{4}$/.test(body.passcode) ? body.passcode : "";
+    people.push({ id, name, role, ...(phone ? { phone } : {}), ...(passcode ? { passcode } : {}) });
   }
   return people.length > 0 ? people.slice(0, MAX_CREW) : defaultCrew();
 }
@@ -74,6 +77,12 @@ export type VisitJob = {
   rooms?: string[];
   checklist?: { spaceId: string; done: readonly string[] }[];
 };
+
+/** A name with no code signs in with the tap. A name with a code needs those four numbers. */
+export function passcodeMatches(member: { passcode?: string }, typed: string): boolean {
+  if (!member.passcode) return true;
+  return member.passcode === typed.trim();
+}
 
 /** "Sam Reyes" becomes "Sam R." so a text or a helper's screen carries no full name. */
 export function shortName(name: string): string {

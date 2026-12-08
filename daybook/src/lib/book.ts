@@ -196,18 +196,20 @@ export function openBook(memory: Memory = browserMemory()) {
       return read(memory);
     },
     /** Clears the sample and opens her own empty book, with her business name and day rate. */
-    startOwn(value: { businessName?: unknown; dayRateCents?: unknown }): Shelf | { error: "name" | "rate"; message: string } {
+    startOwn(value: { businessName?: unknown; dayRateCents?: unknown; code?: unknown }): Shelf | { error: "name" | "rate" | "code"; message: string } {
       const businessName = cleanPerson(value.businessName, 80);
       if (businessName === "") return { error: "name", message: "Add your business name. Clients see it on estimates." };
       const rate = Number(value.dayRateCents);
       if (!Number.isInteger(rate) || rate < 5000 || rate > 1000000) {
         return { error: "rate", message: "Add a day rate between $50 and $10,000." };
       }
+      const code = typeof value.code === "string" ? value.code.trim() : "";
+      if (code !== "" && !/^\d{4}$/.test(code)) return { error: "code", message: "Use 4 numbers. It's how you sign in." };
       const fresh = emptyShelf();
       write(memory, {
         ...fresh,
         settings: { ...fresh.settings, businessName, dayRateCents: rate },
-        crew: [{ id: CREW_OWNER, name: "You", role: "owner" }],
+        crew: [{ id: CREW_OWNER, name: "You", role: "owner", ...(code ? { passcode: code } : {}) }],
         signedIn: CREW_OWNER,
         sample: false,
       });
@@ -638,17 +640,39 @@ export function openBook(memory: Memory = browserMemory()) {
       write(memory, shelf);
       return { request };
     },
-    addHelper(value: { name: unknown; phone?: unknown }): { member: CrewMember } | { error: string } {
+    addHelper(value: { name: unknown; phone?: unknown; code?: unknown }): { member: CrewMember } | { error: string } {
       const name = cleanPerson(value.name, 80);
       if (name === "") return { error: "Add their name." };
       const phone = cleanPerson(value.phone, 40);
       if (phone !== "" && phone.replace(/\D/g, "").length < 7) return { error: "That phone number looks short." };
+      const code = typeof value.code === "string" ? value.code.trim() : "";
+      if (code !== "" && !/^\d{4}$/.test(code)) return { error: "Use 4 numbers for the code." };
       const shelf = read(memory);
       if (shelf.crew.length >= MAX_CREW) return { error: `The book holds ${MAX_CREW} people.` };
       const same = shelf.crew.find((member) => member.name.toLowerCase() === name.toLowerCase());
       if (same) return { error: `${same.name} is already on the crew.` };
-      const member: CrewMember = phone ? { id: crypto.randomUUID(), name, role: "helper", phone } : { id: crypto.randomUUID(), name, role: "helper" };
+      const member: CrewMember = {
+        id: crypto.randomUUID(),
+        name,
+        role: "helper",
+        ...(phone ? { phone } : {}),
+        ...(code ? { passcode: code } : {}),
+      };
       shelf.crew = [...shelf.crew, member];
+      write(memory, shelf);
+      return { member };
+    },
+    setPasscode(memberId: string, code: string): { member: CrewMember } | { error: string } {
+      const trimmed = code.trim();
+      if (trimmed !== "" && !/^\d{4}$/.test(trimmed)) return { error: "Use 4 numbers for the code." };
+      const shelf = read(memory);
+      const index = shelf.crew.findIndex((member) => member.id === memberId);
+      const existing = shelf.crew[index];
+      if (!existing) return { error: "That person isn't on the crew." };
+      const member: CrewMember = { ...existing };
+      if (trimmed) member.passcode = trimmed;
+      else delete member.passcode;
+      shelf.crew[index] = member;
       write(memory, shelf);
       return { member };
     },
