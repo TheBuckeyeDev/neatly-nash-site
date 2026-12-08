@@ -27,6 +27,7 @@ import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } fr
 import { cleanClock, clocksInOrder } from "./when";
 import { cleanRequests, newRequest, type Request, type RequestStatus } from "./capture";
 import { FIRST_INVOICE, numberInvoices } from "./invoice";
+import { cleanChecklist, type SpaceCheck } from "./install";
 import { cleanPlan, type SpacePlan } from "./plan";
 
 const STORAGE_KEY = "neatly-nash-daybook";
@@ -55,6 +56,10 @@ export type SavedJob = {
   visit?: Visit;
   /** Groups, labels, and bins for each space. */
   plan?: SpacePlan[];
+  /** Install-day checks, one row per space. */
+  checklist?: SpaceCheck[];
+  /** When the first install check was tapped, so "how long" can come from the clock. */
+  startedAt?: string | null;
   clientId?: string;
   onCalendar?: boolean;
   paidOn?: string | null;
@@ -430,6 +435,8 @@ export function openBook(memory: Memory = browserMemory()) {
       if (depositOn && typeof depositOn === "object") return depositOn;
       const sentAt = record.sentAt === undefined ? existing.sentAt ?? null : cleanStamp(record.sentAt);
       const nudgedAt = record.nudgedAt === undefined ? existing.nudgedAt ?? null : cleanStamp(record.nudgedAt);
+      const checklist = record.checklist === undefined ? existing.checklist : cleanChecklist(record.checklist);
+      const startedAt = record.startedAt === undefined ? existing.startedAt ?? null : cleanStamp(record.startedAt);
       const job: SavedJob = {
         ...existing,
         clientName,
@@ -447,6 +454,8 @@ export function openBook(memory: Memory = browserMemory()) {
         depositOn,
         sentAt,
         nudgedAt,
+        checklist,
+        startedAt,
       };
       shelf.jobs[index] = job;
       const linked = upsertPerson(shelf.clients, {
@@ -804,8 +813,11 @@ function normalizeJob(job: SavedJob): SavedJob {
   const run = cleanRun(job.run);
   const invoiceNo = typeof job.invoiceNo === "number" && Number.isInteger(job.invoiceNo) && job.invoiceNo > 0 ? job.invoiceNo : null;
   const plan = cleanPlan(job.plan);
-  const rest: SavedJob = { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt, run, invoiceNo, plan };
+  const checklist = cleanChecklist(job.checklist);
+  const startedAt = cleanStamp(job.startedAt);
+  const rest: SavedJob = { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt, run, invoiceNo, plan, checklist, startedAt };
   if (!plan) delete rest.plan;
+  if (!checklist) delete rest.checklist;
   if (!visit) delete rest.visit;
   if (!visit && !clientId) delete rest.clientId;
   if (!run) delete rest.run;

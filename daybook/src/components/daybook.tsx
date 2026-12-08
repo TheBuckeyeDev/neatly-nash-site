@@ -30,6 +30,8 @@ import { InvoiceScreen, MonthScreen, PostsScreen, ReviewsScreen, ThreadScreen } 
 import { LedgerScreen } from "./ledger";
 import { TeamScreen } from "./team";
 import { PlanPanel } from "./plan";
+import { InstallList } from "./checklist";
+import { elapsedDays, type SpaceCheck } from "../lib/install";
 import { HelperScreen, visitWhen as helperWhen } from "./helper";
 import { EstimateScreen } from "./estimate";
 import { BankRow } from "./bank";
@@ -143,6 +145,8 @@ type Job = {
   nudgedAt?: string | null;
   nudge?: boolean;
   run?: ProductRun;
+  checklist?: SpaceCheck[];
+  startedAt?: string | null;
 };
 
 type QuoteSteps = {
@@ -847,7 +851,9 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   function askHowLong(job: Job) {
-    setHowLong({ job, days: typeof job.actualDays === "number" ? job.actualDays : bookedDays(job, settings.hoursPerDay) });
+    const clock = job.startedAt ? elapsedDays(job.startedAt, new Date().toISOString(), settings?.hoursPerDay ?? 8) : null;
+    const days = typeof job.actualDays === "number" ? job.actualDays : clock ?? bookedDays(job, settings?.hoursPerDay ?? 8);
+    setHowLong({ job, days });
   }
 
   function saveHowLong() {
@@ -1709,6 +1715,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
               onDone={(job) => setAfterDone({ jobId: job.id, tab, desk, offer: true, naming: false })}
               connections={connections}
               settings={rates}
+              crew={crew}
               onRunSaved={refreshBook}
               onOpenConnections={openConnections}
               onImported={() => {
@@ -3567,11 +3574,13 @@ function JobsPanel({
   onDone,
   settings,
   onRunSaved,
+  crew,
 }: {
   jobs: Job[];
   setJobs: Dispatch<SetStateAction<Job[]>>;
   connections: Connections;
   settings: Settings;
+  crew: { id: string; name: string }[];
   onRunSaved: () => void;
   onUsePace: (factor: number) => void;
   onImported: () => void;
@@ -3757,6 +3766,15 @@ function JobsPanel({
                   </ol>
                 ) : null}
                 {job.calendarNote ? <p className="note">{job.calendarNote}</p> : null}
+                <InstallList
+                  status={job.status}
+                  spaceIds={job.visit?.spaceIds ?? []}
+                  checklist={job.checklist}
+                  startedAt={job.startedAt}
+                  assigneeId={job.assigneeId}
+                  crew={crew}
+                  onChange={(body) => void patch(job.id, body)}
+                />
                 <PlanPanel job={job} settings={settings} onSaved={onRunSaved} />
                 <ProductRunPanel job={job} settings={settings} today={localToday()} onSaved={onRunSaved} />
                 <div className="row-actions">
