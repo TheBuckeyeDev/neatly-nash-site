@@ -771,6 +771,9 @@ label.file-btn input { display: none; }
 .connect h3 { margin: 0 0 8px; font-size: 1.2rem; font-weight: 500; }
 .connect p { margin: 0 0 12px; color: var(--muted); }
 .connect .chips { margin-bottom: 12px; }
+.connect .account-row { margin-bottom: 12px; }
+.connect .account-row p { margin-bottom: 8px; }
+.connect .account-row .secondary { margin-top: 8px; }
 .shops { list-style: none; margin: 12px 0 0; padding: 0; }
 .shops li {
   display: flex;
