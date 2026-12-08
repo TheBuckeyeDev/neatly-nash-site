@@ -23,6 +23,8 @@ export function HomeScreen({
   requests = [],
   onCapture,
   onDraft,
+  answer = null,
+  onUndo,
 }: {
   jobs: HomeJob[];
   clients: Person[];
@@ -40,6 +42,8 @@ export function HomeScreen({
   requests?: Request[];
   onCapture?: () => void;
   onDraft?: (requestId: string, step: "start" | "text" | "drop" | { tie: string }) => void;
+  answer?: Reply | null;
+  onUndo?: () => void;
 }) {
   const desk: HomeCommand = commandCenter(jobs, clients, today, feed, messages, requests, business);
   const empty = jobs.length === 0 && clients.length === 0 && requests.length === 0;
@@ -90,6 +94,7 @@ export function HomeScreen({
         </div>
       )}
 
+      {answer ? <Answer answer={answer} onUndo={onUndo} /> : null}
       {desk.next ? (
         <article className="home-next">
           <p className="step-label">Next</p>
@@ -189,5 +194,21 @@ function Rows({
         </div>
       )}
     </div>
+  );
+}
+
+export type Reply = { text: string; undo?: () => void; key: number };
+
+/** The answer to a tap, shown where she tapped, with Undo when the tap changed the book. */
+export function Answer({ answer, onUndo }: { answer: Reply; onUndo?: () => void }) {
+  return (
+    <p className="answer-line" role="status" key={answer.key}>
+      <span>{answer.text}</span>
+      {answer.undo && onUndo ? (
+        <button className="text-btn" type="button" onClick={onUndo}>
+          Undo
+        </button>
+      ) : null}
+    </p>
   );
 }

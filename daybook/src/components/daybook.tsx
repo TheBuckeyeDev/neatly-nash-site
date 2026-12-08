@@ -42,7 +42,7 @@ import type { ProductRun } from "../lib/run";
 import { DEMO_SAM } from "../lib/sample";
 import { pipeline, type PipelineStage } from "../lib/pipeline";
 import { deskPosts } from "../lib/posts";
-import { HomeScreen } from "./home";
+import { Answer, HomeScreen } from "./home";
 import { TuneUpCard } from "./tuneup";
 import { clientBusinessName, icsForQuote, mailtoQuote, smsHello, smsQuote, textOnPhone, type Handoff } from "../lib/handoff";
 import { CaptureScreen, DraftCard, type CaptureSave } from "./capture";
@@ -237,6 +237,8 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [requests, setRequests] = useState<Request[]>([]);
   const [captureFor, setCaptureFor] = useState<string | null>(null);
   const [pricingRequest, setPricingRequest] = useState<Request | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<{ text: string; undo?: () => void; key: number } | null>(null);
   const [helperDone, setHelperDone] = useState<string | null>(null);
   const [passed, setPassed] = useState<{ jobId: string; memberId: string; from: string | null } | null>(null);
   const [signedIn, setSignedIn] = useState<string | null>(null);
@@ -266,6 +268,12 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [photosFor, setPhotosFor] = useState<Record<string, string[]>>({});
   const holdSuggestion = useRef(false);
   const spaceKey = `${draft.service}|${draft.spaceIds.join(",")}|${draft.rooms}`;
+
+  useEffect(() => {
+    if (!answer) return;
+    const timer = window.setTimeout(() => setAnswer(null), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [answer]);
 
   useEffect(() => {
     if (savedMark !== "" && quoteMark(draft) !== savedMark) setBanner("");
@@ -557,8 +565,12 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     const saved = openBook().updateRequest(requestId, step === "drop" ? { status: "dropped" } : { clientId: step.tie });
     if (saved && "error" in saved) setBanner(saved.error);
     else if (step === "drop") {
-      openPhotos().drop(request.imageIds);
-      setBanner("Dismissed.");
+      const timer = window.setTimeout(() => void openPhotos().drop(request.imageIds), 12_000);
+      answerWith("Dismissed. The photos go in a few seconds.", () => {
+        window.clearTimeout(timer);
+        openBook().updateRequest(requestId, { status: request.status, clientId: request.clientId });
+        refreshBook();
+      });
     }
     refreshBook();
   }
@@ -609,6 +621,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   function pickSection(id: Section) {
     setTool(null);
     setBanner("");
+    setAnswer(null);
     if (id === "home") showHome();
     else if (id === "desk") {
       setTab("desk");
@@ -688,7 +701,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     }
     remember("estimate", job.clientName, `Deposit in, ${formatMoney(depositCents(job.totalCents))}.`, job.clientId ?? "", job.id);
     refreshBook();
-    setBanner(`The deposit from ${job.clientName} is in. Pick a day.`);
+    answerWith(`The deposit from ${job.clientName} is in. Pick a day.`, restore(job));
   }
 
   function recordBankMatch(match: DepositMatch) {
@@ -768,13 +781,43 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     else if (action === "pay") remember("invoice", job.clientName, `Paid ${formatMoney(job.totalCents)}.`, job.clientId ?? "", job.id);
     refreshBook();
     if (action === "done") {
-      setBanner(`${job.clientName} is done.`);
+      answerWith(`${job.clientName} is done. The invoice is open.`, restore(job));
       jobFinished(saved.job);
-    } else if (action === "pay") setBanner(`${job.clientName} paid.`);
+    } else if (action === "pay") answerWith(`${job.clientName} paid. It's off your Home.`, restore(job));
     else if (action === "calendar") {
-      setBanner(`The visit for ${job.clientName} is on the month.`);
+      answerWith(`The visit for ${job.clientName} is on the month.`, restore(job));
       setTool("calendar");
-    } else setBanner(`${job.clientName} is booked for ${spokenDate(saved.job.scheduledOn ?? when)}.`);
+    } else answerWith(`${job.clientName} is booked for ${spokenDate(saved.job.scheduledOn ?? when)}.`, restore(job));
+  }
+
+  /** What Undo puts back: the fields a step can change, as they were before the tap. */
+  function restore(job: Job): () => void {
+    const before = {
+      status: job.status,
+      scheduledOn: job.scheduledOn,
+      paidOn: job.paidOn ?? null,
+      depositOn: job.depositOn ?? null,
+      onCalendar: job.onCalendar === true,
+      assigneeId: job.assigneeId ?? null,
+    };
+    return () => {
+      openBook().updateJob(job.id, before);
+      setHowLong(null);
+      setAfterDone(null);
+      refreshBook();
+    };
+  }
+
+  function answerWith(text: string, undo?: () => void) {
+    setBanner("");
+    setAnswer({ text, undo, key: Date.now() });
+  }
+
+  function undoAnswer() {
+    const undo = answer?.undo;
+    if (!undo) return;
+    undo();
+    setAnswer({ text: "Undone. It's back the way it was.", key: Date.now() });
   }
 
   function jobFinished(job: Job) {
@@ -861,17 +904,12 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
       setBanner(saved.error);
       return;
     }
-    const sent = openBook().appendMessage({ clientId, name: person.name, kind: "text", who: "her", body });
-    if ("error" in sent) {
-      setBanner(sent.error);
-      return;
-    }
-    remember("text", person.name, body, person.id);
     refreshBook();
     setThreadFor(clientId);
-    setThreadDraft("");
+    setThreadDraft(body);
+    setSentTo(null);
     setTool("thread");
-    setBanner(`The text to ${person.name} is in the thread.`);
+    setBanner("");
   }
 
   function callClient(clientId: string) {
@@ -1254,6 +1292,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
       ) : null}
 
       {banner ? <p className="banner">{banner}</p> : null}
+      {answer && !(tool === null && tab === "home") ? <Answer answer={answer} onUndo={undoAnswer} /> : null}
       {howLong && afterDone && !afterDone.naming ? (
         <HowLong
           job={howLong.job}
@@ -1335,8 +1374,10 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
             remember("text", person.name, body, clientId);
             refreshBook();
             setThreadDraft("");
-            setBanner(`The text to ${person.name} is in the thread.`);
+            setSentTo(clientId);
+            setBanner("");
           }}
+          sentTo={sentTo}
           onCall={callClient}
           onLeave={(clientId, kind, body) => {
             const person = clients.find((item) => item.id === clientId);
@@ -1369,15 +1410,12 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
             const job = jobs.find((item) => item.id === jobId);
             if (!job) return;
             const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
-            if (person) {
-              openBook().appendMessage({ clientId: person.id, name: person.name, kind: "text", who: "her", body: text });
-              remember("invoice", person.name, text, person.id, jobId);
-              setThreadFor(person.id);
+            if (!person) {
+              setBanner("Add them as a client first.");
+              return;
             }
-            refreshBook();
-            setBanner(`The invoice for ${job.clientName} is in the thread.`);
-            setTool("thread");
-            setThreadDraft("");
+            remember("invoice", person.name, `Invoice ready for ${job.clientName}.`, person.id, jobId);
+            textClient(person.id, text);
           }}
           onPaid={(jobId) => {
             const job = jobs.find((item) => item.id === jobId);
@@ -1549,6 +1587,8 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
             lines: crew.length > 1 ? ["Everyone's work"] : [],
           }}
           onSwitch={() => signAs(null)}
+          answer={answer}
+          onUndo={undoAnswer}
           requests={requests}
           onCapture={() => openCapture(null)}
           onDraft={draftStep}

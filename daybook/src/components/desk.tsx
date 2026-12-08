@@ -117,6 +117,7 @@ export function ThreadScreen({
   onHome,
   onBack,
   onPhotos,
+  sentTo = null,
 }: {
   people: { id: string; name: string; phone: string }[];
   messages: ThreadMessage[];
@@ -135,6 +136,8 @@ export function ThreadScreen({
   onHome: () => void;
   onBack: () => void;
   onPhotos?: (clientId: string) => void;
+  /** The client whose text just went out, for the Sent line. */
+  sentTo?: string | null;
 }) {
   const person = people.find((item) => item.id === openId) ?? null;
   const thread = person ? threadFor(messages, person.id) : [];
@@ -190,14 +193,30 @@ export function ThreadScreen({
         onSubmit={(event) => {
           event.preventDefault();
           if (draft.trim() === "") return;
-          onSend(person.id, draft.trim());
+          const body = draft.trim();
+          onSend(person.id, body);
+          const link = textOnPhone(person.phone, body);
+          if (link) window.location.href = link;
         }}
       >
-        <input value={draft} onChange={(event) => onDraft(event.target.value)} placeholder="Write a text" aria-label="Write a text" />
+        <textarea
+          value={draft}
+          onChange={(event) => onDraft(event.target.value)}
+          placeholder="Write a text"
+          aria-label="Write a text"
+          rows={draft.length > 60 ? 4 : 2}
+        />
         <button className="primary" type="submit">
           Send
         </button>
       </form>
+      <p className="send-state" role="status">
+        {draft.trim() ? (
+          <span className="ready">Ready to send. Read it over, then tap Send.</span>
+        ) : sentTo === person.id ? (
+          <span className="sent">Sent to {person.name.split(" ")[0]}.</span>
+        ) : null}
+      </p>
       {calling ? (
         <form
           className="call-panel"
@@ -227,24 +246,11 @@ export function ThreadScreen({
           <a className="secondary" href={callUrl(person.phone) ?? undefined} onClick={() => onLeave?.(person.id, "call", `Called ${person.name} on the phone.`)}>
             Call on the phone
           </a>
-          <a
-            className="secondary"
-            href={
-              textOnPhone(
-                person.phone,
-                draft.trim() || helloText(person.name, businessName),
-              ) ?? undefined
-            }
-            onClick={() =>
-              onLeave?.(
-                person.id,
-                "text",
-                draft.trim() || helloText(person.name, businessName),
-              )
-            }
-          >
-            Text on the phone
-          </a>
+          {draft.trim() ? null : (
+            <button className="secondary" type="button" onClick={() => onDraft(helloText(person.name, businessName))}>
+              Start a hello
+            </button>
+          )}
         </div>
       ) : null}
     </section>

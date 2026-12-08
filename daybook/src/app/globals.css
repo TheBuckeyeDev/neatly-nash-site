@@ -1202,3 +1202,62 @@ label.file-btn.primary { background: var(--bark); border-color: var(--bark); col
 .helper-add { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 16px; }
 .helper-add .field { display: flex; flex-direction: column; gap: 4px; }
 .helper-add .field.bad input { border-color: var(--danger); }
+
+/* Every tap answers back. Motion is short and stops entirely under reduced motion. */
+button, a.primary, a.secondary, .book-row, .home-tile, .photo-start {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 80ms ease-out, background-color 120ms ease-out, box-shadow 120ms ease-out, border-color 120ms ease-out;
+}
+.primary:active { transform: scale(0.98); background: #4f3418; }
+.secondary:active, .book-row:active, .home-tile:active, .photo-start:active {
+  transform: scale(0.98);
+  background: var(--paper);
+  border-color: var(--bark);
+}
+.text-btn:active { opacity: 0.6; }
+.answer-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 16px;
+  background: var(--green-soft);
+  color: var(--ink);
+  animation: answer-in 160ms ease-out;
+}
+.answer-line .text-btn { margin: 0; font-weight: 500; }
+.send-state { min-height: 1.5em; margin: 8px 0 0; font-size: 0.8rem; }
+.send-state .ready { color: var(--tan-eyebrow); }
+.send-state .sent { color: var(--ink); }
+.send-state .sent::before { content: "✓ "; }
+.intake textarea {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+.app > section, .app > form, .app > .desk, .app > article {
+  animation: screen-in 180ms ease-out;
+}
+@keyframes screen-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes answer-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .primary:active, .secondary:active, .book-row:active, .home-tile:active, .photo-start:active { transform: none; }
+}
