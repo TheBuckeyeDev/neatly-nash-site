@@ -22,6 +22,9 @@ import {
   setItemQty,
   setSpent,
   spentCents,
+  returnedCents as returnedTotal,
+  setBins,
+  setReturned,
 } from "./run.ts";
 
 function memory() {
@@ -267,4 +270,28 @@ test("a run read off the shelf drops what doesn't belong", () => {
   assert.equal(run.sentOn, null);
   assert.equal(run.approvedOn, null);
   assert.equal(run.expenseId, null);
+});
+
+test("returning what the job didn't use comes off what she spent and what the client pays", () => {
+  const settings = { ...DEFAULT_SETTINGS, binMarkupBps: 0 };
+  const start = runFromMaterials([{ id: "bin-medium", label: "Medium open bin", qty: 6, unitCostCents: 1200 }], 0, 0, 7200);
+  const bought = markBought(start, 0, true);
+  assert.equal(spentCents(bought), 7200);
+  const back = setReturned(bought, 0, 2400);
+  assert.equal(spentCents(back), 4800);
+  assert.equal(returnedTotal(back), 2400);
+  assert.equal(billedCents(back), 4800);
+  assert.equal(setReturned(bought, 0, 999999).items[0]?.returnedCents, 7200);
+  assert.equal(setReturned(start, 0, 100), start);
+  assert.equal(cleanRun(back)?.items[0]?.returnedCents, 2400);
+  assert.ok(settings);
+});
+
+test("the plan's bins set the list's counts until she starts buying", () => {
+  const start = runFromMaterials([{ id: "bin-medium", label: "Medium open bin", qty: 2, unitCostCents: 1200 }], 0, 0, 2400);
+  const planned = setBins(start, { "bin-medium": 5, "bin-large": 1 }, DEFAULT_SETTINGS);
+  assert.equal(planned.items.find((item) => item.id === "bin-medium")?.qty, 5);
+  assert.equal(planned.items.find((item) => item.id === "bin-large")?.qty, 1);
+  const buying = markBought(planned, 0, true);
+  assert.equal(setBins(buying, { "bin-medium": 1 }, DEFAULT_SETTINGS), buying);
 });

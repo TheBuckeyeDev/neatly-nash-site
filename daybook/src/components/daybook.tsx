@@ -29,6 +29,7 @@ import type { HomeNext } from "../lib/home";
 import { InvoiceScreen, MonthScreen, PostsScreen, ReviewsScreen, ThreadScreen } from "./desk";
 import { LedgerScreen } from "./ledger";
 import { TeamScreen } from "./team";
+import { PlanPanel } from "./plan";
 import { HelperScreen, visitWhen as helperWhen } from "./helper";
 import { EstimateScreen } from "./estimate";
 import { BankRow } from "./bank";
@@ -3737,6 +3738,7 @@ function JobsPanel({
                   </ol>
                 ) : null}
                 {job.calendarNote ? <p className="note">{job.calendarNote}</p> : null}
+                <PlanPanel job={job} settings={settings} onSaved={onRunSaved} />
                 <ProductRunPanel job={job} settings={settings} today={localToday()} onSaved={onRunSaved} />
                 <div className="row-actions">
                   <button

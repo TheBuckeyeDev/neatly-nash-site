@@ -1261,3 +1261,30 @@ button, a.primary, a.secondary, .book-row, .home-tile, .photo-start {
   }
   .primary:active, .secondary:active, .book-row:active, .home-tile:active, .photo-start:active { transform: none; }
 }
+
+.plan-space { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.plan-group { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.plan-name input { width: 100%; font-size: 1rem; font-weight: 500; }
+.plan-label { display: flex; align-items: baseline; gap: 8px; font-size: 0.8rem; color: var(--muted); }
+.plan-label input { flex: 1; min-width: 0; font-size: 1rem; }
+.plan-bin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.plan-bin select { min-height: 44px; }
+.chip-toggle {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.chip-toggle[aria-pressed="true"] { background: var(--green-soft); border-color: var(--sage-deep); }
+.plan-add { display: flex; gap: 8px; }
+.plan-add input { flex: 1; min-width: 0; }
+.label-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; padding: 0; list-style: none; }
+.label-list li { padding: 4px 12px; border: 1px solid var(--tan); border-radius: 999px; font-size: 0.8rem; }
+.product-lines { margin: 8px 0; padding-left: 16px; }
+.product-lines li { margin: 4px 0; }
+.run-return { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 8px 0; }
+.run-return input { width: 96px; text-align: right; }

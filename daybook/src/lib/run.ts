@@ -24,6 +24,8 @@ export type RunItem = {
   bought: boolean;
   /** What the receipt said, at her cost. Null until she enters it, then the estimate stands in. */
   spentCents: number | null;
+  /** What came back from returning what the job didn't use, at her cost. */
+  returnedCents?: number;
 };
 
 export type ProductRun = {
@@ -118,7 +120,49 @@ export function itemCost(item: RunItem): number {
 
 export function itemSpent(item: RunItem): number {
   if (!item.bought) return 0;
+  return Math.max(0, (item.spentCents ?? itemCost(item)) - (item.returnedCents ?? 0));
+}
+
+/** What she paid before any return, for the receipt line. */
+export function itemPaid(item: RunItem): number {
+  if (!item.bought) return 0;
   return item.spentCents ?? itemCost(item);
+}
+
+/** She returned what the job didn't use. The refund comes off what the client pays for materials. */
+export function setReturned(run: ProductRun, index: number, cents: number): ProductRun {
+  const item = run.items[index];
+  if (!item || !item.bought || !Number.isInteger(cents) || cents < 0) return run;
+  const returned = Math.min(cents, item.spentCents ?? itemCost(item));
+  return {
+    ...run,
+    items: run.items.map((line, i) => {
+      if (i !== index) return line;
+      const next: RunItem = { ...line, returnedCents: returned };
+      if (returned === 0) delete next.returnedCents;
+      return next;
+    }),
+  };
+}
+
+export function returnedCents(run: ProductRun): number {
+  return run.items.reduce((sum, item) => sum + (item.bought ? Math.min(item.returnedCents ?? 0, itemPaid(item)) : 0), 0);
+}
+
+/** Bin counts from the plan, written onto a list she hasn't bought from yet. */
+export function setBins(run: ProductRun, counts: Record<string, number>, settings: Settings): ProductRun {
+  if (run.items.some((item) => item.bought)) return run;
+  let next = run;
+  for (const [id, qty] of Object.entries(counts)) {
+    const index = next.items.findIndex((item) => item.id === id);
+    if (index >= 0) next = setItemQty(next, index, qty);
+    else if (qty > 0) {
+      next = addItem(next, id, settings);
+      const added = next.items.findIndex((item) => item.id === id);
+      if (added >= 0) next = setItemQty(next, added, qty);
+    }
+  }
+  return next;
 }
 
 function withMarkup(cents: number, bps: number): number {
@@ -268,6 +312,9 @@ export function cleanRun(value: unknown): ProductRun | undefined {
       spentCents:
         bought && item.spentCents !== null && Number.isInteger(spent) && spent >= 0 && spent <= 100000 * 99 ? spent : null,
     });
+    const returned = Number(item.returnedCents);
+    const last = items[items.length - 1];
+    if (last && bought && Number.isInteger(returned) && returned > 0 && returned <= 100000 * 99) last.returnedCents = returned;
   }
   const sentOn = typeof body.sentOn === "string" && DAY.test(body.sentOn) ? body.sentOn : null;
   return {

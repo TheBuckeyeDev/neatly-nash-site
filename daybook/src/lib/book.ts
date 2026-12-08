@@ -27,6 +27,7 @@ import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } fr
 import { cleanClock, clocksInOrder } from "./when";
 import { cleanRequests, newRequest, type Request, type RequestStatus } from "./capture";
 import { FIRST_INVOICE, numberInvoices } from "./invoice";
+import { cleanPlan, type SpacePlan } from "./plan";
 
 const STORAGE_KEY = "neatly-nash-daybook";
 
@@ -52,6 +53,8 @@ export type SavedJob = {
   laborDays?: number;
   actualDays?: number | null;
   visit?: Visit;
+  /** Groups, labels, and bins for each space. */
+  plan?: SpacePlan[];
   clientId?: string;
   onCalendar?: boolean;
   paidOn?: string | null;
@@ -371,6 +374,7 @@ export function openBook(memory: Memory = browserMemory()) {
         paidOn: previous?.paidOn ?? null,
         depositOn: previous?.depositOn ?? null,
         invoiceNo: previous?.invoiceNo ?? null,
+        ...(previous?.plan ? { plan: previous.plan } : {}),
         visit: {
           service: input.service,
           spaceIds: input.spaceIds,
@@ -507,6 +511,19 @@ export function openBook(memory: Memory = browserMemory()) {
       shelf.jobs = next;
       write(memory, shelf);
       return true;
+    },
+    savePlan(id: string, value: unknown): { job: SavedJob } | { error: string } | null {
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+      const plan = cleanPlan(value);
+      if (!plan) return { error: "That plan didn't save." };
+      const shelf = read(memory);
+      const index = shelf.jobs.findIndex((job) => job.id === id);
+      const existing = shelf.jobs[index];
+      if (!existing) return null;
+      const job: SavedJob = { ...existing, plan };
+      shelf.jobs[index] = job;
+      write(memory, shelf);
+      return { job };
     },
     saveRun(id: string, value: unknown, today: string): { job: SavedJob } | { error: string } | null {
       if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
@@ -786,7 +803,9 @@ function normalizeJob(job: SavedJob): SavedJob {
   const nudgedAt = cleanStamp(job.nudgedAt);
   const run = cleanRun(job.run);
   const invoiceNo = typeof job.invoiceNo === "number" && Number.isInteger(job.invoiceNo) && job.invoiceNo > 0 ? job.invoiceNo : null;
-  const rest: SavedJob = { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt, run, invoiceNo };
+  const plan = cleanPlan(job.plan);
+  const rest: SavedJob = { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt, run, invoiceNo, plan };
+  if (!plan) delete rest.plan;
   if (!visit) delete rest.visit;
   if (!visit && !clientId) delete rest.clientId;
   if (!run) delete rest.run;
