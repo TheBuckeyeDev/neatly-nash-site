@@ -92,6 +92,14 @@ test("Today, Clients, and Business use the same section break", () => {
   const business = between(screen, "function BusinessHub", "function JobsPanel");
   assert.match(business, /className="today banded"/);
   ownBands(business, ["Visits", "Money", "In touch", "How you work"]);
+  const howYouWork = business.slice(business.indexOf("How you work"));
+  assert.match(howYouWork, /onClick=\{onConnections\}[\s\S]*<h3>Connections<\/h3>/);
+  assert.match(screen, /onConnections=\{openConnections\}/);
+
+  const jobs = between(screen, "function JobsPanel", "function ToolLinks");
+  assert.match(jobs, /onOpenConnections=\{onOpenConnections\}/);
+  const links = between(screen, "function ToolLinks", "function BookPicture");
+  assert.match(links, /onClick=\{onOpenConnections\}/);
 });
 
 test("Home keeps New from photos, the money line, Next, This week, and Waiting on them apart", () => {
