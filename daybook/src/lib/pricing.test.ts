@@ -192,6 +192,21 @@ test("a saved quote keeps Donate when it is read back", () => {
   assert.equal("donate" in plain, false);
 });
 
+test("color order adds a quarter day, and two organizers double the days", () => {
+  const plain = quote({});
+  const color = quote({ colorOrder: true });
+  const pair = quote({ organizers: 2 });
+  assert.equal(color.laborDays, plain.laborDays + 0.25);
+  assert.ok(color.lines.some((line) => line.label === "Color order"));
+  assert.equal(pair.laborDays, plain.laborDays * 2);
+  assert.ok(pair.lines.some((line) => line.label === "Crew"));
+  const read = parseQuoteInput({ ...input({ colorOrder: true, organizers: 2 }) });
+  assert.ok(!("error" in read));
+  if ("error" in read) return;
+  assert.equal(read.colorOrder, true);
+  assert.equal(read.organizers, 2);
+});
+
 test("the pace of finished jobs is actual days over quoted days", () => {
   assert.equal(paceFromJobs([{ laborDays: 1, actualDays: 1.5 }]), 1.5);
   assert.equal(paceFromJobs([{ laborDays: 1, actualDays: null }]), null);

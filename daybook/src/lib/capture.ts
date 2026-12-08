@@ -159,7 +159,7 @@ export function draftRange(
  * The most likely number is the one she says out loud.
  */
 export function spaceRanges(
-  visit: { service: string; spaceIds: readonly string[]; rooms: number; condition: string; donate?: boolean },
+  visit: { service: string; spaceIds: readonly string[]; rooms: number; condition: string; donate?: boolean; colorOrder?: boolean; organizers?: number },
   settings: Settings,
   jobs: readonly PacedJob[] = [],
 ): string[] {
@@ -187,6 +187,8 @@ export function spaceRanges(
         ownedCreditCents: 0,
         town: "",
         ...(visit.donate ? { donate: true } : {}),
+        ...(visit.colorOrder ? { colorOrder: true } : {}),
+        ...(visit.organizers && visit.organizers > 1 ? { organizers: visit.organizers } : {}),
       };
       return priceQuote(input, settings, paceFor(input, jobs));
     };

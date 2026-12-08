@@ -104,6 +104,9 @@ export const DORM_CAP_DAYS = 1.5;
 /** The least the edit adds: a quarter day to decide what goes and get it out the door. */
 export const DONATE_DAYS = 0.25;
 
+/** Color order adds a quarter day. It's optional, and off until she turns it on. */
+export const COLOR_ORDER_DAYS = 0.25;
+
 /** The edit's share of the room's days. A fuller room has more to let go of. */
 export const EDIT_SHARE: Record<ConditionId, number> = { "kept-up": 0.1, typical: 0.2, "no-system": 0.3, packed: 0.4 };
 
@@ -163,6 +166,10 @@ export type QuoteInput = {
   ownedCreditCents: number;
   town: string;
   donate?: boolean;
+  /** Line things up by color inside the groups. Adds a little time. */
+  colorOrder?: boolean;
+  /** When more than one, the price is organizers times the days. One is the day rate as usual. */
+  organizers?: number;
 };
 
 export type QuoteLine = {
@@ -238,6 +245,15 @@ export function priceQuote(input: QuoteInput, settings: Settings, measured: Kind
     const edit = editDays(base.days, condition.id);
     worked += edit;
     lines.push({ label: "Edit", detail: `+${formatDays(edit)} to decide what goes and get it out. More when it's full.` });
+  }
+  const organizers = input.organizers && input.organizers > 1 ? Math.min(8, Math.round(input.organizers)) : 1;
+  if (organizers > 1) {
+    worked *= organizers;
+    lines.push({ label: "Crew", detail: `${organizers} organizers, so the days are counted once each.` });
+  }
+  if (input.colorOrder === true) {
+    worked += COLOR_ORDER_DAYS;
+    lines.push({ label: "Color order", detail: `+${formatDays(COLOR_ORDER_DAYS)} to line things up by color.` });
   }
 
   const pace = clampPace(measured ? measured.factor : settings.measuredFactor);
@@ -540,7 +556,7 @@ export function paceFromJobs(jobs: readonly { laborDays?: number; actualDays?: n
 /** A kind of work starts pricing from its own finished jobs once there are this many. */
 export const PACE_AFTER_JOBS = 3;
 
-export type VisitShape = Pick<QuoteInput, "service" | "spaceIds" | "rooms" | "condition" | "donate">;
+export type VisitShape = Pick<QuoteInput, "service" | "spaceIds" | "rooms" | "condition" | "donate" | "colorOrder" | "organizers">;
 
 export type PacedJob = { visit?: VisitShape; actualDays?: number | null };
 
@@ -606,7 +622,10 @@ export function firstGuessDays(visit: VisitShape): number | null {
   if (!condition) return null;
   const base = baseDays(visit);
   if ("error" in base) return null;
-  return base.days * conditionFactor(visit.service, condition) + (visit.donate === true ? editDays(base.days, condition.id) : 0);
+  let days = base.days * conditionFactor(visit.service, condition) + (visit.donate === true ? editDays(base.days, condition.id) : 0);
+  if (visit.organizers && visit.organizers > 1) days *= Math.min(8, Math.round(visit.organizers));
+  if (visit.colorOrder === true) days += COLOR_ORDER_DAYS;
+  return days;
 }
 
 /** Every kind of work with a finished job, including kinds still short of `PACE_AFTER_JOBS`. */
@@ -740,6 +759,9 @@ export function parseQuoteInput(value: unknown): QuoteInput | { error: string } 
     town: typeof body.town === "string" ? body.town.trim().slice(0, 80) : "",
   };
   if (body.donate === true) parsed.donate = true;
+  if (body.colorOrder === true) parsed.colorOrder = true;
+  const organizers = Number(body.organizers);
+  if (Number.isInteger(organizers) && organizers > 1 && organizers <= 8) parsed.organizers = organizers;
   return parsed;
 }
 

@@ -169,6 +169,8 @@ type Draft = {
   materials: MaterialLine[];
   ownedCreditCents: number;
   tasks?: KeptTask[];
+  colorOrder?: boolean;
+  organizers?: number;
 };
 
 function roomNames(job: { visit?: { spaceIds: SpaceId[] } }): string[] {
@@ -2791,6 +2793,29 @@ function QuotePanel({
             ))}
           </div>
           <p className="note-line">{editLine(priced.ok ? priced.quote : null, draft.tasks.includes("donate"))}</p>
+          <div className="chips">
+            <button type="button" aria-pressed={draft.colorOrder === true} onClick={() => setDraft((current) => ({ ...current, colorOrder: !current.colorOrder }))}>
+              Color order
+            </button>
+            {(draft.organizers ?? 1) > 1 ? (
+              <span className="stepper">
+                <button type="button" aria-label="One fewer organizer" onClick={() => setDraft((current) => ({ ...current, organizers: Math.max(1, (current.organizers ?? 2) - 1) }))}>
+                  −
+                </button>
+                <strong>{draft.organizers} organizers</strong>
+                <button type="button" aria-label="One more organizer" onClick={() => setDraft((current) => ({ ...current, organizers: Math.min(8, (current.organizers ?? 1) + 1) }))}>
+                  +
+                </button>
+              </span>
+            ) : (
+              <button type="button" onClick={() => setDraft((current) => ({ ...current, organizers: 2 }))}>
+                Price by headcount
+              </button>
+            )}
+          </div>
+          <p className="note-line">
+            Color order adds a quarter day. Headcount prices one day rate per organizer. One organizer is the day rate as usual.
+          </p>
           {priced.ok ? (
             daysLine(priced.quote, rates).map((line) => (
               <p className="note-line" key={line}>
@@ -4412,6 +4437,8 @@ function toInput(draft: Draft): QuoteInput {
     ownedCreditCents: draft.ownedCreditCents,
     town: draft.town,
     ...(draft.tasks?.includes("donate") ? { donate: true } : {}),
+    ...(draft.colorOrder ? { colorOrder: true } : {}),
+    ...(draft.organizers && draft.organizers > 1 ? { organizers: draft.organizers } : {}),
   };
 }
 

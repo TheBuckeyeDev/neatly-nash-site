@@ -97,7 +97,17 @@ export function PlanPanel({
       <summary>Groups, labels, and bins</summary>
       {plans.map((plan, spaceIndex) => (
         <div className="plan-space" key={plan.spaceId}>
-          <p className="step-label">{spaceName(plan.spaceId)}</p>
+          <div className="install-head">
+            <p className="step-label">{spaceName(plan.spaceId)}</p>
+            <button
+              className="chip-toggle"
+              type="button"
+              aria-pressed={plan.colorOrder === true}
+              onClick={() => save(plans.map((item, i) => (i === spaceIndex ? { ...item, colorOrder: !item.colorOrder } : item)))}
+            >
+              Color order
+            </button>
+          </div>
           {plan.groups.length === 0 ? <p className="note-line">No groups yet. Add the first thing that will live here.</p> : null}
           {plan.groups.map((group, groupIndex) => (
             <div className="plan-group" key={`${plan.spaceId}-${groupIndex}`}>

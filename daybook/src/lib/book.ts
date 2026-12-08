@@ -77,6 +77,8 @@ export type Visit = {
   rooms: number;
   condition: ConditionId;
   donate?: boolean;
+  colorOrder?: boolean;
+  organizers?: number;
 };
 
 export type FeedKind = "booking" | "text" | "call" | "estimate" | "invoice" | "review";
@@ -386,6 +388,8 @@ export function openBook(memory: Memory = browserMemory()) {
           rooms: input.rooms,
           condition: input.condition,
           ...(input.donate === true ? { donate: true } : {}),
+          ...(input.colorOrder === true ? { colorOrder: true } : {}),
+          ...(input.organizers && input.organizers > 1 ? { organizers: input.organizers } : {}),
         },
         run,
       };
@@ -877,7 +881,16 @@ function cleanVisit(value: unknown): Visit | undefined {
   if (!Array.isArray(body.spaceIds) || !body.spaceIds.every((id) => typeof id === "string" && isSpaceId(id))) {
     return undefined;
   }
-  return { service, condition, rooms, spaceIds: body.spaceIds, ...(body.donate === true ? { donate: true } : {}) };
+  const organizers = Number(body.organizers);
+  return {
+    service,
+    condition,
+    rooms,
+    spaceIds: body.spaceIds,
+    ...(body.donate === true ? { donate: true } : {}),
+    ...(body.colorOrder === true ? { colorOrder: true } : {}),
+    ...(Number.isInteger(organizers) && organizers > 1 && organizers <= 8 ? { organizers } : {}),
+  };
 }
 
 function cleanFeed(value: unknown): FeedItem[] {
