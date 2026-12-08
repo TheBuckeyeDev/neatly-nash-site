@@ -29,7 +29,7 @@ export function cleanCrew(value: unknown): CrewMember[] {
 export function defaultCrew(): CrewMember[] {
   return [
     { id: CREW_OWNER, name: "You", role: "owner" },
-    { id: CREW_HELPER, name: "Riley Chen", role: "helper" },
+    { id: CREW_HELPER, name: "Riley Green", role: "helper" },
   ];
 }
 

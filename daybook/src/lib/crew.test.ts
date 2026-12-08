@@ -20,7 +20,7 @@ test("the crew can pass a visit from one person to the other", () => {
   const arrived = book.deliver();
   assert.equal("message" in arrived && arrived.message.body, "Thursday after school is best.");
   const before = workflow(book.load().jobs, book.load().crew);
-  const riley = before.people.find((person) => person.name === "Riley Chen");
+  const riley = before.people.find((person) => person.name === "Riley Green");
   const maya = book.load().jobs.find((job) => job.clientName === "Maya Ellis");
   assert.ok(riley && riley.open >= 1);
   assert.equal(maya?.assigneeId, riley?.id);

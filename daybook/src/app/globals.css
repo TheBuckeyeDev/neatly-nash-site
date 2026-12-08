@@ -1013,6 +1013,7 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
   .run-qty { min-width: 0; text-align: left; }
 }
 
+body:has(.app.gate)::before { background: var(--paper); }
 .app.gate { padding-bottom: 48px; }
 .gate-screen { max-width: 24rem; }
 .gate-screen .mark.large { margin: 8px 0 34px; }
@@ -1032,26 +1033,58 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
 .gate-people {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 22px;
+  gap: 14px;
+  margin-top: 32px;
 }
-.gate-people button {
+.gate-person {
   display: flex;
   align-items: center;
+  gap: 16px;
   width: 100%;
+  min-height: 76px;
+  padding: 14px 18px 14px 14px;
   text-align: left;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--tan);
-  border-radius: 14px;
-  padding: 15px 16px;
+  background: #fff;
+  border: 2px solid transparent;
+  border-radius: 24px;
+  box-shadow: 0 10px 28px -18px rgba(90, 60, 25, 0.35);
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+.gate-person:hover { box-shadow: 0 14px 32px -16px rgba(90, 60, 25, 0.4); }
+.gate-person:active,
+.gate-person[aria-pressed="true"] {
+  transform: scale(0.98);
+  background: var(--green-soft);
+  border-color: var(--tan);
+  box-shadow: 0 6px 16px -14px rgba(90, 60, 25, 0.35);
+}
+.gate-person:disabled { opacity: 0.55; cursor: default; }
+.gate-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--melon);
   font-family: var(--font-display);
-  font-weight: 500;
-  font-size: 1.55rem;
+  font-weight: 600;
+  font-size: 1.5rem;
   line-height: 1;
   color: var(--bark);
 }
-.gate-people button:hover { background: #fff; }
+.gate-person.helper .gate-avatar { background: var(--sage); }
+.gate-who { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.gate-name {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 1.5rem;
+  line-height: 1.05;
+  color: var(--bark);
+  overflow-wrap: anywhere;
+}
+.gate-role { font-size: 0.95rem; line-height: 1.3; color: var(--muted); }
 
 .draft-card {
   display: grid;

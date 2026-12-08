@@ -2017,6 +2017,16 @@ function Mark({ large = false }: { large?: boolean }) {
 }
 
 function SignIn({ crew, onSignIn, onBack }: { crew: CrewMember[]; onSignIn: (id: string) => void; onBack?: () => void }) {
+  const [chosen, setChosen] = useState("");
+  const signIn = useRef(onSignIn);
+  signIn.current = onSignIn;
+
+  useEffect(() => {
+    if (!chosen) return;
+    const timer = window.setTimeout(() => signIn.current(chosen), 180);
+    return () => window.clearTimeout(timer);
+  }, [chosen]);
+
   return (
     <section className="gate-screen">
       {onBack ? (
@@ -2031,8 +2041,21 @@ function SignIn({ crew, onSignIn, onBack }: { crew: CrewMember[]; onSignIn: (id:
       <p className="say">Sign in to see your own work.</p>
       <div className="gate-people">
         {crew.map((member) => (
-          <button key={member.id} type="button" onClick={() => onSignIn(member.id)}>
-            {member.name}
+          <button
+            key={member.id}
+            className={`gate-person ${member.role}`}
+            type="button"
+            aria-pressed={chosen === member.id}
+            disabled={chosen !== "" && chosen !== member.id}
+            onClick={() => setChosen(member.id)}
+          >
+            <span className="gate-avatar" aria-hidden="true">
+              {member.name.trim().charAt(0).toUpperCase()}
+            </span>
+            <span className="gate-who">
+              <span className="gate-name">{member.name}</span>
+              <span className="gate-role">{member.role === "owner" ? "Runs the book" : "On the visits"}</span>
+            </span>
           </button>
         ))}
       </div>
