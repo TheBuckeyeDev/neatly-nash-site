@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Sortlight</string>
+        <string>Neatly OS</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -67,8 +67,8 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Sortlight uses the camera so you can photograph a space while you price it. The photo stays on this phone.</string>
+	<string>Neatly OS uses the camera so you can photograph a space while you price it. The photo stays on this phone.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Sortlight can open a photo you already took. The photo stays on this phone.</string>
+	<string>Neatly OS can open a photo you already took. The photo stays on this phone.</string>
 </dict>
 </plist>

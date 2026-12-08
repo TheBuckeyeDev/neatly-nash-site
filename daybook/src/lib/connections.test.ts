@@ -89,6 +89,8 @@ test("the Venmo note and the books email use her name, or none, never the app's"
   assert.equal(named.searchParams.get("note"), "Neatly Nash, The Reset");
   const unnamed = new URL(paymentUrl(connected, { ...handoff, businessName: "Sortlight" }) ?? "");
   assert.equal(unnamed.searchParams.get("note"), "The Reset");
+  const product = new URL(paymentUrl(connected, { ...handoff, businessName: "Neatly OS" }) ?? "");
+  assert.equal(product.searchParams.get("note"), "The Reset");
   assert.doesNotMatch(decodeURIComponent(booksMailto(connected, handoff) ?? ""), /Sortlight/);
 });
 

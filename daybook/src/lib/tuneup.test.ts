@@ -60,7 +60,7 @@ test("the suggested day steps past days already booked, and she can pick another
 
 test("the client never reads the product name", () => {
   assert.equal(clientBusinessName(" Neatly Nash "), "Neatly Nash");
-  for (const name of ["Sortlight", "  sortlight ", "Daybook", ""]) {
+  for (const name of ["Sortlight", "  sortlight ", "Daybook", "Neatly OS", "  neatly os ", ""]) {
     const unnamed = offer(pantry, { ...settings, businessName: name });
     assert.equal(unnamed.handoff, null);
     assert.equal(unnamed.quote.totalCents, 30000);
@@ -81,7 +81,7 @@ test("the offer goes out through the text, email, and calendar handoffs", () => 
   assert.match(links.mail ?? "", /^mailto:sarah%40example.com\?/);
   assert.match(decodeURIComponent(links.mail ?? ""), /subject=Neatly Nash quote for Sarah Chen/);
   assert.match(links.google ?? "", /dates=20270308%2F20270309/);
-  assert.equal(links.file?.filename, "sortlight-sarah-chen.ics");
+  assert.equal(links.file?.filename, "neatly-os-sarah-chen.ics");
   assert.match(links.file?.body ?? "", /DTSTART;VALUE=DATE:20270308/);
   assert.match(links.file?.body ?? "", /SUMMARY:Seasonal Tune-Up\\, Sarah Chen/);
 

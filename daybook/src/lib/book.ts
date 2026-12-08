@@ -27,6 +27,7 @@ import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } fr
 import { cleanClock, clocksInOrder } from "./when";
 import { cleanRequests, newRequest, type Request, type RequestStatus } from "./capture";
 import { FIRST_INVOICE, numberInvoices } from "./invoice";
+import { PRODUCT_NAME } from "./product";
 import { cleanChecklist, type SpaceCheck } from "./install";
 import { cleanPlan, type SpacePlan } from "./plan";
 
@@ -416,7 +417,7 @@ export function openBook(memory: Memory = browserMemory()) {
       if (!existing) return null;
       const record = body as Record<string, unknown>;
       const status = typeof record.status === "string" ? record.status : existing.status;
-      if (!isJobStatus(status)) return { error: "That status isn't one Sortlight uses." };
+      if (!isJobStatus(status)) return { error: `That status isn't one ${PRODUCT_NAME} uses.` };
       const clientName = record.clientName === undefined ? existing.clientName : cleanPerson(record.clientName, 120);
       if (clientName === "") return { error: "The client still needs a name." };
       const phone = record.phone === undefined ? existing.phone : cleanPerson(record.phone, 40);
@@ -485,9 +486,9 @@ export function openBook(memory: Memory = browserMemory()) {
       try {
         parsed = JSON.parse(raw) as unknown;
       } catch {
-        return { error: "That file isn't a Sortlight file." };
+        return { error: `That file isn't a ${PRODUCT_NAME} file.` };
       }
-      if (!parsed || typeof parsed !== "object") return { error: "That file isn't a Sortlight file." };
+      if (!parsed || typeof parsed !== "object") return { error: `That file isn't a ${PRODUCT_NAME} file.` };
       const body = parsed as { settings?: unknown; jobs?: unknown; connections?: unknown; clients?: unknown };
       const settings = parseSettings(body.settings);
       if ("error" in settings) return settings;

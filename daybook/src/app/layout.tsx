@@ -1,15 +1,16 @@
 import type { Metadata, Viewport } from "next";
 import { Install } from "../components/install";
+import { PRODUCT_NAME } from "../lib/product";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Sortlight",
+  title: PRODUCT_NAME,
   description: "The price for the work, said in the room.",
-  applicationName: "Sortlight",
+  applicationName: PRODUCT_NAME,
   robots: { index: false, follow: false },
   appleWebApp: {
     capable: true,
-    title: "Sortlight",
+    title: PRODUCT_NAME,
     statusBarStyle: "default",
   },
 };

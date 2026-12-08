@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Tabs, type Section } from "./tabs";
 import { latestVisit, matchesJob, openBook, type BookMessage, type FeedItem, type FeedKind, type Visit } from "../lib/book";
+import { PRODUCT_NAME } from "../lib/product";
 import { LEAD_SOURCES, accounts, sourceLabel, type Person } from "../lib/clients";
 import {
   BIN_AMAZON,
@@ -1315,7 +1316,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   return (
     <main className="app">
       <header className="top">
-        <button className="brand" type="button" onClick={showHome} aria-label="Sortlight, Neatly Nash, home">
+        <button className="brand" type="button" onClick={showHome} aria-label={`${PRODUCT_NAME}, Neatly Nash, home`}>
           <Mark />
         </button>
         <Tabs on={sectionOn} onPick={pickSection} />
@@ -2287,7 +2288,7 @@ function Mark({ large = false }: { large?: boolean }) {
   return (
     <span className={large ? "mark large" : "mark"}>
       <span className="mark-name">
-        Sort<span className="light">light</span>
+        Neatly <span className="light">OS</span>
       </span>
       <span className="mark-rule" aria-hidden="true" />
       <span className="mark-business">neatly nash</span>
@@ -2315,7 +2316,7 @@ function Welcome({
     return (
       <section className="gate-screen">
         <Mark large />
-        <h2>Welcome to Sortlight</h2>
+        <h2>Welcome to {PRODUCT_NAME}</h2>
         <p className="say">This phone opens with a sample book, so you can see a working week before you add your own.</p>
         <div className="gate-choices">
           <button className="primary" type="button" onClick={onStart}>
@@ -2817,7 +2818,7 @@ function QuotePanel({
       {reading ? <p className="empty">Reading the room.</p> : null}
       {understood && !reading ? <p className="empty">{understood}</p> : null}
       {draft.tasks ? (
-        <section aria-label="What Sortlight sees" style={{ marginBottom: 10 }}>
+        <section aria-label={`What ${PRODUCT_NAME} sees`} style={{ marginBottom: 10 }}>
           <p className="step-label">
             {read?.from === "client"
               ? RANGE_LABEL
@@ -3617,7 +3618,7 @@ function BusinessHub({
         </button>
         <button className="home-tile" type="button" onClick={() => onOpen("thread")}>
           <h3>Texts and calls</h3>
-          <p>Stay in Sortlight</p>
+          <p>Stay in {PRODUCT_NAME}</p>
         </button>
         <button className="home-tile" type="button" onClick={() => onOpen("posts")}>
           <h3>Marketing</h3>
@@ -3697,7 +3698,7 @@ function JobsPanel({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "sortlight.json";
+    link.download = "neatly-os.json";
     link.click();
     URL.revokeObjectURL(url);
     setMessage("A copy of the book downloaded. Keep that file somewhere besides this phone.");
@@ -3995,7 +3996,7 @@ function ToolLinks({
           type="button"
           onClick={() => {
             void navigator.clipboard.writeText(handoff.spoken.join("\n"));
-            setMessage("Copied. The text stays in Sortlight.");
+            setMessage(`Copied. The text stays in ${PRODUCT_NAME}.`);
           }}
         >
           Copy a text
@@ -4121,7 +4122,7 @@ function ConnectionsPanel({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "sortlight-books.csv";
+    link.download = "neatly-os-books.csv";
     link.click();
     URL.revokeObjectURL(url);
     setMessage("");
@@ -4136,7 +4137,7 @@ function ConnectionsPanel({
     <form className="panel rates" onSubmit={save}>
       <h2>Connections</h2>
       <p className="lede">
-        Sortlight stays where you price the work. These open the other tools with the job already filled in. No password is stored here. An account you connect signs in on its own site, and its key stays on Sortlight's server, never on this phone.
+        {PRODUCT_NAME} stays where you price the work. These open the other tools with the job already filled in. No password is stored here. An account you connect signs in on its own site, and its key stays on {PRODUCT_NAME}&apos;s server, never on this phone.
       </p>
 
       <section className="connect">
@@ -4227,7 +4228,7 @@ function ConnectionsPanel({
               />
             </label>
             <p className="note-line">
-              Chime has no business account, payment link, or sign-in for apps. Its API is for approved partners only. Sortlight sends your
+              Chime has no business account, payment link, or sign-in for apps. Its API is for approved partners only. {PRODUCT_NAME} sends your
               $ChimeSign, the amount, and a link to Chime Pay Anyone. Only a client with a Chime account can pay it, so keep a second way to pay
               for everyone else. To see Chime deposits, connect your Chime bank account below.
             </p>

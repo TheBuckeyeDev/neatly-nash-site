@@ -1,5 +1,7 @@
 // Who on the crew owns the visit. Passing work moves it to the other person.
 
+import { PRODUCT_NAME } from "./product";
+
 export type CrewRole = "owner" | "helper";
 
 export type CrewMember = {
@@ -102,7 +104,7 @@ export function visitText(
   const rooms = visit.rooms.length > 0 ? ` ${visit.rooms.join(", ")}.` : "";
   const where = visit.town ? ` in ${visit.town}` : "";
   const from = business.trim() ? ` for ${business.trim()}` : "";
-  return `Hi ${first}, you have a visit${from}: ${visit.client}${where}, ${when}.${rooms} Open Sortlight to see it and mark it done.`;
+  return `Hi ${first}, you have a visit${from}: ${visit.client}${where}, ${when}.${rooms} Open ${PRODUCT_NAME} to see it and mark it done.`;
 }
 
 export type WorkJob = {

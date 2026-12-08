@@ -2,6 +2,7 @@
 
 import { depositCents } from "./estimate";
 import { formatDays, formatMoney } from "./pricing";
+import { isProductName } from "./product";
 
 export type MoneyJob = {
   clientName: string;
@@ -102,15 +103,14 @@ export function timeLine(days: number, hoursPerDay: number): string {
   return `about ${said} ${hours === 1 ? "hour" : "hours"}, ${ofYour}`;
 }
 
-/** Initials of her business, or SL for Sortlight until she names it. */
+/** Initials of her business, or SL until she names it. The app's own name is not her initials. */
 export function invoicePrefix(business: string): string {
   const words = business
     .replace(/[^A-Za-z0-9 ]+/g, " ")
     .trim()
     .split(/\s+/)
     .filter(Boolean);
-  if (words.length === 0) return "SL";
-  if (["sortlight", "daybook"].includes(words.join(" ").toLowerCase())) return "SL";
+  if (words.length === 0 || isProductName(words.join(" "))) return "SL";
   const initials = words.length === 1 ? words[0].slice(0, 2) : words.slice(0, 3).map((word) => word[0]).join("");
   return initials.toUpperCase();
 }

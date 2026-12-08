@@ -95,6 +95,8 @@ test("a helper's visits carry no price, phone, or last name, and the text says o
   const text = visitText(helper, visit, "Thu, Dec 10, 9 AM", "Tidy Nest");
   assert.equal(text.startsWith(`Hi ${helper.name.split(" ")[0]}, you have a visit for Tidy Nest: ${shortName(job.clientName)}`), true);
   assert.match(text, /Pantry\./);
+  assert.match(text, /Open Neatly OS to see it and mark it done/);
+  assert.doesNotMatch(text, /Sortlight/);
   assert.equal(/\$|\d{3}-\d{4}/.test(text), false);
 });
 

@@ -25,7 +25,8 @@ test("mail and a text carry the words and the total", () => {
 test("the calendar file is one all-day visit and escapes commas", () => {
   const file = icsForQuote(handoff);
   assert.ok(file);
-  assert.equal(file?.filename, "sortlight-sarah-chen.ics");
+  assert.equal(file?.filename, "neatly-os-sarah-chen.ics");
+  assert.match(file?.body ?? "", /PRODID:-\/\/Neatly OS\/\/EN/);
   assert.match(file?.body ?? "", /DTSTART;VALUE=DATE:20261215/);
   assert.match(file?.body ?? "", /DTEND;VALUE=DATE:20261216/);
   assert.match(file?.body ?? "", /SUMMARY:The Reset\\, Sarah Chen/);
@@ -40,17 +41,20 @@ test("a client sees her business name, never the app's", () => {
   assert.equal(clientBusinessName(" Neatly Nash "), "Neatly Nash");
   assert.equal(clientBusinessName("Sortlight"), "");
   assert.equal(clientBusinessName("daybook"), "");
+  assert.equal(clientBusinessName("Neatly OS"), "");
+  assert.equal(clientBusinessName("  neatly os "), "");
   assert.equal(clientBusinessName(undefined), "");
 
   const named = decodeURIComponent(mailtoQuote({ ...handoff, businessName: "Neatly Nash" }));
   assert.match(named, /subject=Neatly Nash quote for Sarah Chen/);
-  for (const businessName of [undefined, "", "Sortlight", "Daybook"]) {
+  for (const businessName of [undefined, "", "Sortlight", "Daybook", "Neatly OS"]) {
     const mail = decodeURIComponent(mailtoQuote({ ...handoff, businessName }));
     assert.match(mail, /subject=Quote for Sarah Chen/);
-    assert.doesNotMatch(mail, /Sortlight|Daybook/i);
+    assert.doesNotMatch(mail, /Sortlight|Daybook|Neatly OS/i);
   }
 
   assert.equal(helloText("Sarah Chen", "Neatly Nash"), "Hi Sarah, this is Neatly Nash.");
   assert.equal(helloText("Sarah Chen", "Sortlight"), "Hi Sarah.");
+  assert.equal(helloText("Sarah Chen", "Neatly OS"), "Hi Sarah.");
   assert.doesNotMatch(decodeURIComponent(smsHello("Sarah Chen", "(615) 555-0100")), /Sortlight/);
 });

@@ -26,7 +26,7 @@ async function shell(request) {
   } catch {
     const cached = (await cache.match(request)) || (await cache.match("/"));
     if (cached) return cached;
-    return new Response("Offline. Open Sortlight once while you have a signal, and it will open here next time.", {
+    return new Response("Offline. Open Neatly OS once while you have a signal, and it will open here next time.", {
       status: 503,
       headers: { "content-type": "text/plain; charset=utf-8" },
     });
