@@ -1,6 +1,6 @@
 import { ProviderError } from "../../../../../lib/connectors";
 import { toolConfig } from "../../../../../lib/toolconfig";
-import { connectQuo, connectTrello, unpackOauthCookie } from "../../../../../lib/toolconnect";
+import { connectJotform, connectQuo, connectTrello, unpackOauthCookie } from "../../../../../lib/toolconnect";
 import { saveTool } from "../../../../../lib/toollinks";
 import { isToolId } from "../../../../../lib/tools";
 import { readState, tokenKey } from "../../../../../lib/secrets";
@@ -12,15 +12,15 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const viewer = await requireViewer(request);
   if (viewer instanceof Response) return viewer;
   const { id } = await context.params;
-  if (id !== "quo" && id !== "trello") return json({ error: "That account isn't set up on this server." }, 404);
+  if (id !== "quo" && id !== "trello" && id !== "jotform") return json({ error: "That account isn't set up on this server." }, 404);
   const config = toolConfig(id);
   if (!config) return json({ error: "That account isn't set up on this server." }, 404);
   const body = (await request.json().catch(() => null)) as { key?: unknown; token?: unknown; state?: unknown } | null;
   const owner = ownerKey(viewer);
   try {
-    if (id === "quo") {
-      if (typeof body?.key !== "string") return json({ error: "Paste the Quo API key." }, 400);
-      const finished = await connectQuo(body.key);
+    if (id === "quo" || id === "jotform") {
+      if (typeof body?.key !== "string") return json({ error: id === "quo" ? "Paste the Quo API key." : "Paste the Jotform API key." }, 400);
+      const finished = id === "quo" ? await connectQuo(body.key) : await connectJotform(body.key);
       await saveTool(owner, id, finished);
       return json({ ok: true, label: finished.label });
     }

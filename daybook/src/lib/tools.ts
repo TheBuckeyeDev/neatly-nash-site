@@ -88,6 +88,24 @@ export const ORGANIZER_TOOLS = [
     connected: "The books file still downloads.",
   },
   {
+    id: "freshbooks",
+    name: "FreshBooks",
+    section: "Books",
+    auth: "oauth",
+    off: "Off until FreshBooks keys are on the server. The books file still downloads.",
+    ready: "Sign in to FreshBooks. The account stays on the server. The books file still downloads. This does not send an invoice yet.",
+    connected: "This does not send an invoice yet. The books file still downloads.",
+  },
+  {
+    id: "wave",
+    name: "Wave",
+    section: "Books",
+    auth: "oauth",
+    off: "Off until Wave keys are on the server. The books file still downloads.",
+    ready: "Sign in to Wave. The account stays on the server. The books file still downloads. This does not send an invoice yet.",
+    connected: "This does not send an invoice yet. The books file still downloads.",
+  },
+  {
     id: "honeybook",
     name: "HoneyBook",
     section: "Clients",
@@ -106,6 +124,15 @@ export const ORGANIZER_TOOLS = [
     connected: "",
   },
   {
+    id: "hubspot",
+    name: "HubSpot",
+    section: "Clients",
+    auth: "oauth",
+    off: "Off until HubSpot keys are on the server.",
+    ready: "Sign in to HubSpot. The grant stays on the server. This does not push a client yet.",
+    connected: "This does not push a client yet.",
+  },
+  {
     id: "docusign",
     name: "DocuSign",
     section: "Contracts",
@@ -120,8 +147,26 @@ export const ORGANIZER_TOOLS = [
     section: "Files",
     auth: "oauth",
     off: "Off until Google Drive keys are on the server.",
-    ready: "Sign in to Google Drive. The grant stays on the server.",
-    connected: "",
+    ready: "Sign in to Google Drive. The grant stays on the server. This does not upload photos yet.",
+    connected: "This does not upload photos yet.",
+  },
+  {
+    id: "dropbox",
+    name: "Dropbox",
+    section: "Files",
+    auth: "oauth",
+    off: "Off until Dropbox keys are on the server.",
+    ready: "Sign in to Dropbox. The grant stays on the server. This does not upload photos yet.",
+    connected: "This does not upload photos yet.",
+  },
+  {
+    id: "onedrive",
+    name: "OneDrive",
+    section: "Files",
+    auth: "oauth",
+    off: "Off until Microsoft keys are on the server.",
+    ready: "Sign in to OneDrive. The grant stays on the server. This does not upload photos yet.",
+    connected: "This does not upload photos yet.",
   },
   {
     id: "google-forms",
@@ -129,8 +174,26 @@ export const ORGANIZER_TOOLS = [
     section: "Intake",
     auth: "oauth",
     off: "Off until Google Forms keys are on the server.",
-    ready: "Sign in to Google Forms. The grant stays on the server.",
-    connected: "",
+    ready: "Sign in to Google Forms. The grant stays on the server. This does not pull answers into a quote yet.",
+    connected: "This does not pull answers into a quote yet.",
+  },
+  {
+    id: "jotform",
+    name: "Jotform",
+    section: "Intake",
+    auth: "api_key",
+    off: "Off until the server can keep a Jotform key.",
+    ready: `Paste an API key from Jotform, under your account, then API. ${PRODUCT_NAME} checks it and keeps it on the server. Your password stays on Jotform's site. This does not pull answers into a quote yet.`,
+    connected: "This does not pull answers into a quote yet.",
+  },
+  {
+    id: "typeform",
+    name: "Typeform",
+    section: "Intake",
+    auth: "oauth",
+    off: "Off until Typeform keys are on the server.",
+    ready: "Sign in to Typeform. The grant stays on the server. This does not pull answers into a quote yet.",
+    connected: "This does not pull answers into a quote yet.",
   },
   {
     id: "trello",
@@ -140,6 +203,15 @@ export const ORGANIZER_TOOLS = [
     off: "Off until a Trello key is on the server.",
     ready: "Sign in to Trello. The grant stays on the server.",
     connected: "",
+  },
+  {
+    id: "notion",
+    name: "Notion",
+    section: "Tasks",
+    auth: "oauth",
+    off: "Off until Notion keys are on the server.",
+    ready: "Sign in to Notion. The grant stays on the server. This does not push a board yet.",
+    connected: "This does not push a board yet.",
   },
   {
     id: "checkr",
@@ -178,6 +250,15 @@ export const ORGANIZER_TOOLS = [
     connected: "Campaigns are not read yet.",
   },
   {
+    id: "mailchimp",
+    name: "Mailchimp",
+    section: "Marketing",
+    auth: "oauth",
+    off: "Off until Mailchimp keys are on the server.",
+    ready: "Sign in to Mailchimp. The grant stays on the server. This does not send a newsletter yet.",
+    connected: "This does not send a newsletter yet.",
+  },
+  {
     id: "gusto",
     name: "Gusto",
     section: "Payroll",
@@ -186,13 +267,22 @@ export const ORGANIZER_TOOLS = [
     ready: "Sign in to Gusto. The company connection stays on the server.",
     connected: "",
   },
+  {
+    id: "ebay",
+    name: "eBay",
+    section: "Resale",
+    auth: "oauth",
+    off: "Off until eBay keys are on the server. Pickup charities have no API, so they are not on this page.",
+    ready: "Sign in to eBay. The grant stays on the server. This does not list an item yet.",
+    connected: "This does not list an item yet.",
+  },
 ] as const;
 
 export type OrganizerTool = (typeof ORGANIZER_TOOLS)[number];
 export type ToolId = OrganizerTool["id"];
 
 export const LEAD_SECTIONS = ["Phone", "Calendar", "Mail"] as const;
-export const LATER_SECTIONS = ["Contracts", "Files", "Intake", "Tasks", "Helpers", "Payroll", "Listing", "Website", "Marketing"] as const;
+export const LATER_SECTIONS = ["Contracts", "Files", "Intake", "Tasks", "Helpers", "Payroll", "Listing", "Website", "Marketing", "Resale"] as const;
 
 const TOOL_IDS = new Set<string>(ORGANIZER_TOOLS.map((tool) => tool.id));
 

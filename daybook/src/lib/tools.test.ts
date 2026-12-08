@@ -6,6 +6,7 @@ import { toolAvailability, toolConfig, toolReady } from "./toolconfig.ts";
 import {
   authorizeTool,
   cleanAuthCode,
+  connectJotform,
   connectQuo,
   finishTool,
   newVerifier,
@@ -81,19 +82,29 @@ test("the catalog is the tools with a public API, and the ones with none stay ou
     "paypal",
     "quickbooks",
     "xero",
+    "freshbooks",
+    "wave",
     "honeybook",
     "jobber",
+    "hubspot",
     "docusign",
     "google-drive",
+    "dropbox",
+    "onedrive",
     "google-forms",
+    "jotform",
+    "typeform",
     "trello",
+    "notion",
     "checkr",
     "google-business",
     "squarespace",
     "google-ads",
+    "mailchimp",
     "gusto",
+    "ebay",
   ]);
-  for (const skipped of ["grasshopper", "venmo", "stripe", "square", "plaid", "chime", "container-store", "salvation-army", "turbotax", "icloud"]) {
+  for (const skipped of ["grasshopper", "venmo", "stripe", "square", "plaid", "chime", "container-store", "salvation-army", "turbotax", "icloud", "target", "ikea", "goodwill", "stride"]) {
     assert.equal(isToolId(skipped), false, skipped);
   }
   const screen = readFileSync(new URL("../components/daybook.tsx", import.meta.url), "utf8");
@@ -102,7 +113,72 @@ test("the catalog is the tools with a public API, and the ones with none stay ou
   assert.match(panel, /Download the books file/);
   assert.match(panel, /section === "Phone"/);
   assert.match(panel, /Quo is the business number/);
+  assert.match(panel, /FreshBooks, or Wave/);
+  assert.match(panel, /Pickup charities have no API/);
   assert.equal(panel.includes("Grasshopper"), false);
+});
+
+test("the added accounts sign in on the provider's own site and stay off without keys", async () => {
+  const env = { DAYBOOK_TOKEN_KEY: KEY };
+  for (const [id, idKey, secretKey] of [
+    ["freshbooks", "FRESHBOOKS_CLIENT_ID", "FRESHBOOKS_CLIENT_SECRET"],
+    ["wave", "WAVE_CLIENT_ID", "WAVE_CLIENT_SECRET"],
+    ["hubspot", "HUBSPOT_CLIENT_ID", "HUBSPOT_CLIENT_SECRET"],
+    ["typeform", "TYPEFORM_CLIENT_ID", "TYPEFORM_CLIENT_SECRET"],
+    ["dropbox", "DROPBOX_CLIENT_ID", "DROPBOX_CLIENT_SECRET"],
+    ["notion", "NOTION_CLIENT_ID", "NOTION_CLIENT_SECRET"],
+    ["mailchimp", "MAILCHIMP_CLIENT_ID", "MAILCHIMP_CLIENT_SECRET"],
+    ["ebay", "EBAY_CLIENT_ID", "EBAY_CLIENT_SECRET"],
+  ] as const) {
+    assert.equal(toolReady(id, env), false, id);
+    assert.equal(toolReady(id, { ...env, [idKey]: "id", [secretKey]: "secret" }), true, id);
+  }
+  assert.equal(toolReady("jotform", env), true);
+  assert.equal(toolReady("onedrive", { ...env, MICROSOFT_CLIENT_ID: "id", MICROSOFT_CLIENT_SECRET: "secret" }), true);
+  const config = { clientId: "id", clientSecret: "secret", base: "https://example.com" };
+  const origins: Record<string, string> = {
+    typeform: "https://api.typeform.com/oauth/authorize",
+    dropbox: "https://www.dropbox.com/oauth2/authorize",
+    notion: "https://api.notion.com/v1/oauth/authorize",
+    hubspot: "https://app.hubspot.com/oauth/authorize",
+    freshbooks: "https://auth.freshbooks.com/oauth/authorize",
+    wave: "https://api.waveapps.com/oauth2/authorize/",
+    mailchimp: "https://login.mailchimp.com/oauth2/authorize",
+    ebay: "https://auth.ebay.com/oauth2/authorize",
+    onedrive: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+  };
+  for (const [id, origin] of Object.entries(origins)) {
+    const url = new URL(authorizeTool(id as never, config, "state-1", "https://app.example/cb", ""));
+    assert.equal(url.origin + url.pathname, origin, id);
+  }
+  assert.equal(new URL(authorizeTool("dropbox", config, "state-1", "https://app.example/cb", "")).searchParams.get("token_access_type"), "offline");
+  assert.equal(new URL(authorizeTool("notion", config, "state-1", "https://app.example/cb", "")).searchParams.get("owner"), "user");
+  assert.equal(new URL(authorizeTool("onedrive", config, "state-1", "https://app.example/cb", "")).searchParams.get("scope"), "offline_access openid profile email https://graph.microsoft.com/Files.Read");
+  assert.equal(new URL(authorizeTool("ebay", config, "state-1", "https://app.example/cb", "")).searchParams.get("scope"), "https://api.ebay.com/oauth/api_scope/commerce.identity.readonly");
+
+  const jot = fake([{ body: { responseCode: 200, content: { username: "neatly", name: "Neatly Nash", email: "hello@neatlynash.com" } } }]);
+  const jotform = await connectJotform("jotformkey1", jot.fetcher);
+  assert.equal(jotform.label, "Neatly Nash");
+  assert.equal(jotform.externalAccountId, "neatly");
+  assert.equal(jot.calls[0].headers.APIKEY, "jotformkey1");
+  const refused = fake([{ status: 401, body: { responseCode: 401 } }]);
+  await assert.rejects(() => connectJotform("jotformkey1", refused.fetcher), /refused/);
+
+  const notion = fake([{ body: { access_token: "notion-access", workspace_id: "ws-12345678", workspace_name: "Neatly" } }]);
+  const notionDone = await finishTool("notion", config, input(), notion.fetcher);
+  assert.equal(notionDone.label, "Neatly");
+  assert.equal(notionDone.externalAccountId, "ws-12345678");
+  assert.match(notion.calls[0].headers.authorization ?? "", /^Basic /);
+  assert.equal(notion.calls[0].url, "https://api.notion.com/v1/oauth/token");
+
+  const mail = fake([
+    { body: { access_token: "mc-access" } },
+    { body: { dc: "us19", accountname: "Neatly Nash", login: { email: "hello@neatlynash.com" } } },
+  ]);
+  const mailDone = await finishTool("mailchimp", config, input(), mail.fetcher);
+  assert.equal(mailDone.label, "Neatly Nash");
+  assert.deepEqual(mailDone.settings, { dc: "us19" });
+  assert.equal(mail.calls[1].headers.authorization, "OAuth mc-access");
 });
 
 test("QuickBooks sign-in asks Intuit, and the company name comes back without the token", async () => {
