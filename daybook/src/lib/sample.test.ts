@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { sealPassword } from "./auth.ts";
 import { openBook } from "./book.ts";
 import { planDay } from "./day.ts";
 import { DEMO_MAYA_JOB, demoShelf } from "./sample.ts";
@@ -76,7 +77,7 @@ test("the first sample day picks up the rest of the business", () => {
   assert.equal(planDay(next.jobs, "2026-12-07", leads).next?.clientName, "Maya Ellis");
 });
 
-test("the sample says it's a sample, and Start my own opens her empty book with her name and day rate", () => {
+test("the sample says it's a sample, and Start my own opens her empty book with her name and day rate", async () => {
   const book = openBook(memory());
   assert.equal(book.plantDemo("2026-12-07").sample, true);
   assert.deepEqual(book.startOwn({ businessName: " ", dayRateCents: 60000 }), {
@@ -84,7 +85,7 @@ test("the sample says it's a sample, and Start my own opens her empty book with 
     message: "Add your business name. Clients see it on estimates.",
   });
   assert.equal("error" in book.startOwn({ businessName: "Tidy Nest", dayRateCents: 0 }), true);
-  const own = book.startOwn({ businessName: "Tidy Nest", dayRateCents: 72000 });
+  const own = book.startOwn({ businessName: "Tidy Nest", dayRateCents: 72000, username: "tidy", ...(await sealPassword("tidy-nest-book")) });
   assert.ok(!("error" in own));
   assert.equal(own.sample, false);
   assert.equal(own.jobs.length, 0);
@@ -92,6 +93,8 @@ test("the sample says it's a sample, and Start my own opens her empty book with 
   assert.equal(own.settings.businessName, "Tidy Nest");
   assert.equal(own.settings.dayRateCents, 72000);
   assert.equal(own.crew.length, 1);
+  assert.equal(own.crew[0]?.username, "tidy");
+  assert.equal(JSON.stringify(own).includes("tidy-nest-book"), false);
   assert.equal(own.signedIn, own.crew[0]?.id);
   const reopened = book.plantDemo("2026-12-07");
   assert.equal(reopened.sample, false);

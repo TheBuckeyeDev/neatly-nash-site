@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { sealPassword } from "./auth.ts";
 import { openBook } from "./book.ts";
-import { assignedTo, CREW_HELPER, CREW_OWNER, helperVisits, passcodeMatches, shortName, visitText, workflow } from "./crew.ts";
+import { assignedTo, CREW_HELPER, CREW_OWNER, helperVisits, shortName, visitText, workflow } from "./crew.ts";
+
+async function seat(username: string, password = "visit-only") {
+  return { username, ...(await sealPassword(password)) };
+}
 
 function memory() {
   const saved = new Map<string, string>();
@@ -53,16 +58,17 @@ test("a second person signs in to their own work, and a new client is still ther
   assert.equal(open.people.length, 2);
 });
 
-test("she adds a helper by name and phone, up to the crew limit", () => {
+test("she adds a helper by name and phone, up to the crew limit", async () => {
   const book = openBook(memory());
-  book.startOwn({ businessName: "Tidy Nest", dayRateCents: 60000 });
+  book.startOwn({ businessName: "Tidy Nest", dayRateCents: 60000, ...(await seat("krista", "tidy-nest-book")) });
   assert.deepEqual(book.addHelper({ name: " " }), { error: "Add their name." });
   assert.deepEqual(book.addHelper({ name: "Jo", phone: "12" }), { error: "That phone number looks short." });
-  const added = book.addHelper({ name: "Jo Park", phone: "615-555-0199" });
+  const added = book.addHelper({ name: "Jo Park", phone: "615-555-0199", ...(await seat("jopark")) });
   assert.equal("member" in added && added.member.role, "helper");
   assert.equal("member" in added && added.member.phone, "615-555-0199");
+  assert.equal("member" in added && added.member.username, "jopark");
   assert.deepEqual(book.addHelper({ name: "jo park" }), { error: "Jo Park is already on the crew." });
-  for (let index = 0; index < 6; index += 1) book.addHelper({ name: `Helper ${index}` });
+  for (let index = 0; index < 6; index += 1) book.addHelper({ name: `Helper ${index}`, ...(await seat(`helper${index}`)) });
   assert.equal(book.load().crew.length, 8);
   assert.deepEqual(book.addHelper({ name: "One more" }), { error: "The book holds 8 people." });
   assert.equal(book.load().crew.find((member) => member.name === "Jo Park")?.phone, "615-555-0199");
@@ -107,21 +113,37 @@ test("a helper's visits carry no price, phone, or last name, and the text says o
   assert.equal(/\$|\d{3}-\d{4}/.test(text), false);
 });
 
-test("a sign-in code is four numbers, and a name without one still opens on a tap", () => {
+test("the organizer signs in with a username and password, and a helper does not see a price", async () => {
   const store = memory();
   const book = openBook(store);
-  book.startOwn({ businessName: "Tidy Nest", dayRateCents: 60000, code: "2468" });
-  const owner = book.load().crew.find((member) => member.role === "owner");
-  assert.ok(owner);
-  assert.equal(passcodeMatches(owner, "2468"), true);
-  assert.equal(passcodeMatches(owner, "0000"), false);
-  assert.equal(passcodeMatches({}, ""), true);
-  assert.deepEqual(book.addHelper({ name: "Jo Park", code: "12" }), { error: "Use 4 numbers for the code." });
-  const added = book.addHelper({ name: "Jo Park", phone: "615-555-0199", code: "1357" });
-  assert.equal("member" in added && added.member.passcode, "1357");
-  const stored = openBook(store).load().crew.find((member) => member.name === "Jo Park");
-  assert.equal(stored?.passcode, "1357");
-  assert.equal(visitText({ name: "Jo Park" }, { client: "Sam R.", town: "Franklin", rooms: ["Pantry"] }, "Thu").includes("1357"), false);
+  const ownerSeal = await sealPassword("tidy-nest-book");
+  const opened = book.startOwn({ businessName: "Tidy Nest", dayRateCents: 60000, username: "Krista", ...ownerSeal });
+  assert.ok(!("error" in opened));
+  assert.equal(opened.jobs.length, 0);
+  assert.equal(opened.crew[0]?.username, "krista");
+  assert.equal(JSON.stringify(opened).includes("tidy-nest-book"), false);
+  book.signIn(null);
+  assert.equal(book.saltFor("nobody"), "00000000000000000000000000000000");
+  assert.equal("error" in book.signInWith("krista", "a".repeat(64)), true);
+  const back = book.signInWith("Krista", ownerSeal.passwordHash);
+  assert.ok(!("error" in back));
+  assert.equal(back.signedIn, CREW_OWNER);
+  const helperSeal = await sealPassword("visit-only");
+  const added = book.addHelper({ name: "Jo Park", phone: "615-555-0199", username: "jopark", ...helperSeal });
+  assert.equal("member" in added && added.member.passwordHash, helperSeal.passwordHash);
+  const asHelper = book.signInWith("jopark", helperSeal.passwordHash);
+  assert.ok(!("error" in asHelper));
+  assert.notEqual(asHelper.signedIn, CREW_OWNER);
+  const stored = openBook(store).load();
+  assert.equal(stored.signedIn, added && "member" in added ? added.member.id : "");
+  assert.equal(JSON.stringify(stored).includes("visit-only"), false);
+  const visits = helperVisits(
+    [{ id: "job", clientName: "Sam Reyes", town: "Franklin", status: "booked", scheduledOn: "2026-12-10", notes: "Quoted $1,200.", assigneeId: stored.signedIn, totalCents: 120000 } as never],
+    stored.crew,
+    stored.signedIn ?? "",
+  );
+  assert.equal(JSON.stringify(visits).includes("$"), false);
+  assert.equal(JSON.stringify(visits).includes("120000"), false);
 });
 
 test("short names keep the first name and an initial", () => {

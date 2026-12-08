@@ -1,5 +1,6 @@
 // Who on the crew owns the visit. Passing work moves it to the other person.
 
+import { cleanUsername, looksLikeHash, looksLikeSalt, memberHasLogin } from "./auth";
 import { INSTALL_STEPS } from "./install";
 import { spaceName } from "./plan";
 import { isSpaceId } from "./pricing";
@@ -13,9 +14,14 @@ export type CrewMember = {
   role: CrewRole;
   /** Where the visit text goes. Never shown to clients. */
   phone?: string;
-  /** Four numbers. When set, tapping the name is not enough to sign in. */
+  /** Four numbers. Older books only. Sign-in is a username and password. */
   passcode?: string;
+  username?: string;
+  passwordSalt?: string;
+  passwordHash?: string;
 };
+
+export { memberHasLogin };
 
 export const MAX_CREW = 8;
 
@@ -34,7 +40,11 @@ export function cleanCrew(value: unknown): CrewMember[] {
     if (!id || name === "" || role === "") continue;
     const phone = typeof body.phone === "string" ? body.phone.trim().slice(0, 40) : "";
     const passcode = typeof body.passcode === "string" && /^\d{4}$/.test(body.passcode) ? body.passcode : "";
-    people.push({ id, name, role, ...(phone ? { phone } : {}), ...(passcode ? { passcode } : {}) });
+    const username = cleanUsername(body.username);
+    const passwordSalt = looksLikeSalt(body.passwordSalt) ? body.passwordSalt : "";
+    const passwordHash = looksLikeHash(body.passwordHash) ? body.passwordHash : "";
+    const login = username && passwordSalt && passwordHash ? { username, passwordSalt, passwordHash } : {};
+    people.push({ id, name, role, ...(phone ? { phone } : {}), ...(passcode ? { passcode } : {}), ...login });
   }
   return people.length > 0 ? people.slice(0, MAX_CREW) : defaultCrew();
 }
