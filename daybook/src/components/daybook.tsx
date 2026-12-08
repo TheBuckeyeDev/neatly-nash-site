@@ -295,6 +295,11 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     window.addEventListener("sortlight-offline", mark);
     window.addEventListener("online", back);
     if (!navigator.onLine) setOffline(true);
+    else {
+      void networkOutbox.flush().then((count) => {
+        if (count > 0) setBanner("Back online. Sent what was waiting.");
+      });
+    }
     const code = openBook().load().shareCode;
     if (code) {
       void fetch(`/api/share?code=${encodeURIComponent(code)}`)
