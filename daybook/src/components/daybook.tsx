@@ -2329,10 +2329,10 @@ function Mark({ large = false }: { large?: boolean }) {
   return (
     <span className={large ? "mark large" : "mark"}>
       <span className="mark-neatly">neatly</span>
-      <span className="mark-os">os</span>
       <svg className="mark-line" viewBox="180 688 660 56" aria-hidden="true" focusable="false">
         <path d="M212 702Q512 730 812 702" fill="none" stroke="currentColor" strokeWidth="14" strokeLinecap="round" />
       </svg>
+      <span className="mark-os">os</span>
     </span>
   );
 }

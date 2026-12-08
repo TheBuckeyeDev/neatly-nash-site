@@ -134,7 +134,7 @@ button.brand {
   text-indent: 0.3em;
 }
 .mark-neatly { color: var(--bark); }
-.mark-os { color: var(--sage-deep); }
+.mark-os { color: var(--sage-deep); justify-self: center; margin-top: 0.08em; }
 .mark-line {
   justify-self: stretch;
   width: 0;
