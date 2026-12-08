@@ -27,7 +27,7 @@ import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } fr
 import { cleanClock, clocksInOrder } from "./when";
 import { cleanRequests, newRequest, type Request, type RequestStatus } from "./capture";
 import { FIRST_INVOICE, numberInvoices } from "./invoice";
-import { cleanUsername, looksLikeHash, looksLikeSalt, nameFromUsername, usernameProblem, DECOY_SALT } from "./auth";
+import { cleanUsername, looksLikeHash, looksLikeSalt, nameFromUsername, usernameProblem, DECOY_SALT, DEMO_ORGANIZER } from "./auth";
 import { PRODUCT_NAME } from "./product";
 import { cleanChecklist, type SpaceCheck } from "./install";
 import { cleanPlan, type SpacePlan } from "./plan";
@@ -140,6 +140,34 @@ type Memory = {
 export function openBook(memory: Memory = browserMemory()) {
   return {
     load(): Shelf {
+      return read(memory);
+    },
+    /** A phone with no book yet opens the sample, signed out, as the demo organizer. */
+    ensureDemo(today: string): Shelf {
+      if (memory.getItem(STORAGE_KEY)) return read(memory);
+      const crew = demoCrew().map((member) =>
+        member.role === "owner"
+          ? {
+              ...member,
+              name: nameFromUsername(DEMO_ORGANIZER.username),
+              username: DEMO_ORGANIZER.username,
+              passwordSalt: DEMO_ORGANIZER.passwordSalt,
+              passwordHash: DEMO_ORGANIZER.passwordHash,
+            }
+          : member,
+      );
+      write(memory, {
+        ...demoShelf(today),
+        feed: [],
+        messages: demoMessages(),
+        waiting: demoWaiting(),
+        posted: [],
+        crew,
+        expenses: demoExpenses(today),
+        requests: [],
+        signedIn: null,
+        sample: true,
+      });
       return read(memory);
     },
     plantDemo(today: string): Shelf {

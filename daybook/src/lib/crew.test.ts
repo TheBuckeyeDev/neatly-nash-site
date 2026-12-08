@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sealPassword } from "./auth.ts";
+import { DEMO_ORGANIZER, hashPassword, sealPassword } from "./auth.ts";
 import { openBook } from "./book.ts";
 import { assignedTo, CREW_HELPER, CREW_OWNER, helperVisits, shortName, visitText, workflow } from "./crew.ts";
 
@@ -144,6 +144,54 @@ test("the organizer signs in with a username and password, and a helper does not
   );
   assert.equal(JSON.stringify(visits).includes("$"), false);
   assert.equal(JSON.stringify(visits).includes("120000"), false);
+});
+
+test("the demo organizer opens the sample, and her own sign-in replaces it", async () => {
+  const book = openBook(memory());
+  const planted = book.ensureDemo("2026-12-07");
+  assert.equal(planted.sample, true);
+  assert.equal(planted.signedIn, null);
+  assert.ok(planted.jobs.length > 0);
+  const owner = planted.crew.find((member) => member.role === "owner");
+  assert.equal(owner?.username, DEMO_ORGANIZER.username);
+  assert.equal(JSON.stringify(planted).includes(DEMO_ORGANIZER.password), false);
+  assert.equal(book.ensureDemo("2026-12-08").clients.length, planted.clients.length);
+
+  const hash = await hashPassword(DEMO_ORGANIZER.password, book.saltFor(DEMO_ORGANIZER.username));
+  const signed = book.signInWith(DEMO_ORGANIZER.username, hash);
+  assert.ok(!("error" in signed));
+  assert.equal(signed.signedIn, CREW_OWNER);
+  assert.equal("error" in book.signInWith(DEMO_ORGANIZER.username, "a".repeat(64)), true);
+
+  const helperSeal = await sealPassword("visit-only");
+  const added = book.addHelper({ name: "Jo Park", phone: "615-555-0199", username: "jopark", ...helperSeal });
+  assert.ok("member" in added);
+  const asHelper = book.signInWith("jopark", helperSeal.passwordHash);
+  assert.ok(!("error" in asHelper));
+  assert.notEqual(asHelper.signedIn, CREW_OWNER);
+  const visit = asHelper.jobs.find((job) => job.status === "booked");
+  assert.ok(visit);
+  book.updateJob(visit.id, { assigneeId: asHelper.signedIn, notes: "Gate code 4411. Quoted $1,200." });
+  const after = book.load();
+  const visits = helperVisits(after.jobs, after.crew, after.signedIn ?? "");
+  assert.equal(visits.length, 1);
+  assert.equal(visits[0]?.notes.includes("$"), false);
+  assert.equal(visits[0]?.notes.includes("1,200"), false);
+  assert.equal("totalCents" in (visits[0] ?? {}), false);
+
+  book.signIn(null);
+  const hers = await sealPassword("tidy-nest-book");
+  const own = book.startOwn({ businessName: "Tidy Nest", dayRateCents: 60000, username: "Krista", ...hers });
+  assert.ok(!("error" in own));
+  assert.equal(own.sample, false);
+  assert.equal(own.jobs.length, 0);
+  assert.equal(own.crew[0]?.username, "krista");
+  book.signIn(null);
+  assert.equal("error" in book.signInWith(DEMO_ORGANIZER.username, hash), true);
+  const back = book.signInWith("Krista", hers.passwordHash);
+  assert.ok(!("error" in back));
+  assert.equal(back.signedIn, CREW_OWNER);
+  assert.equal(book.ensureDemo("2026-12-09").crew[0]?.username, "krista");
 });
 
 test("short names keep the first name and an initial", () => {

@@ -2,6 +2,14 @@
 
 export const DECOY_SALT = "00000000000000000000000000000000";
 
+/** One organizer on the sign-in screen, so the book can be opened without creating an account. */
+export const DEMO_ORGANIZER = {
+  username: "organizer",
+  password: "neatly-os",
+  passwordSalt: "d4e0a000000000000000000000000001",
+  passwordHash: "0e871810f64eb4921708348fcf6a18b81ff27c3da5cd1001436546d3065c9abd",
+} as const;
+
 export function cleanUsername(value: unknown): string {
   if (typeof value !== "string") return "";
   return value.trim().toLowerCase().slice(0, 40);

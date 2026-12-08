@@ -43,7 +43,7 @@ import { ToolList, useToolStatus } from "./tools";
 import { LATER_SECTIONS, LEAD_SECTIONS, connectBanner } from "../lib/tools";
 import { depositCents, nudgeText, withNudges } from "../lib/estimate";
 import { ProductRunPanel } from "./run";
-import { hashPassword, memberHasLogin, passwordProblem, sealPassword, usernameProblem } from "../lib/auth";
+import { DEMO_ORGANIZER, hashPassword, memberHasLogin, passwordProblem, sealPassword, usernameProblem } from "../lib/auth";
 import { EMPTY } from "../lib/empty";
 import { assignedTo, helperVisits, shortName, visitText, workflow, type CrewMember } from "../lib/crew";
 import type { Expense } from "../lib/ledger";
@@ -262,6 +262,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [signedIn, setSignedIn] = useState<string | null>(null);
   const [sample, setSample] = useState(false);
   const [legal, setLegal] = useState<null | "privacy" | "terms">(null);
+  const [creating, setCreating] = useState(false);
   const [ready, setReady] = useState(false);
   const [posted, setPosted] = useState<string[]>([]);
   const [calling, setCalling] = useState<string | null>(null);
@@ -333,7 +334,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }, [draft, savedMark]);
 
   useEffect(() => {
-    const shelf = openBook().load();
+    const shelf = openBook().ensureDemo(utcToday());
     setSettings(shelf.settings);
     setConnections(shelf.connections);
     setJobs(shelf.jobs);
@@ -485,6 +486,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   function startMyOwn() {
+    setCreating(true);
     signAs(null);
   }
 
@@ -497,6 +499,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
       const field = opened.error === "code" ? "password" : opened.error;
       return { field, message: opened.message };
     }
+    setCreating(false);
     refreshBook();
     setTab("home");
     setTool(null);
@@ -1297,14 +1300,21 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
             <Mark large />
             <p className="say">Opening the book.</p>
           </div>
-        ) : memberHasLogin(ownerAccount) ? (
+        ) : memberHasLogin(ownerAccount) && !creating ? (
           <SignIn
+            demo={
+              ownerAccount?.username === DEMO_ORGANIZER.username
+                ? { username: DEMO_ORGANIZER.username, password: DEMO_ORGANIZER.password }
+                : null
+            }
+            onOwn={ownerAccount?.username === DEMO_ORGANIZER.username ? () => setCreating(true) : undefined}
             onSubmit={async (username, password) => {
               const problem = usernameProblem(username) ?? passwordProblem(password);
               if (problem) return problem;
               const hash = await hashPassword(password, openBook().saltFor(username));
               const signed = openBook().signInWith(username, hash);
               if ("error" in signed) return signed.error;
+              setCreating(false);
               refreshBook();
               return null;
             }}
@@ -1313,6 +1323,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
         ) : (
           <FirstRun
             askBusiness={askBusiness}
+            onBack={creating ? () => setCreating(false) : undefined}
             onOpen={openOwnBook}
             onJoin={async (code) => {
               try {
@@ -2359,6 +2370,7 @@ function FirstRun({
   onOpen,
   onJoin,
   onLegal,
+  onBack,
 }: {
   askBusiness: boolean;
   onOpen: (
@@ -2367,6 +2379,7 @@ function FirstRun({
   ) => { field: "name" | "rate" | "username" | "password"; message: string } | null;
   onJoin: (code: string) => Promise<string | null>;
   onLegal: (kind: "privacy" | "terms") => void;
+  onBack?: () => void;
 }) {
   const [name, setName] = useState("");
   const [rate, setRate] = useState("");
@@ -2431,6 +2444,13 @@ function FirstRun({
         void submit();
       }}
     >
+      {onBack ? (
+        <div className="back-row">
+          <button className="text-btn" type="button" onClick={onBack}>
+            Back
+          </button>
+        </div>
+      ) : null}
       <Mark large />
       <h2>{askBusiness ? "Your book" : "Your sign-in"}</h2>
       <p className="say">
@@ -2523,13 +2543,18 @@ function FirstRun({
 function SignIn({
   onSubmit,
   onLegal,
+  demo = null,
+  onOwn,
 }: {
   onSubmit: (username: string, password: string) => Promise<string | null>;
   onLegal: (kind: "privacy" | "terms") => void;
+  demo?: { username: string; password: string } | null;
+  onOwn?: () => void;
 }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState("");
+  const [filling, setFilling] = useState(false);
 
   return (
     <form
@@ -2556,6 +2581,42 @@ function SignIn({
           Sign in
         </button>
       </div>
+      {demo ? (
+        <aside className="demo-sign">
+          <p className="demo-kicker">Demo organizer</p>
+          <p>
+            Username <strong>{demo.username}</strong>
+          </p>
+          <p>
+            Password <strong>{demo.password}</strong>
+          </p>
+          <button
+            className="secondary"
+            type="button"
+            disabled={filling}
+            onClick={() => {
+              if (filling) return;
+              setFilling(true);
+              setUsername(demo.username);
+              setPassword(demo.password);
+              setProblem("");
+              window.setTimeout(() => {
+                void onSubmit(demo.username, demo.password).then((error) => {
+                  setProblem(error ?? "");
+                  setFilling(false);
+                });
+              }, 450);
+            }}
+          >
+            Fill and sign in
+          </button>
+        </aside>
+      ) : null}
+      {onOwn ? (
+        <button className="text-btn" type="button" onClick={onOwn}>
+          Start my own
+        </button>
+      ) : null}
       <LegalLinks onPick={onLegal} />
     </form>
   );
