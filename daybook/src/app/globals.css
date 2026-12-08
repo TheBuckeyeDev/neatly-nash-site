@@ -1051,12 +1051,14 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
   transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease, background-color 120ms ease;
 }
 .gate-person:hover { box-shadow: 0 14px 32px -16px rgba(90, 60, 25, 0.4); }
-.gate-person:active {
+.gate-person:active,
+.gate-person[aria-pressed="true"] {
   transform: scale(0.98);
   background: var(--green-soft);
   border-color: var(--tan);
   box-shadow: 0 6px 16px -14px rgba(90, 60, 25, 0.35);
 }
+.gate-person:disabled { opacity: 0.55; cursor: default; }
 .gate-avatar {
   display: grid;
   place-items: center;
