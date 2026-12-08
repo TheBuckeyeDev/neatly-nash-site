@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { isProductName, PRODUCT_NAME } from "./product.ts";
 
@@ -77,4 +77,50 @@ test("the wordmark copies the site logo's type, weight, color, and line", () => 
   assert.equal(app.includes(".mark-rule"), false);
   assert.equal(app.includes("width: 42%"), false);
   assert.match(app, /\.tabs \{[\s\S]*?padding: 8px 8px calc\(8px \+ env\(safe-area-inset-bottom\)\)/);
+});
+
+test("a desktop pin uses the home screen icon", () => {
+  const manifest = readFileSync(new URL("../app/manifest.ts", import.meta.url), "utf8");
+  const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
+  const mobile = readFileSync(new URL("../../mobile/index.html", import.meta.url), "utf8");
+  const worker = readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8");
+  assert.match(manifest, /src: "\/icon-192\.png", sizes: "192x192", type: "image\/png", purpose: "any"/);
+  assert.match(manifest, /src: "\/icon-512\.png", sizes: "512x512", type: "image\/png", purpose: "any"/);
+  assert.match(manifest, /src: "\/icon-maskable\.png", sizes: "512x512", type: "image\/png", purpose: "maskable"/);
+  assert.match(layout, /url: "\/favicon\.ico"/);
+  assert.match(layout, /url: "\/apple-touch-icon\.png", sizes: "180x180", type: "image\/png"/);
+  assert.match(layout, /url: "\/icon-192\.png", sizes: "192x192", type: "image\/png"/);
+  assert.match(layout, /url: "\/icon-512\.png", sizes: "512x512", type: "image\/png"/);
+  assert.match(layout, /shortcut:/);
+  assert.match(mobile, /rel="shortcut icon" href="\/favicon\.ico"/);
+  assert.match(mobile, /rel="apple-touch-icon" href="\/apple-touch-icon\.png"/);
+  assert.match(mobile, /rel="icon" href="\/favicon\.ico"/);
+  assert.match(mobile, /rel="icon" href="\/icon-192\.png"/);
+
+  const png = (name: string) => readFileSync(new URL(`../../public/${name}`, import.meta.url));
+  const size = (bytes: Buffer) => ({ w: bytes.readUInt32BE(16), h: bytes.readUInt32BE(20) });
+  for (const [name, w, h] of [
+    ["icon-192.png", 192, 192],
+    ["icon-512.png", 512, 512],
+    ["icon-maskable.png", 512, 512],
+    ["apple-touch-icon.png", 180, 180],
+  ] as const) {
+    const bytes = png(name);
+    assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", name);
+    assert.deepEqual(size(bytes), { w, h }, name);
+  }
+  assert.ok(readFileSync(new URL("../app/icon.png", import.meta.url)).equals(png("icon-512.png")));
+  assert.ok(readFileSync(new URL("../app/apple-icon.png", import.meta.url)).equals(png("apple-touch-icon.png")));
+  const favicon = readFileSync(new URL("../../public/favicon.ico", import.meta.url));
+  assert.equal(existsSync(new URL("../app/favicon.ico", import.meta.url)), false);
+  assert.equal(favicon.readUInt16LE(0), 0);
+  assert.equal(favicon.readUInt16LE(2), 1);
+  const count = favicon.readUInt16LE(4);
+  const widths = Array.from({ length: count }, (_, i) => favicon[6 + i * 16] || 256);
+  assert.ok(widths.includes(32) && widths.includes(256), widths.join(","));
+
+  assert.match(worker, /const CACHE = "neatly-os-static-v4"/);
+  assert.equal(worker.includes("sortlight-static"), false);
+  assert.match(worker, /pathname === "\/favicon\.ico"/);
+  assert.match(worker, /pathname === "\/apple-touch-icon\.png"/);
 });

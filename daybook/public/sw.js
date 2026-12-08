@@ -1,7 +1,8 @@
 // Keeps the phone installable. API calls always go to the network.
-// Fonts and icons can be reused when the driveway signal drops mid-quote.
+// Fonts can be reused when the driveway signal drops mid-quote.
+// Icons are fetched fresh so a pin shows the current home screen mark, and the last copy stays for the driveway.
 
-const CACHE = "sortlight-static-v3";
+const CACHE = "neatly-os-static-v4";
 const SHELL = "sortlight-shell-v1";
 
 self.addEventListener("install", (event) => {
@@ -16,6 +17,35 @@ self.addEventListener("activate", (event) => {
       .then(() => self.clients.claim()),
   );
 });
+
+function isIcon(pathname) {
+  return pathname.startsWith("/icon") || pathname.startsWith("/apple-icon") || pathname === "/apple-touch-icon.png" || pathname === "/favicon.ico";
+}
+
+async function reuse(request) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(request);
+  const fresh = fetch(request)
+    .then((response) => {
+      if (response.ok) cache.put(request, response.clone());
+      return response;
+    })
+    .catch(() => cached);
+  return cached || fresh;
+}
+
+async function currentIcon(request) {
+  const cache = await caches.open(CACHE);
+  try {
+    const fresh = await fetch(request);
+    if (fresh.ok) cache.put(request, fresh.clone());
+    return fresh;
+  } catch {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    return new Response("", { status: 504 });
+  }
+}
 
 async function shell(request) {
   const cache = await caches.open(SHELL);
@@ -43,18 +73,11 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(shell(request));
     return;
   }
-  const cacheable = url.pathname.startsWith("/fonts/") || url.pathname.startsWith("/icon");
-  if (!cacheable) return;
-  event.respondWith(
-    caches.open(CACHE).then(async (cache) => {
-      const cached = await cache.match(request);
-      const fresh = fetch(request)
-        .then((response) => {
-          if (response.ok) cache.put(request, response.clone());
-          return response;
-        })
-        .catch(() => cached);
-      return cached || fresh;
-    }),
-  );
+  if (url.pathname.startsWith("/fonts/")) {
+    event.respondWith(reuse(request));
+    return;
+  }
+  if (isIcon(url.pathname)) {
+    event.respondWith(currentIcon(request));
+  }
 });
