@@ -65,6 +65,18 @@ export function planFor(spaceIds: readonly SpaceId[], existing: readonly SpacePl
   );
 }
 
+/** The note the household keeps: where things live, the groups, and how full to leave it. */
+export function householdNote(plans: readonly SpacePlan[], tuneUpOn = ""): string[] {
+  const lines = plans.flatMap((plan) => {
+    if (plan.groups.length === 0) return [];
+    const groups = plan.groups.map((group) => group.name.toLowerCase()).join(", ");
+    const color = plan.colorOrder ? " Things sit by color inside each group." : "";
+    return [`${spaceName(plan.spaceId)}: ${groups}.${color} Keep it about 80% full so it stays easy.`];
+  });
+  if (lines.length === 0) return [];
+  return ["Where things live now:", ...lines, ...(tuneUpOn ? [`A tune-up on ${tuneUpOn} keeps it that way.`] : [])];
+}
+
 export function spaceName(spaceId: SpaceId): string {
   return SPACES.find((space) => space.id === spaceId)?.name ?? "Room";
 }

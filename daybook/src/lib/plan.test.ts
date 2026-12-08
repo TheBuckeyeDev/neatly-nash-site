@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { binCounts, cleanPlan, labelList, labelText, planFor, productLines, starterGroups } from "./plan.ts";
+import { binCounts, cleanPlan, householdNote, labelList, labelText, planFor, productLines, starterGroups } from "./plan.ts";
 
 test("each space starts with groups she can keep or change, and the bins fit the room", () => {
   const pantry = starterGroups("pantry");
@@ -40,6 +40,18 @@ test("the product list reads like a shopping list and counts bins by size", () =
   plans[0]!.groups[0] = { ...plans[0]!.groups[0]!, bin: "large", look: "opaque", qty: 1 };
   assert.equal(productLines(plans).length, 2);
   assert.deepEqual(binCounts(plans), { "bin-large": 1, "bin-medium": 4 });
+});
+
+test("the household note says where things live and to leave room", () => {
+  const note = householdNote(
+    [{ spaceId: "pantry", groups: starterGroups("pantry").slice(0, 2), colorOrder: true }],
+    "Thursday, March 12",
+  );
+  assert.match(note[1] ?? "", /Pantry: pasta and grains, snacks\./);
+  assert.match(note[1] ?? "", /by color/);
+  assert.match(note[1] ?? "", /80% full/);
+  assert.match(note.at(-1) ?? "", /Thursday, March 12/);
+  assert.deepEqual(householdNote([]), []);
 });
 
 test("a broken plan on the shelf is cleaned, not trusted", () => {

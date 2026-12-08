@@ -3,6 +3,7 @@
 // What the client reads carries her business name, never the product's.
 
 import { googleCalendarUrl } from "./connections";
+import { householdNote, type SpacePlan } from "./plan";
 import { clientBusinessName, icsForQuote, mailtoQuote, smsQuote, type Handoff } from "./handoff";
 import {
   SPACES,
@@ -26,6 +27,7 @@ export type TuneUpJob = {
   email: string;
   town: string;
   visit?: { service: ServiceId; spaceIds: SpaceId[]; rooms: number; condition: ConditionId };
+  plan?: SpacePlan[];
 };
 
 export type TuneUpOffer = {
@@ -115,6 +117,7 @@ function offerLines(job: TuneUpJob, quote: Quote, on: string, business: string):
     `Hi ${first}, it's ${business}. Thank you for today.`,
     `To keep ${whatWeSetUp(job)} working, I offer a Seasonal Tune-Up: ${formatDays(quote.laborDays)} for ${formatMoney(quote.totalCents)}${travel}.`,
     `I could come back ${longDate(on)}. Want me to hold it?`,
+    ...householdNote(job.plan ?? [], longDate(on)),
   ];
 }
 
