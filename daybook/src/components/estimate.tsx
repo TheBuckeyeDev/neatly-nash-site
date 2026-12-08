@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { paymentUrl, type Connections } from "../lib/connections";
+import { CHIME_PAY_PAGE, chimeSign, payInstruction, paymentUrl, type Connections } from "../lib/connections";
 import {
   NEATLY_NASH_KIT,
   TERMS,
@@ -14,6 +14,7 @@ import {
 import { mailtoQuote, quoteBody, smsQuote, type Handoff } from "../lib/handoff";
 import type { Settings } from "../lib/pricing";
 import css from "./estimate.module.css";
+import { usePayHref } from "./pay";
 
 type Job = EstimateJob & { phone: string; email: string };
 
@@ -53,7 +54,15 @@ export function EstimateScreen({
     totalCents: depositCents(job.totalCents),
     businessName: business,
   };
-  const payUrl = paymentUrl(connections, base);
+  const pasted = paymentUrl(connections, base);
+  const provider = connections.payWith === "stripe" || connections.payWith === "square" ? connections.payWith : null;
+  const { href: payUrl, making } = usePayHref({
+    href: pasted,
+    note: null,
+    mint: provider ? { provider, ref: `${job.id}:deposit`, cents: base.totalCents, label: `Deposit, ${job.serviceName}` } : null,
+  });
+  const payNote = payUrl ? null : payInstruction(connections, base.totalCents);
+  const chime = chimeSign(connections);
   const estimate = useMemo(
     () => clientEstimate({ job, settings, jobs, today, payUrl, offerAddOn }),
     [job, settings, jobs, today, payUrl, offerAddOn],
@@ -62,7 +71,7 @@ export function EstimateScreen({
     ...base,
     spoken: estimateLines(estimate),
     totalCents: job.totalCents,
-    deposit: { cents: estimate.depositCents, payUrl, terms: `${TERMS} Through ${estimate.goodThrough}.` },
+    deposit: { cents: estimate.depositCents, payUrl, payNote, terms: `${TERMS} Through ${estimate.goodThrough}.` },
   };
   const first = job.clientName.trim().split(/\s+/)[0] || "they";
   const text = job.phone.replace(/\D/g, "").length >= 10 ? smsQuote(handoff) : null;
@@ -72,7 +81,7 @@ export function EstimateScreen({
     setDrawing(true);
     setMessage("");
     try {
-      const blob = await drawEstimate(estimate, photos);
+      const blob = await drawEstimate(estimate, photos, payNote);
       const name = `${slug(business) || "estimate"}-${slug(job.clientName) || "client"}.png`;
       const file = new File([blob], name, { type: "image/png" });
       const body = quoteBody(handoff);
@@ -144,6 +153,13 @@ export function EstimateScreen({
             <a className={css.pay} href={payUrl} target="_blank" rel="noopener noreferrer">
               Pay {estimate.deposit} to hold the day
             </a>
+          ) : payNote && chime ? (
+            <>
+              <a className={css.pay} href={CHIME_PAY_PAGE} target="_blank" rel="noopener noreferrer">
+                Pay {estimate.deposit} to {chime} on Chime
+              </a>
+              <p>Chime Pay Anyone works from a Chime account.</p>
+            </>
           ) : null}
           {estimate.openDays.length > 0 ? <p>Open: {estimate.openDays.join(" or ")}.</p> : null}
         </div>
@@ -154,21 +170,21 @@ export function EstimateScreen({
           <input type="checkbox" checked={offerAddOn} onChange={(event) => setOfferAddOn(event.target.checked)} />
           <span>Offer one add-on</span>
         </label>
-        <button className="primary wide" type="button" onClick={() => void sendPicture()} disabled={drawing}>
-          {drawing ? "Getting it ready…" : `Send it to ${first}`}
+        <button className="primary wide" type="button" onClick={() => void sendPicture()} disabled={drawing || making}>
+          {drawing ? "Getting it ready…" : making ? "Making the pay link…" : `Send it to ${first}`}
         </button>
         <div className="day-quiet">
-          {text ? (
+          {text && !making ? (
             <a className="text-btn" href={text} onClick={() => onSent("text")}>
               Send as a text
             </a>
           ) : null}
-          {mail ? (
+          {mail && !making ? (
             <a className="text-btn" href={mail} onClick={() => onSent("email")}>
               Send as an email
             </a>
           ) : null}
-          {payUrl ? null : (
+          {payUrl || payNote || making ? null : (
             <button className="text-btn" type="button" onClick={onOpenConnections}>
               Add a pay link
             </button>
@@ -184,7 +200,7 @@ const WIDTH = 1080;
 const PAD = 72;
 
 /** The same page, drawn as one picture for a text. */
-async function drawEstimate(estimate: ClientEstimate, photos: string[]): Promise<Blob> {
+async function drawEstimate(estimate: ClientEstimate, photos: string[], payNote: string | null): Promise<Blob> {
   const kit = NEATLY_NASH_KIT;
   const canvas = document.createElement("canvas");
   canvas.width = WIDTH;
@@ -256,6 +272,7 @@ async function drawEstimate(estimate: ClientEstimate, photos: string[]): Promise
   rule();
   write(estimate.terms, `500 36px ${kit.body}`, kit.ink, 36);
   write(`${estimate.deposit} holds the day. Through ${estimate.goodThrough}.`, `400 34px ${kit.body}`, kit.ink, 34);
+  if (payNote) write(payNote, `400 34px ${kit.body}`, kit.ink, 34);
   if (estimate.openDays.length > 0) write(`Open: ${estimate.openDays.join(" or ")}.`, `400 34px ${kit.body}`, kit.ink, 34);
   y += PAD - 20;
 

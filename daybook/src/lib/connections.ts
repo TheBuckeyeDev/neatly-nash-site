@@ -9,6 +9,7 @@ export const PAY_TOOLS = [
   { id: "cash", name: "Cash App" },
   { id: "stripe", name: "Stripe" },
   { id: "square", name: "Square" },
+  { id: "chime", name: "Chime" },
 ] as const;
 
 export const CLIENT_TOOLS = [
@@ -25,6 +26,7 @@ export type Connections = {
   cashTag: string;
   stripeLink: string;
   squareLink: string;
+  chimeSign: string;
   bookkeeperEmail: string;
   clientTool: ClientTool;
   clientUrl: string;
@@ -39,6 +41,7 @@ export const DEFAULT_CONNECTIONS: Connections = {
   cashTag: "",
   stripeLink: "",
   squareLink: "",
+  chimeSign: "",
   bookkeeperEmail: "",
   clientTool: "honeybook",
   clientUrl: "",
@@ -86,6 +89,7 @@ export type SupplyLink = {
   amazon: string;
 };
 
+const CHIME_SIGN = /^[A-Za-z0-9_-]{2,30}$/;
 const OPEN = new Set(["walkthrough", "quoted"]);
 const ON_CALENDAR = new Set(["booked", "in_progress"]);
 const FINISHED = new Set(["done", "tune_up"]);
@@ -93,8 +97,8 @@ const FINISHED = new Set(["done", "tune_up"]);
 export function cleanConnections(value: unknown): Connections {
   const body = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
   const payWith: Connections["payWith"] =
-    body.payWith === "venmo" || body.payWith === "cash" || body.payWith === "stripe" || body.payWith === "square"
-      ? body.payWith
+    typeof body.payWith === "string" && PAY_TOOLS.some((tool) => tool.id === body.payWith)
+      ? (body.payWith as PayTool)
       : "";
   const clientTool = body.clientTool === "dubsado" ? "dubsado" : "honeybook";
   return {
@@ -103,6 +107,7 @@ export function cleanConnections(value: unknown): Connections {
     cashTag: cleanHandle(body.cashTag, /^[A-Za-z0-9]{1,20}$/, "$"),
     stripeLink: httpsOn(body.stripeLink, ["buy.stripe.com", "donate.stripe.com", "book.stripe.com"]),
     squareLink: httpsOn(body.squareLink, ["square.link", "squareup.com", "square.site"]),
+    chimeSign: cleanHandle(body.chimeSign, CHIME_SIGN, "$"),
     bookkeeperEmail: cleanEmail(body.bookkeeperEmail),
     clientTool,
     clientUrl: httpsOn(body.clientUrl, CLIENT_HOSTS[clientTool]),
@@ -126,6 +131,9 @@ export function connectionProblem(value: unknown): string | null {
   }
   if (filled(body.squareLink) && !httpsOn(body.squareLink, ["square.link", "squareup.com", "square.site"])) {
     return "Use the https link from Square.";
+  }
+  if (filled(body.chimeSign) && !cleanHandle(body.chimeSign, CHIME_SIGN, "$")) {
+    return "A $ChimeSign is letters and numbers, without the $.";
   }
   if (filled(body.bookkeeperEmail) && !cleanEmail(body.bookkeeperEmail)) {
     return "The bookkeeper email should look like a real address.";
@@ -194,13 +202,31 @@ export function googleCalendarUrl(handoff: Handoff): string | null {
 export function paymentUrl(connections: Connections, handoff: Handoff): string | null {
   if (connections.payWith === "venmo") return venmoUrl(connections.venmo, handoff);
   if (connections.payWith === "cash") return cashAppUrl(connections.cashTag, handoff);
-  if (connections.payWith === "stripe") return stripePayUrl(connections.stripeLink, handoff);
+  if (connections.payWith === "stripe") return stripePayUrl(connections.stripeLink);
   if (connections.payWith === "square") return squarePayUrl(connections.squareLink);
   return null;
 }
 
+// Chime documents no per-handle pay URL, so the link is its public Pay Anyone page
+// and the $ChimeSign and amount travel as words beside it.
+export const CHIME_PAY_PAGE = "https://www.chime.com/pay-anyone/";
+
+export function chimeSign(connections: Connections): string | null {
+  if (connections.payWith !== "chime") return null;
+  const sign = cleanHandle(connections.chimeSign, CHIME_SIGN, "$");
+  return sign ? `$${sign}` : null;
+}
+
+/** Chime has no payment link for an amount, only a member's $ChimeSign. */
+export function payInstruction(connections: Connections, cents: number): string | null {
+  const sign = chimeSign(connections);
+  if (!sign) return null;
+  const amount = cents > 0 ? `${dollarsWords(cents)} ` : "";
+  return `Pay ${amount}to ${sign} with Chime Pay Anyone (from a Chime account): ${CHIME_PAY_PAGE}`;
+}
+
 export function payReady(connections: Connections): boolean {
-  return paymentUrl(connections, blankHandoff()) !== null;
+  return paymentUrl(connections, blankHandoff()) !== null || payInstruction(connections, 0) !== null;
 }
 
 export function booksMailto(connections: Connections, handoff: Handoff): string | null {
@@ -322,15 +348,9 @@ function cashAppUrl(tag: string, handoff: Handoff): string | null {
   return `https://cash.app/$${cashtag}/${dollars(handoff.totalCents)}`;
 }
 
-function stripePayUrl(link: string, handoff: Handoff): string | null {
-  const base = httpsOn(link, ["buy.stripe.com", "donate.stripe.com", "book.stripe.com"]);
-  if (!base) return null;
-  const url = new URL(base);
-  const email = cleanEmail(handoff.email);
-  if (email) url.searchParams.set("prefilled_email", email);
-  const ref = slug(handoff.clientName);
-  if (ref) url.searchParams.set("client_reference_id", ref);
-  return url.toString();
+// The client types her own email on Stripe's page, so the link carries no name or address.
+function stripePayUrl(link: string): string | null {
+  return httpsOn(link, ["buy.stripe.com", "donate.stripe.com", "book.stripe.com"]) || null;
 }
 
 function squarePayUrl(link: string): string | null {
@@ -408,12 +428,4 @@ function csvCell(value: string): string {
   const safe = /^[=+\-@]/.test(value) ? `'${value}` : value;
   if (/[",\r\n]/.test(safe)) return `"${safe.replace(/"/g, '""')}"`;
   return safe;
-}
-
-function slug(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 40);
 }

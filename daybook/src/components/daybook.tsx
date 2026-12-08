@@ -17,6 +17,7 @@ import {
   clientHome,
   deskPicture,
   googleCalendarUrl,
+  payInstruction,
   paymentUrl,
   spokenDate,
   supplyLinks,
@@ -29,6 +30,9 @@ import { InvoiceScreen, MonthScreen, PostsScreen, ReviewsScreen, ThreadScreen } 
 import { LedgerScreen } from "./ledger";
 import { TeamScreen } from "./team";
 import { EstimateScreen } from "./estimate";
+import { BankRow } from "./bank";
+import type { DepositMatch } from "../lib/bank";
+import { PayAccountRow, PayAccountsProvider, PayButton, canAsk, usePayAccounts, type PayAsk } from "./pay";
 import { depositCents, nudgeText, withNudges } from "../lib/estimate";
 import { ProductRunPanel } from "./run";
 import { assignedTo, workflow, type CrewMember } from "../lib/crew";
@@ -201,6 +205,14 @@ const starter: Draft = {
 };
 
 export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
+  return (
+    <PayAccountsProvider>
+      <DaybookScreens initialTab={initialTab} />
+    </PayAccountsProvider>
+  );
+}
+
+function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [seed] = useState(() => demoShelf(utcToday()));
   const [tab, setTab] = useState<Tab>(initialTab);
   const [face, setFace] = useState<Face>("today");
@@ -297,6 +309,16 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
       window.clearTimeout(first);
       window.clearInterval(timer);
     };
+  }, []);
+
+  useEffect(() => {
+    const back = connectReturn(window.location.search);
+    if (!back) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    setDeskFrom("hub");
+    setTab("desk");
+    setDesk("connections");
+    setBanner(back);
   }, []);
 
   useEffect(() => {
@@ -585,6 +607,21 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
     remember("estimate", job.clientName, `Deposit in, ${formatMoney(depositCents(job.totalCents))}.`, job.clientId ?? "", job.id);
     refreshBook();
     setBanner(`The deposit from ${job.clientName} is in. Pick a day.`);
+  }
+
+  function recordBankMatch(match: DepositMatch) {
+    const job = jobs.find((item) => item.id === match.jobId);
+    if (!job) return;
+    const change = match.kind === "deposit" ? { depositOn: match.deposit.date } : { paidOn: match.deposit.date };
+    const saved = openBook().updateJob(job.id, change);
+    if (!saved || "error" in saved) {
+      setBanner(!saved ? "That job isn't in the book." : saved.error);
+      return;
+    }
+    const what = match.kind === "deposit" ? "Deposit in" : "Paid";
+    remember(match.kind === "deposit" ? "estimate" : "invoice", job.clientName, `${what}, ${formatMoney(match.deposit.cents)}, from the bank.`, job.clientId ?? "", job.id);
+    refreshBook();
+    setBanner(`${what} for ${job.clientName}, from the bank.`);
   }
 
   function sendNudge(job: Job) {
@@ -1225,7 +1262,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           }}
           payLink={(jobId) => {
             const job = jobs.find((item) => item.id === jobId);
-            return job ? paymentUrl(connections, handoffOf(job)) : null;
+            return job ? payAskFor(connections, handoffOf(job), job.id) : { href: null, note: null };
           }}
           onName={openRates}
           onConnections={() => {
@@ -1509,6 +1546,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
               connections={connections}
               jobs={jobs}
               onSaved={setConnections}
+              onMatch={recordBankMatch}
             />
           ) : null}
           {desk === "rates" && settings ? <RatesPanel settings={settings} setSettings={ratesSaved} /> : null}
@@ -1754,10 +1792,11 @@ function DayRow({
   const [phone, setPhone] = useState("");
   const [pickDay, setPickDay] = useState(false);
   const [addPhone, setAddPhone] = useState(false);
+  const payAccounts = usePayAccounts();
   if (!job) return null;
   const needsNumber = !card.action && !job.phone.trim() && (job.status === "booked" || job.status === "in_progress");
   const calendarHref = googleCalendarUrl(handoffOf(job));
-  const payHref = paymentUrl(connections, handoffOf(job));
+  const pay = payAskFor(connections, handoffOf(job), job.id);
   return (
     <article className={lead ? "day-card day-next" : "day-card"}>
       <div>
@@ -1775,12 +1814,10 @@ function DayRow({
           </a>
         </div>
       ) : card.action === "pay" ? (
-        <div className={payHref ? "day-act" : "day-act one"}>
-          {payHref ? (
-            <a className="secondary" href={payHref} target="_blank" rel="noopener noreferrer">
-              Ask them to pay
-            </a>
-          ) : null}
+        <div className={canAsk(pay, payAccounts.status) ? "day-act" : "day-act one"}>
+          <PayButton ask={pay} className="secondary">
+            Ask them to pay
+          </PayButton>
           <button className="primary" type="button" onClick={() => onAct(job, "pay")}>
             They paid
           </button>
@@ -3435,6 +3472,7 @@ function JobsPanel({
                 <details className="fold">
                   <summary>Send this</summary>
                 <ToolLinks
+                  jobId={job.id}
                   connections={connections}
                   supplies={suppliesFromLines(job.lines).map((item) => ({ name: item.name, qty: item.qty }))}
                   onOpenConnections={onOpenConnections}
@@ -3494,11 +3532,13 @@ function JobsPanel({
 }
 
 function ToolLinks({
+  jobId,
   handoff,
   connections,
   supplies,
   onOpenConnections,
 }: {
+  jobId: string;
   handoff: Handoff;
   connections: Connections;
   supplies: { name: string; qty: number }[];
@@ -3507,7 +3547,8 @@ function ToolLinks({
   const [message, setMessage] = useState("");
   const file = icsForQuote(handoff);
   const google = googleCalendarUrl(handoff);
-  const pay = paymentUrl(connections, handoff);
+  const pay = payAskFor(connections, handoff, jobId);
+  const payAccounts = usePayAccounts();
   const books = booksMailto(connections, handoff);
   const shops = supplyLinks(supplies);
   const clientTool = CLIENT_TOOLS.find((tool) => tool.id === connections.clientTool)?.name ?? "HoneyBook";
@@ -3567,10 +3608,10 @@ function ToolLinks({
         <button className="secondary" type="button" onClick={downloadCalendar}>
           This phone
         </button>
-        {pay ? (
-          <a className="secondary" href={pay} target="_blank" rel="noopener noreferrer">
+        {canAsk(pay, payAccounts.status) ? (
+          <PayButton ask={pay} className="secondary">
             Ask them to pay {formatMoney(handoff.totalCents)}
-          </a>
+          </PayButton>
         ) : (
           <button className="secondary" type="button" onClick={onOpenConnections}>
             Set up pay
@@ -3656,10 +3697,12 @@ function ConnectionsPanel({
   connections,
   jobs,
   onSaved,
+  onMatch,
 }: {
   connections: Connections;
   jobs: Job[];
   onSaved: (connections: Connections) => void;
+  onMatch: (match: DepositMatch) => void;
 }) {
   const [draft, setDraft] = useState(connections);
   const [message, setMessage] = useState("");
@@ -3703,7 +3746,7 @@ function ConnectionsPanel({
     <form className="panel rates" onSubmit={save}>
       <h2>Connections</h2>
       <p className="lede">
-        Sortlight stays where you price the work. These open the other tools with the job already filled in. Nothing signs in, and no password is stored.
+        Sortlight stays where you price the work. These open the other tools with the job already filled in. No password is stored here. An account you connect signs in on its own site, and its key stays on Sortlight's server, never on this phone.
       </p>
 
       <section className="connect">
@@ -3713,7 +3756,10 @@ function ConnectionsPanel({
 
       <section className="connect">
         <h3>Pay</h3>
-        <p>Venmo and Cash App request the exact total. Stripe and Square open the payment link you already use.</p>
+        <p>
+          Venmo and Cash App request the exact total. Stripe and Square can sign in and make a link for each job, or open the link you paste. Chime
+          shares your $ChimeSign.
+        </p>
         <div className="chips" role="group" aria-label="How they pay">
           {PAY_TOOLS.map((tool) => (
             <button
@@ -3750,6 +3796,8 @@ function ConnectionsPanel({
             />
           </label>
         ) : null}
+        {draft.payWith === "stripe" ? <PayAccountRow provider="stripe" name="Stripe" /> : null}
+        {draft.payWith === "square" ? <PayAccountRow provider="square" name="Square" /> : null}
         {draft.payWith === "stripe" ? (
           <label>
             Stripe payment link
@@ -3776,7 +3824,28 @@ function ConnectionsPanel({
             />
           </label>
         ) : null}
+        {draft.payWith === "chime" ? (
+          <>
+            <label>
+              Your $ChimeSign
+              <input
+                value={draft.chimeSign}
+                onChange={(event) => setDraft({ ...draft, chimeSign: event.target.value })}
+                placeholder="yourname"
+                autoCapitalize="none"
+                autoCorrect="off"
+              />
+            </label>
+            <p className="note-line">
+              Chime has no business account, payment link, or sign-in for apps. Its API is for approved partners only. Sortlight sends your
+              $ChimeSign, the amount, and a link to Chime Pay Anyone. Only a client with a Chime account can pay it, so keep a second way to pay
+              for everyone else. To see Chime deposits, connect your Chime bank account below.
+            </p>
+          </>
+        ) : null}
       </section>
+
+      <BankRow jobs={jobs} today={todayIso()} onMatch={onMatch} />
 
       <section className="connect">
         <h3>Books</h3>
@@ -4179,6 +4248,28 @@ function Pace({ jobs, onUsePace }: { jobs: Job[]; onUsePace: (factor: number) =>
       )}
     </p>
   );
+}
+
+function connectReturn(search: string): string | null {
+  const query = new URLSearchParams(search);
+  const names: Record<string, string> = { stripe: "Stripe", square: "Square" };
+  const name = names[query.get("connect") ?? ""];
+  if (!name) return null;
+  const result = query.get("result");
+  if (result === "ok") return `${name} is connected. Pay links now come from your account.`;
+  if (result === "denied") return `${name} wasn't connected. The pasted link still works.`;
+  return `${name} didn't connect. Try again, or keep using the pasted link.`;
+}
+
+/** ref is the job id, so a pay link never carries the client's name. */
+function payAskFor(connections: Connections, handoff: Handoff, ref: string): PayAsk {
+  const href = paymentUrl(connections, handoff);
+  const provider = connections.payWith === "stripe" || connections.payWith === "square" ? connections.payWith : null;
+  return {
+    href,
+    note: href ? null : payInstruction(connections, handoff.totalCents),
+    mint: provider ? { provider, ref, cents: Math.round(handoff.totalCents), label: handoff.serviceName } : null,
+  };
 }
 
 async function sendJson<T>(url: string, payload: unknown, method = "POST"): Promise<T> {

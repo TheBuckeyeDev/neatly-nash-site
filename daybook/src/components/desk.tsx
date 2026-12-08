@@ -9,6 +9,7 @@ import { callUrl, spokenDate } from "../lib/connections";
 import { recordCardPayment } from "../lib/card";
 import { helloText, textOnPhone } from "../lib/handoff";
 import { spokenSpan } from "../lib/when";
+import { PayButton, type PayAsk } from "./pay";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -271,7 +272,7 @@ export function InvoiceScreen({
   onSend: (jobId: string, text: string) => void;
   onPaid: (jobId: string) => void;
   onCard: (jobId: string, last4: string) => void;
-  payLink: (jobId: string) => string | null;
+  payLink: (jobId: string) => PayAsk;
   onName: () => void;
   onConnections: () => void;
   onHome: () => void;
@@ -353,11 +354,9 @@ export function InvoiceScreen({
           <button className="secondary" type="button" onClick={() => onSend(job.id, doc.text)}>
             Send the invoice
           </button>
-          {pay ? (
-            <a className="primary" href={pay} target="_blank" rel="noopener noreferrer">
-              Ask them to pay {doc.total}
-            </a>
-          ) : null}
+          <PayButton ask={pay} className="primary">
+            Ask them to pay {doc.total}
+          </PayButton>
           <button className="text-btn" type="button" onClick={() => setRecording((open) => !open)}>
             Record a card payment
           </button>
