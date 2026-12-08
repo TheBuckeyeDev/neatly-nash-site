@@ -251,7 +251,9 @@ export function clientEstimate(args: {
     ...(job.travelCents > 0 ? [`+ ${formatMoney(job.travelCents)} travel`] : []),
   ];
   const promise = [
-    ...(tasks.donate ? ["What you don't keep leaves with me for donation."] : []),
+    ...(tasks.donate
+      ? [settings.donationsSameDay ? "I haul what you don't keep, the same day." : "What you don't keep is bagged for you to drop off. I don't haul it."]
+      : []),
     ...(settings.comebackIncluded ? ["If it doesn't hold, I come back."] : []),
   ].join(" ");
   return {

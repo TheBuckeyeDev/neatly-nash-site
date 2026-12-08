@@ -118,7 +118,7 @@ test("the client estimate carries one number, one add-on, the terms, and the dep
   assert.equal(estimate.deposit, "$720");
   assert.equal(estimate.goodThrough, "Dec 21");
   assert.equal(estimate.openDays.length, 2);
-  assert.match(estimate.promise, /leaves with me for donation/);
+  assert.match(estimate.promise, /I haul what you don't keep/);
   assert.ok(estimate.addOn);
   assert.equal(clientEstimate({ job, settings: rates(), jobs: [], today, payUrl: null, offerAddOn: false }).addOn, null);
 

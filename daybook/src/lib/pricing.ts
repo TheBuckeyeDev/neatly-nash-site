@@ -544,7 +544,8 @@ function spokenLines(args: {
 /** The promise under the price, in her voice, not part of the two sentences. */
 export function clientPromise(settings: Settings): string {
   const lines: string[] = [];
-  if (settings.donationsSameDay) lines.push("What you don't keep leaves the same day.");
+  if (settings.donationsSameDay) lines.push("I haul donations the same day.");
+  else lines.push("Donations are bagged for you to drop off. I don't haul them.");
   if (settings.comebackIncluded) lines.push("If it doesn't hold, I come back.");
   return lines.join(" ");
 }

@@ -983,7 +983,10 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     if (!job?.clientId) return;
     const person = clients.find((item) => item.id === job.clientId);
     if (!person) return;
-    const ask = `Hi ${person.name.split(" ")[0]}, if the visit helps, tell me in a line.`;
+    const revealed = job.checklist?.some((row) => row.afterId);
+    const ask = revealed
+      ? `Hi ${person.name.split(" ")[0]}, the after photo is with the before. If the visit helps, tell me in a line.`
+      : `Hi ${person.name.split(" ")[0]}, if the visit helps, tell me in a line.`;
     const answer = "The visit helped. The room is easy to use now.";
     openBook().appendMessage({ clientId: person.id, name: person.name, kind: "text", who: "her", body: ask });
     openBook().appendMessage({ clientId: person.id, name: person.name, kind: "text", who: "them", body: answer });
@@ -1934,6 +1937,17 @@ function Today({
   return (
     <section className="today">
       <h2>Today</h2>
+      {jobs.flatMap((job) =>
+        (job.checklist ?? []).flatMap((row) =>
+          row.tally && row.tally.aside > 0 && row.tally.asideOn
+            ? [
+                <p className="note-line" key={`${job.id}-${row.spaceId}`}>
+                  Check back with {job.clientName.split(" ")[0]} on {row.tally.asideOn} about what you set aside.
+                </p>,
+              ]
+            : [],
+        ),
+      )}
       <p className="say">{glance}</p>
       {plan.owedCents > 0 && plan.next?.action !== "pay" ? <p className="say say-next">{bookTotals(jobs).line}.</p> : null}
       {plan.next ? row(plan.next, true) : null}

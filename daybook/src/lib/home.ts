@@ -40,6 +40,7 @@ export type HomeJob = {
   travelCents?: number;
   /** First name of the helper going, when it isn't her. */
   helperName?: string;
+  checklist?: { afterId?: string }[];
 };
 
 export type HomeNext = {
@@ -343,6 +344,7 @@ export function commandCenter(
     offerName: financing?.name ?? "",
     offerAmount: financing?.amount ?? "",
     offerRoom: quoted ? room(quoted).toLowerCase() : "",
+    reveal: jobs.some((job) => job.checklist?.some((row) => row.afterId)),
   });
 
   const due = bookTotals(jobs).line;
