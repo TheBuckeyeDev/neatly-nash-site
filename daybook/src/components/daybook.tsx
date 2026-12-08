@@ -30,6 +30,8 @@ import { InvoiceScreen, MonthScreen, PostsScreen, ReviewsScreen, ThreadScreen } 
 import { LedgerScreen } from "./ledger";
 import { TeamScreen } from "./team";
 import { EstimateScreen } from "./estimate";
+import { BankRow } from "./bank";
+import type { DepositMatch } from "../lib/bank";
 import { PayAccountRow, PayAccountsProvider, PayButton, canAsk, usePayAccounts, type PayAsk } from "./pay";
 import { depositCents, nudgeText, withNudges } from "../lib/estimate";
 import { ProductRunPanel } from "./run";
@@ -605,6 +607,21 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     remember("estimate", job.clientName, `Deposit in, ${formatMoney(depositCents(job.totalCents))}.`, job.clientId ?? "", job.id);
     refreshBook();
     setBanner(`The deposit from ${job.clientName} is in. Pick a day.`);
+  }
+
+  function recordBankMatch(match: DepositMatch) {
+    const job = jobs.find((item) => item.id === match.jobId);
+    if (!job) return;
+    const change = match.kind === "deposit" ? { depositOn: match.deposit.date } : { paidOn: match.deposit.date };
+    const saved = openBook().updateJob(job.id, change);
+    if (!saved || "error" in saved) {
+      setBanner(!saved ? "That job isn't in the book." : saved.error);
+      return;
+    }
+    const what = match.kind === "deposit" ? "Deposit in" : "Paid";
+    remember(match.kind === "deposit" ? "estimate" : "invoice", job.clientName, `${what}, ${formatMoney(match.deposit.cents)}, from the bank.`, job.clientId ?? "", job.id);
+    refreshBook();
+    setBanner(`${what} for ${job.clientName}, from the bank.`);
   }
 
   function sendNudge(job: Job) {
@@ -1529,6 +1546,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
               connections={connections}
               jobs={jobs}
               onSaved={setConnections}
+              onMatch={recordBankMatch}
             />
           ) : null}
           {desk === "rates" && settings ? <RatesPanel settings={settings} setSettings={ratesSaved} /> : null}
@@ -3656,10 +3674,12 @@ function ConnectionsPanel({
   connections,
   jobs,
   onSaved,
+  onMatch,
 }: {
   connections: Connections;
   jobs: Job[];
   onSaved: (connections: Connections) => void;
+  onMatch: (match: DepositMatch) => void;
 }) {
   const [draft, setDraft] = useState(connections);
   const [message, setMessage] = useState("");
@@ -3801,6 +3821,8 @@ function ConnectionsPanel({
           </>
         ) : null}
       </section>
+
+      <BankRow jobs={jobs} today={todayIso()} onMatch={onMatch} />
 
       <section className="connect">
         <h3>Books</h3>
