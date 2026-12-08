@@ -15,7 +15,7 @@ export type Handoff = {
   businessName?: string;
   startsAt?: string;
   endsAt?: string;
-  deposit?: { cents: number; payUrl: string | null; terms: string };
+  deposit?: { cents: number; payUrl: string | null; payNote?: string | null; terms: string };
 };
 
 // Earlier builds saved the app's own name as her business. A client never sees it.
@@ -100,6 +100,7 @@ export function quoteBody(handoff: Handoff): string {
     lines.push(deposit.terms);
     const holds = `${formatMoney(deposit.cents)} holds the day`;
     lines.push(deposit.payUrl ? `${holds}: ${deposit.payUrl}` : `${holds}.`);
+    if (!deposit.payUrl && deposit.payNote) lines.push(deposit.payNote);
   }
   return lines.join("\n");
 }

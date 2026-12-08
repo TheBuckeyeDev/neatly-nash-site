@@ -14,6 +14,8 @@ import {
   connectionProblem,
   deskPicture,
   googleCalendarUrl,
+  payInstruction,
+  payReady,
   paymentUrl,
   suppliesFromLines,
   type Connections,
@@ -96,14 +98,26 @@ test("Cash App, Stripe, and Square stay on their own sites", () => {
     paymentUrl({ ...connected, payWith: "stripe", stripeLink: "https://buy.stripe.com/test_abc" }, handoff) ?? "",
   );
   assert.equal(stripe.hostname, "buy.stripe.com");
-  assert.equal(stripe.searchParams.get("prefilled_email"), "sarah@example.com");
-  assert.equal(stripe.searchParams.get("client_reference_id"), "sarah-chen");
+  assert.equal(stripe.search, "");
+  assert.doesNotMatch(stripe.toString(), /sarah/i);
   assert.equal(paymentUrl({ ...connected, payWith: "stripe", stripeLink: "javascript:alert(1)" }, handoff), null);
   assert.match(connectionProblem({ stripeLink: "https://evil.example/pay" }) ?? "", /buy\.stripe\.com/);
   assert.equal(
     paymentUrl({ ...connected, payWith: "square", squareLink: "https://square.link/u/abcd" }, handoff),
     "https://square.link/u/abcd",
   );
+});
+
+test("Chime is a $ChimeSign the client pays in the Chime app, not a link", () => {
+  const chime = cleanConnections({ ...connected, payWith: "chime", chimeSign: "$NeatlyNash" });
+  assert.equal(chime.chimeSign, "NeatlyNash");
+  assert.equal(paymentUrl(chime, handoff), null);
+  assert.equal(payInstruction(chime, 15000), "Pay $150 in the Chime app with Pay Anyone to $NeatlyNash.");
+  assert.equal(payReady(chime), true);
+  assert.equal(payInstruction({ ...chime, chimeSign: "" }, 15000), null);
+  assert.equal(payInstruction({ ...chime, payWith: "venmo" }, 15000), null);
+  assert.match(connectionProblem({ chimeSign: "neat ly" }) ?? "", /ChimeSign/);
+  assert.equal(cleanConnections({ payWith: "zelle" }).payWith, "");
 });
 
 test("the books file names the money, and a formula in a name stays text", () => {

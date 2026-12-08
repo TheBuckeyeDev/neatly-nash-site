@@ -17,6 +17,7 @@ import {
   clientHome,
   deskPicture,
   googleCalendarUrl,
+  payInstruction,
   paymentUrl,
   spokenDate,
   supplyLinks,
@@ -29,6 +30,7 @@ import { InvoiceScreen, MonthScreen, PostsScreen, ReviewsScreen, ThreadScreen } 
 import { LedgerScreen } from "./ledger";
 import { TeamScreen } from "./team";
 import { EstimateScreen } from "./estimate";
+import { PayButton, type PayAsk } from "./pay";
 import { depositCents, nudgeText, withNudges } from "../lib/estimate";
 import { ProductRunPanel } from "./run";
 import { assignedTo, workflow, type CrewMember } from "../lib/crew";
@@ -1225,7 +1227,7 @@ export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
           }}
           payLink={(jobId) => {
             const job = jobs.find((item) => item.id === jobId);
-            return job ? paymentUrl(connections, handoffOf(job)) : null;
+            return job ? payAskFor(connections, handoffOf(job)) : { href: null, note: null };
           }}
           onName={openRates}
           onConnections={() => {
@@ -1757,7 +1759,7 @@ function DayRow({
   if (!job) return null;
   const needsNumber = !card.action && !job.phone.trim() && (job.status === "booked" || job.status === "in_progress");
   const calendarHref = googleCalendarUrl(handoffOf(job));
-  const payHref = paymentUrl(connections, handoffOf(job));
+  const pay = payAskFor(connections, handoffOf(job));
   return (
     <article className={lead ? "day-card day-next" : "day-card"}>
       <div>
@@ -1775,12 +1777,10 @@ function DayRow({
           </a>
         </div>
       ) : card.action === "pay" ? (
-        <div className={payHref ? "day-act" : "day-act one"}>
-          {payHref ? (
-            <a className="secondary" href={payHref} target="_blank" rel="noopener noreferrer">
-              Ask them to pay
-            </a>
-          ) : null}
+        <div className={pay.href || pay.note ? "day-act" : "day-act one"}>
+          <PayButton ask={pay} className="secondary">
+            Ask them to pay
+          </PayButton>
           <button className="primary" type="button" onClick={() => onAct(job, "pay")}>
             They paid
           </button>
@@ -3484,7 +3484,7 @@ function ToolLinks({
   const [message, setMessage] = useState("");
   const file = icsForQuote(handoff);
   const google = googleCalendarUrl(handoff);
-  const pay = paymentUrl(connections, handoff);
+  const pay = payAskFor(connections, handoff);
   const books = booksMailto(connections, handoff);
   const shops = supplyLinks(supplies);
   const clientTool = CLIENT_TOOLS.find((tool) => tool.id === connections.clientTool)?.name ?? "HoneyBook";
@@ -3544,10 +3544,10 @@ function ToolLinks({
         <button className="secondary" type="button" onClick={downloadCalendar}>
           This phone
         </button>
-        {pay ? (
-          <a className="secondary" href={pay} target="_blank" rel="noopener noreferrer">
+        {pay.href || pay.note ? (
+          <PayButton ask={pay} className="secondary">
             Ask them to pay {formatMoney(handoff.totalCents)}
-          </a>
+          </PayButton>
         ) : (
           <button className="secondary" type="button" onClick={onOpenConnections}>
             Set up pay
@@ -3752,6 +3752,24 @@ function ConnectionsPanel({
               autoCorrect="off"
             />
           </label>
+        ) : null}
+        {draft.payWith === "chime" ? (
+          <>
+            <label>
+              Your $ChimeSign
+              <input
+                value={draft.chimeSign}
+                onChange={(event) => setDraft({ ...draft, chimeSign: event.target.value })}
+                placeholder="yourname"
+                autoCapitalize="none"
+                autoCorrect="off"
+              />
+            </label>
+            <p className="note-line">
+              Chime has no business account, payment link, or sign-in for apps. Sortlight tells the client your $ChimeSign and the amount. Only a
+              client with a Chime account can pay it, so keep a second way to pay for everyone else.
+            </p>
+          </>
         ) : null}
       </section>
 
@@ -4156,6 +4174,11 @@ function Pace({ jobs, onUsePace }: { jobs: Job[]; onUsePace: (factor: number) =>
       )}
     </p>
   );
+}
+
+function payAskFor(connections: Connections, handoff: Handoff): PayAsk {
+  const href = paymentUrl(connections, handoff);
+  return { href, note: href ? null : payInstruction(connections, handoff.totalCents) };
 }
 
 async function sendJson<T>(url: string, payload: unknown, method = "POST"): Promise<T> {
