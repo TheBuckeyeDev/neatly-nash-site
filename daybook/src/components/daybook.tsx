@@ -4502,7 +4502,7 @@ function ConnectionsPanel({
 
       <section className="connect">
         <h3>Books</h3>
-        <p>Sign in to QuickBooks Online, or download the file. Wave can open the file too, and one job can go to your bookkeeper.</p>
+        <p>Sign in to QuickBooks Online, Xero, FreshBooks, or Wave, or download the file. One job can still go to your bookkeeper. Signing in does not send an invoice yet.</p>
         <ToolList section="Books" phase={tools.phase} status={tools.status} refresh={tools.refresh} />
         <label>
           Bookkeeper email
@@ -4553,6 +4553,7 @@ function ConnectionsPanel({
       {LATER_SECTIONS.map((section) => (
         <section className="connect" key={section}>
           <h3>{section}</h3>
+          {section === "Resale" ? <p>eBay can sign in. Pickup charities have no API, so they are not listed here.</p> : null}
           <ToolList section={section} phase={tools.phase} status={tools.status} refresh={tools.refresh} />
         </section>
       ))}

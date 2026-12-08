@@ -3,7 +3,7 @@ import { appOrigin } from "../../../../../lib/payconfig";
 import { toolConfig } from "../../../../../lib/toolconfig";
 import { cleanAuthCode, finishTool, unpackOauthCookie } from "../../../../../lib/toolconnect";
 import { saveTool } from "../../../../../lib/toollinks";
-import { isToolId } from "../../../../../lib/tools";
+import { ORGANIZER_TOOLS, isToolId } from "../../../../../lib/tools";
 import { readState, tokenKey } from "../../../../../lib/secrets";
 import { ownerKey, requireViewer } from "../../../../../lib/viewer";
 
@@ -24,20 +24,22 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       },
     });
   const key = tokenKey();
-  if (!isToolId(id) || id === "quo" || id === "trello" || !key) return back("failed");
-  const config = toolConfig(id);
+  const tool = ORGANIZER_TOOLS.find((item) => item.id === id);
+  if (!tool || tool.auth === "api_key" || tool.id === "trello" || !key) return back("failed");
+  const provider = tool.id;
+  const config = toolConfig(provider);
   if (!config) return back("failed");
   const query = new URL(request.url).searchParams;
   if (query.get("error")) return back("denied");
   const state = readState(query.get("state") ?? "", key);
   const cookie = unpackOauthCookie(readCookie(request, "sortlight_oauth"));
   const owner = ownerKey(viewer);
-  if (!state || state.provider !== id || state.owner !== owner || !cookie.nonce || cookie.nonce !== state.nonce) return back("failed");
+  if (!state || state.provider !== provider || state.owner !== owner || !cookie.nonce || cookie.nonce !== state.nonce) return back("failed");
   const code = cleanAuthCode(query.get("code") ?? "");
   if (!code) return back("failed");
   try {
-    const finished = await finishTool(id, config, { code, redirect: `${origin}/api/tools/${id}/callback`, verifier: cookie.verifier, realmId: query.get("realmId") ?? "" });
-    await saveTool(owner, id, finished);
+    const finished = await finishTool(provider, config, { code, redirect: `${origin}/api/tools/${provider}/callback`, verifier: cookie.verifier, realmId: query.get("realmId") ?? "" });
+    await saveTool(owner, provider, finished);
     return back("ok");
   } catch (error) {
     if (!(error instanceof ProviderError)) console.error(`tool connect ${id}:`, error instanceof Error ? error.message : "unknown");

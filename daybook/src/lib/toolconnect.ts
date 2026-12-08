@@ -85,7 +85,24 @@ export async function finishTool(id: ToolId, config: ClientConfig, input: Finish
       return finishGoogle(id, config, input, fetcher);
     case "outlook":
     case "outlook-calendar":
+    case "onedrive":
       return finishMicrosoft(id, config, input, fetcher);
+    case "typeform":
+      return finishTypeform(config, input, fetcher);
+    case "dropbox":
+      return finishDropbox(config, input, fetcher);
+    case "notion":
+      return finishNotion(config, input, fetcher);
+    case "hubspot":
+      return finishHubSpot(config, input, fetcher);
+    case "freshbooks":
+      return finishFreshBooks(config, input, fetcher);
+    case "wave":
+      return finishWave(config, input, fetcher);
+    case "mailchimp":
+      return finishMailchimp(config, input, fetcher);
+    case "ebay":
+      return finishEbay(config, input, fetcher);
     case "paypal":
       return finishPayPal(config, input, fetcher);
     case "honeybook":
@@ -105,6 +122,27 @@ export async function finishTool(id: ToolId, config: ClientConfig, input: Finish
     default:
       throw new ProviderError("That account isn't set up on this server.", false);
   }
+}
+
+export async function connectJotform(key: string, fetcher: Fetcher = fetch): Promise<ToolFinished> {
+  const trimmed = key.trim();
+  if (trimmed.length < 8 || trimmed.length > 80 || !/^[A-Za-z0-9]+$/.test(trimmed)) {
+    throw new ProviderError("That Jotform key didn't read. Copy it again from Jotform.", true);
+  }
+  const response = await fetcher("https://api.jotform.com/user", { headers: { APIKEY: trimmed, accept: "application/json" } });
+  const body = (await response.json().catch(() => null)) as { responseCode?: number; content?: { username?: string; name?: string; email?: string } } | null;
+  if (!response.ok || !body || body.responseCode !== 200) {
+    throw new ProviderError(response.status === 401 || response.status === 403 ? "That Jotform key was refused." : "Jotform didn't answer. Try again.", response.status === 401 || response.status === 403);
+  }
+  const who = body.content ?? {};
+  const username = typeof who.username === "string" && /^[A-Za-z0-9._-]{2,80}$/.test(who.username) ? who.username : "jotform";
+  return {
+    externalAccountId: username,
+    label: labelOf(who.name || who.email || who.username, "Jotform"),
+    settings: {},
+    token: { key: trimmed },
+    tokenExpiresAt: null,
+  };
 }
 
 export async function connectQuo(key: string, fetcher: Fetcher = fetch): Promise<ToolFinished> {
@@ -240,7 +278,24 @@ function authorizeBase(id: ToolId, config: ClientConfig): string {
       return "https://accounts.google.com/o/oauth2/v2/auth";
     case "outlook":
     case "outlook-calendar":
+    case "onedrive":
       return "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
+    case "typeform":
+      return "https://api.typeform.com/oauth/authorize";
+    case "dropbox":
+      return "https://www.dropbox.com/oauth2/authorize";
+    case "notion":
+      return "https://api.notion.com/v1/oauth/authorize";
+    case "hubspot":
+      return "https://app.hubspot.com/oauth/authorize";
+    case "freshbooks":
+      return "https://auth.freshbooks.com/oauth/authorize";
+    case "wave":
+      return "https://api.waveapps.com/oauth2/authorize/";
+    case "mailchimp":
+      return "https://login.mailchimp.com/oauth2/authorize";
+    case "ebay":
+      return "https://auth.ebay.com/oauth2/authorize";
     case "paypal":
       return config.base.includes("sandbox") ? "https://www.sandbox.paypal.com/signin/authorize" : "https://www.paypal.com/signin/authorize";
     case "honeybook":
@@ -282,6 +337,18 @@ function scopeFor(id: ToolId): string {
       return "offline_access openid profile email https://graph.microsoft.com/Mail.Send";
     case "outlook-calendar":
       return "offline_access openid profile email https://graph.microsoft.com/Calendars.Read";
+    case "onedrive":
+      return "offline_access openid profile email https://graph.microsoft.com/Files.Read";
+    case "typeform":
+      return "accounts:read forms:read offline";
+    case "dropbox":
+      return "account_info.read";
+    case "hubspot":
+      return "oauth crm.objects.contacts.read";
+    case "wave":
+      return "user:read business:read";
+    case "ebay":
+      return "https://api.ebay.com/oauth/api_scope/commerce.identity.readonly";
     case "paypal":
       return "openid email";
     case "honeybook":
@@ -297,7 +364,9 @@ function scopeFor(id: ToolId): string {
 
 function extraAuthorize(id: ToolId): Record<string, string> {
   if (isGoogle(id)) return { access_type: "offline", prompt: "consent" };
-  if (id === "outlook" || id === "outlook-calendar") return { prompt: "consent" };
+  if (id === "outlook" || id === "outlook-calendar" || id === "onedrive") return { prompt: "consent" };
+  if (id === "dropbox") return { token_access_type: "offline" };
+  if (id === "notion") return { owner: "user" };
   if (id === "squarespace") return { access_type: "offline" };
   return {};
 }
@@ -372,7 +441,7 @@ async function finishGoogle(id: ToolId, config: ClientConfig, input: FinishInput
 async function finishMicrosoft(id: ToolId, config: ClientConfig, input: FinishInput, fetcher: Fetcher): Promise<ToolFinished> {
   const grant = await exchange(config, "https://login.microsoftonline.com/common/oauth2/v2.0/token", "form", input, "Microsoft", fetcher);
   requireRefresh(grant, "Microsoft");
-  const needed = id === "outlook" ? "Mail.Send" : "Calendars.Read";
+  const needed = id === "outlook" ? "Mail.Send" : id === "onedrive" ? "Files.Read" : "Calendars.Read";
   if (!hasScopes(grant.scope, [needed])) throw new ProviderError("Microsoft didn't grant the access this connection needs.", true);
   const me = await getJson<{ id?: string; displayName?: string; mail?: string; userPrincipalName?: string }>(
     "https://graph.microsoft.com/v1.0/me?$select=id,displayName,mail,userPrincipalName",
@@ -382,7 +451,8 @@ async function finishMicrosoft(id: ToolId, config: ClientConfig, input: FinishIn
     "Microsoft",
   );
   const external = typeof me.id === "string" && /^[A-Za-z0-9-]{8,80}$/.test(me.id) ? me.id : id;
-  return done(external, labelOf(me.mail || me.userPrincipalName || me.displayName, id === "outlook" ? "Outlook" : "Outlook Calendar"), {}, grant);
+  const fallback = id === "outlook" ? "Outlook" : id === "onedrive" ? "OneDrive" : "Outlook Calendar";
+  return done(external, labelOf(me.mail || me.userPrincipalName || me.displayName, fallback), {}, grant);
 }
 
 async function finishPayPal(config: ClientConfig, input: FinishInput, fetcher: Fetcher): Promise<ToolFinished> {
@@ -489,12 +559,111 @@ async function finishGusto(config: ClientConfig, input: FinishInput, fetcher: Fe
   return done(uuid, labelOf(company?.name, "Gusto"), { company: uuid }, grant);
 }
 
+async function finishTypeform(config: ClientConfig, input: FinishInput, fetcher: Fetcher): Promise<ToolFinished> {
+  const grant = await exchange(config, "https://api.typeform.com/oauth/token", "form", input, "Typeform", fetcher);
+  requireRefresh(grant, "Typeform");
+  const who = await getJson<{ user_id?: string; alias?: string; email?: string }>("https://api.typeform.com/me", grant.access, { accept: "application/json" }, fetcher, "Typeform");
+  const external = typeof who.user_id === "string" && /^[A-Za-z0-9]{4,40}$/.test(who.user_id) ? who.user_id : "typeform";
+  return done(external, labelOf(who.alias || who.email, "Typeform"), {}, grant);
+}
+
+async function finishDropbox(config: ClientConfig, input: FinishInput, fetcher: Fetcher): Promise<ToolFinished> {
+  const grant = await exchange(config, "https://api.dropboxapi.com/oauth2/token", "form", input, "Dropbox", fetcher);
+  requireRefresh(grant, "Dropbox");
+  const who = await getJson<{ account_id?: string; email?: string; name?: { display_name?: string } }>(
+    "https://api.dropboxapi.com/2/users/get_current_account",
+    grant.access,
+    { "content-type": "application/json" },
+    fetcher,
+    "Dropbox",
+    "null",
+  );
+  const external = typeof who.account_id === "string" && /^dbid:[A-Za-z0-9_-]{4,80}$/.test(who.account_id) ? who.account_id : "dropbox";
+  return done(external, labelOf(who.name?.display_name || who.email, "Dropbox"), {}, grant);
+}
+
+async function finishNotion(config: ClientConfig, input: FinishInput, fetcher: Fetcher): Promise<ToolFinished> {
+  const grant = await exchange(config, "https://api.notion.com/v1/oauth/token", "json-basic", input, "Notion", fetcher, { refreshOptional: true });
+  const workspace = typeof grant.raw.workspace_id === "string" && /^[A-Za-z0-9-]{8,80}$/.test(grant.raw.workspace_id) ? grant.raw.workspace_id : "";
+  if (!workspace) throw new ProviderError("Notion didn't say which workspace connected.", true);
+  return done(workspace, labelOf(grant.raw.workspace_name, "Notion"), { workspace }, grant);
+}
+
+async function finishHubSpot(config: ClientConfig, input: FinishInput, fetcher: Fetcher): Promise<ToolFinished> {
+  const grant = await exchange(config, "https://api.hubapi.com/oauth/v3/token", "form", input, "HubSpot", fetcher);
+  requireRefresh(grant, "HubSpot");
+  const info = await getJson<{ hub_id?: number; user?: string; hub_domain?: string }>(
+    `https://api.hubapi.com/oauth/v1/access-tokens/${encodeURIComponent(grant.access)}`,
+    "",
+    { accept: "application/json" },
+    fetcher,
+    "HubSpot",
+  );
+  const hub = typeof info.hub_id === "number" && Number.isInteger(info.hub_id) ? String(info.hub_id) : "";
+  if (!/^\d{3,20}$/.test(hub)) throw new ProviderError("HubSpot didn't say which account connected.", true);
+  return done(hub, labelOf(info.hub_domain || info.user, "HubSpot"), {}, grant);
+}
+
+async function finishFreshBooks(config: ClientConfig, input: FinishInput, fetcher: Fetcher): Promise<ToolFinished> {
+  const grant = await exchange(config, "https://api.freshbooks.com/auth/oauth/token", "form", input, "FreshBooks", fetcher);
+  requireRefresh(grant, "FreshBooks");
+  const body = await getJson<{ response?: { id?: number; email?: string; first_name?: string; business_memberships?: Array<{ business?: { id?: number; name?: string } }> } }>(
+    "https://api.freshbooks.com/auth/api/v1/users/me",
+    grant.access,
+    { accept: "application/json" },
+    fetcher,
+    "FreshBooks",
+  );
+  const who = body.response;
+  const business = who?.business_memberships?.[0]?.business;
+  const external = typeof business?.id === "number" ? String(business.id) : typeof who?.id === "number" ? String(who.id) : "";
+  if (!/^\d{1,20}$/.test(external)) throw new ProviderError("FreshBooks didn't say which account connected.", true);
+  const name = [who?.first_name, business?.name].filter((part) => typeof part === "string" && part.trim() !== "").join(", ");
+  return done(external, labelOf(name || who?.email, "FreshBooks"), {}, grant);
+}
+
+async function finishWave(config: ClientConfig, input: FinishInput, fetcher: Fetcher): Promise<ToolFinished> {
+  const grant = await exchange(config, "https://api.waveapps.com/oauth2/token/", "form", input, "Wave", fetcher);
+  requireRefresh(grant, "Wave");
+  const body = await getJson<{ data?: { user?: { id?: string; defaultEmail?: string } } }>(
+    "https://gql.waveapps.com/graphql/public",
+    grant.access,
+    { accept: "application/json", "content-type": "application/json" },
+    fetcher,
+    "Wave",
+    JSON.stringify({ query: "{ user { id defaultEmail } }" }),
+  );
+  const user = body.data?.user;
+  const external = typeof user?.id === "string" && /^[A-Za-z0-9_-]{4,80}$/.test(user.id) ? user.id : "";
+  if (!external) throw new ProviderError("Wave didn't say which account connected.", true);
+  return done(external, labelOf(user?.defaultEmail, "Wave"), {}, grant);
+}
+
+async function finishMailchimp(config: ClientConfig, input: FinishInput, fetcher: Fetcher): Promise<ToolFinished> {
+  const grant = await exchange(config, "https://login.mailchimp.com/oauth2/token", "form", input, "Mailchimp", fetcher, { refreshOptional: true });
+  const response = await fetcher("https://login.mailchimp.com/oauth2/metadata", { headers: { authorization: `OAuth ${grant.access}`, accept: "application/json" } });
+  const meta = (await response.json().catch(() => null)) as { dc?: string; accountname?: string; login?: { email?: string } } | null;
+  if (!response.ok || !meta) throw new ProviderError(response.status === 401 ? "Mailchimp asked to connect again." : "Mailchimp didn't answer. Try again.", response.status === 401);
+  const dc = typeof meta.dc === "string" && /^[a-z]{2}\d{1,3}$/.test(meta.dc) ? meta.dc : "";
+  if (!dc) throw new ProviderError("Mailchimp didn't say which account connected.", true);
+  return done(dc, labelOf(meta.accountname || meta.login?.email, "Mailchimp"), { dc }, grant);
+}
+
+async function finishEbay(config: ClientConfig, input: FinishInput, fetcher: Fetcher): Promise<ToolFinished> {
+  const grant = await exchange(config, "https://api.ebay.com/identity/v1/oauth2/token", "basic", input, "eBay", fetcher);
+  requireRefresh(grant, "eBay");
+  const who = await getJson<{ userId?: string; username?: string }>("https://apiz.ebay.com/commerce/identity/v1/user/", grant.access, { accept: "application/json" }, fetcher, "eBay");
+  const external = typeof who.userId === "string" && /^[A-Za-z0-9_-]{4,80}$/.test(who.userId) ? who.userId : "";
+  if (!external) throw new ProviderError("eBay didn't say which account connected.", true);
+  return done(external, labelOf(who.username, "eBay"), {}, grant);
+}
+
 type Grant = { access: string; refresh: string; expiresAt: string | null; scope: string; raw: Record<string, unknown> };
 
 async function exchange(
   config: ClientConfig,
   url: string,
-  style: "basic" | "form" | "json",
+  style: "basic" | "form" | "json" | "json-basic",
   input: FinishInput,
   name: string,
   fetcher: Fetcher,
@@ -502,18 +671,19 @@ async function exchange(
 ): Promise<Grant> {
   const fields: Record<string, string> = options.body ?? { grant_type: "authorization_code", code: input.code, redirect_uri: input.redirect };
   if (!options.body && input.verifier) fields.code_verifier = input.verifier;
-  if (!options.body && style !== "basic") {
+  if (!options.body && style !== "basic" && style !== "json-basic") {
     fields.client_id = config.clientId;
     fields.client_secret = config.clientSecret;
   }
+  const jsonBody = style === "json" || style === "json-basic";
   const response = await fetcher(url, {
     method: "POST",
     headers: {
       accept: "application/json",
-      "content-type": style === "json" ? "application/json" : "application/x-www-form-urlencoded",
-      ...(style === "basic" ? { authorization: basic(config) } : {}),
+      "content-type": jsonBody ? "application/json" : "application/x-www-form-urlencoded",
+      ...(style === "basic" || style === "json-basic" ? { authorization: basic(config) } : {}),
     },
-    body: style === "json" ? JSON.stringify(fields) : new URLSearchParams(fields).toString(),
+    body: jsonBody ? JSON.stringify(fields) : new URLSearchParams(fields).toString(),
   });
   const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
   const access = typeof body?.access_token === "string" ? body.access_token : "";

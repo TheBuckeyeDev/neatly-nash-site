@@ -26,6 +26,7 @@ function pair(env: Env, idKey: string, secretKey: string): boolean {
 export function toolReady(id: ToolId, env: Env = process.env): boolean {
   switch (id) {
     case "quo":
+    case "jotform":
       return Boolean(tokenKey(env.DAYBOOK_TOKEN_KEY));
     case "gmail":
     case "google-calendar":
@@ -37,21 +38,38 @@ export function toolReady(id: ToolId, env: Env = process.env): boolean {
       return pair(env, "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET") && filled(env, "GOOGLE_ADS_DEVELOPER_TOKEN") !== "";
     case "outlook":
     case "outlook-calendar":
+    case "onedrive":
       return pair(env, "MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET");
     case "quickbooks":
       return pair(env, "QUICKBOOKS_CLIENT_ID", "QUICKBOOKS_CLIENT_SECRET");
     case "xero":
       return pair(env, "XERO_CLIENT_ID", "XERO_CLIENT_SECRET");
+    case "freshbooks":
+      return pair(env, "FRESHBOOKS_CLIENT_ID", "FRESHBOOKS_CLIENT_SECRET");
+    case "wave":
+      return pair(env, "WAVE_CLIENT_ID", "WAVE_CLIENT_SECRET");
     case "paypal":
       return pair(env, "PAYPAL_CLIENT_ID", "PAYPAL_CLIENT_SECRET");
     case "honeybook":
       return pair(env, "HONEYBOOK_CLIENT_ID", "HONEYBOOK_CLIENT_SECRET");
     case "jobber":
       return pair(env, "JOBBER_CLIENT_ID", "JOBBER_CLIENT_SECRET");
+    case "hubspot":
+      return pair(env, "HUBSPOT_CLIENT_ID", "HUBSPOT_CLIENT_SECRET");
     case "docusign":
       return pair(env, "DOCUSIGN_CLIENT_ID", "DOCUSIGN_CLIENT_SECRET");
     case "calendly":
       return pair(env, "CALENDLY_CLIENT_ID", "CALENDLY_CLIENT_SECRET");
+    case "typeform":
+      return pair(env, "TYPEFORM_CLIENT_ID", "TYPEFORM_CLIENT_SECRET");
+    case "dropbox":
+      return pair(env, "DROPBOX_CLIENT_ID", "DROPBOX_CLIENT_SECRET");
+    case "notion":
+      return pair(env, "NOTION_CLIENT_ID", "NOTION_CLIENT_SECRET");
+    case "mailchimp":
+      return pair(env, "MAILCHIMP_CLIENT_ID", "MAILCHIMP_CLIENT_SECRET");
+    case "ebay":
+      return pair(env, "EBAY_CLIENT_ID", "EBAY_CLIENT_SECRET");
     case "checkr":
       return pair(env, "CHECKR_CLIENT_ID", "CHECKR_CLIENT_SECRET");
     case "squarespace":
@@ -76,6 +94,8 @@ export function toolConfig(id: ToolId, env: Env = process.env): ClientConfig | n
   switch (id) {
     case "quo":
       return { clientId: "", clientSecret: "", base: "https://api.quo.com" };
+    case "jotform":
+      return { clientId: "", clientSecret: "", base: "https://api.jotform.com" };
     case "gmail":
     case "google-calendar":
     case "google-drive":
@@ -85,6 +105,7 @@ export function toolConfig(id: ToolId, env: Env = process.env): ClientConfig | n
       return { clientId: filled(env, "GOOGLE_CLIENT_ID"), clientSecret: filled(env, "GOOGLE_CLIENT_SECRET"), base: "https://accounts.google.com" };
     case "outlook":
     case "outlook-calendar":
+    case "onedrive":
       return { clientId: filled(env, "MICROSOFT_CLIENT_ID"), clientSecret: filled(env, "MICROSOFT_CLIENT_SECRET"), base: "https://login.microsoftonline.com" };
     case "quickbooks":
       return {
@@ -94,6 +115,10 @@ export function toolConfig(id: ToolId, env: Env = process.env): ClientConfig | n
       };
     case "xero":
       return { clientId: filled(env, "XERO_CLIENT_ID"), clientSecret: filled(env, "XERO_CLIENT_SECRET"), base: "https://api.xero.com" };
+    case "freshbooks":
+      return { clientId: filled(env, "FRESHBOOKS_CLIENT_ID"), clientSecret: filled(env, "FRESHBOOKS_CLIENT_SECRET"), base: "https://api.freshbooks.com" };
+    case "wave":
+      return { clientId: filled(env, "WAVE_CLIENT_ID"), clientSecret: filled(env, "WAVE_CLIENT_SECRET"), base: "https://api.waveapps.com" };
     case "paypal":
       return {
         clientId: filled(env, "PAYPAL_CLIENT_ID"),
@@ -104,6 +129,8 @@ export function toolConfig(id: ToolId, env: Env = process.env): ClientConfig | n
       return { clientId: filled(env, "HONEYBOOK_CLIENT_ID"), clientSecret: filled(env, "HONEYBOOK_CLIENT_SECRET"), base: "https://oauth.honeybook.com" };
     case "jobber":
       return { clientId: filled(env, "JOBBER_CLIENT_ID"), clientSecret: filled(env, "JOBBER_CLIENT_SECRET"), base: "https://api.getjobber.com" };
+    case "hubspot":
+      return { clientId: filled(env, "HUBSPOT_CLIENT_ID"), clientSecret: filled(env, "HUBSPOT_CLIENT_SECRET"), base: "https://api.hubapi.com" };
     case "docusign":
       return {
         clientId: filled(env, "DOCUSIGN_CLIENT_ID"),
@@ -112,6 +139,16 @@ export function toolConfig(id: ToolId, env: Env = process.env): ClientConfig | n
       };
     case "calendly":
       return { clientId: filled(env, "CALENDLY_CLIENT_ID"), clientSecret: filled(env, "CALENDLY_CLIENT_SECRET"), base: "https://auth.calendly.com" };
+    case "typeform":
+      return { clientId: filled(env, "TYPEFORM_CLIENT_ID"), clientSecret: filled(env, "TYPEFORM_CLIENT_SECRET"), base: "https://api.typeform.com" };
+    case "dropbox":
+      return { clientId: filled(env, "DROPBOX_CLIENT_ID"), clientSecret: filled(env, "DROPBOX_CLIENT_SECRET"), base: "https://api.dropboxapi.com" };
+    case "notion":
+      return { clientId: filled(env, "NOTION_CLIENT_ID"), clientSecret: filled(env, "NOTION_CLIENT_SECRET"), base: "https://api.notion.com" };
+    case "mailchimp":
+      return { clientId: filled(env, "MAILCHIMP_CLIENT_ID"), clientSecret: filled(env, "MAILCHIMP_CLIENT_SECRET"), base: "https://login.mailchimp.com" };
+    case "ebay":
+      return { clientId: filled(env, "EBAY_CLIENT_ID"), clientSecret: filled(env, "EBAY_CLIENT_SECRET"), base: "https://api.ebay.com" };
     case "checkr":
       return { clientId: filled(env, "CHECKR_CLIENT_ID"), clientSecret: filled(env, "CHECKR_CLIENT_SECRET"), base: "https://api.checkr.com" };
     case "squarespace":
