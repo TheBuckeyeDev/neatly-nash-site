@@ -117,26 +117,33 @@ button.brand {
   text-align: left;
 }
 .mark {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  display: grid;
+  justify-items: start;
   gap: 2px;
   width: max-content;
   max-width: 100%;
+  font-size: 36px;
 }
 .mark-neatly,
 .mark-os {
   font-family: var(--font-logo);
   font-weight: 200;
-  font-size: 36px;
+  font-size: 1em;
   line-height: 1.15;
   letter-spacing: 0.3em;
   text-indent: 0.3em;
 }
 .mark-neatly { color: var(--bark); }
 .mark-os { color: var(--sage-deep); }
-.mark.large .mark-neatly,
-.mark.large .mark-os { font-size: clamp(2.5rem, 14vw, 3.5rem); }
+.mark-line {
+  justify-self: stretch;
+  width: 0;
+  min-width: 100%;
+  height: auto;
+  margin-top: 0.22em;
+  color: var(--tan);
+}
+.mark.large { font-size: clamp(2.5rem, 14vw, 3.5rem); }
 .back-row {
   display: flex;
   gap: 16px;

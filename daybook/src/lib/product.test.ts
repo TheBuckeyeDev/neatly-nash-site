@@ -34,6 +34,8 @@ test("the installed app and the phone page are named Neatly OS", () => {
   assert.equal(manifest.includes("Sortlight"), false);
   assert.match(screen, /className="mark-neatly">neatly</);
   assert.match(screen, /className="mark-os">os</);
+  assert.match(screen, /className="mark-line"/);
+  assert.match(screen, /M212 702Q512 730 812 702/);
   assert.equal(screen.includes("mark-rule"), false);
   assert.equal(screen.includes("mark-business"), false);
   assert.match(layout, /title: PRODUCT_NAME/);
@@ -58,6 +60,8 @@ test("the wordmark copies the site logo's type, weight, color, and line", () => 
   assert.match(site, /\.logo \.logo-nash \{ color: var\(--sage-deep\)/);
   assert.match(app, /\.mark-neatly \{ color: var\(--bark\)/);
   assert.match(app, /\.mark-os \{ color: var\(--sage-deep\)/);
+  assert.match(app, /\.mark-line \{[^}]*color: var\(--tan\)/);
   assert.equal(app.includes(".mark-rule"), false);
+  assert.equal(app.includes("width: 42%"), false);
   assert.match(app, /\.tabs \{[\s\S]*?padding: 8px 8px calc\(8px \+ env\(safe-area-inset-bottom\)\)/);
 });
