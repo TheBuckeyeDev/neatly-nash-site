@@ -1,6 +1,7 @@
 // Hands a quote to the tools she already uses: mail, a text, and a calendar.
 // Nothing here signs into those tools. The file and the links open them.
 
+import { isProductName } from "./product";
 import { formatMoney } from "./pricing";
 
 export type Handoff = {
@@ -19,12 +20,10 @@ export type Handoff = {
 };
 
 // Earlier builds saved the app's own name as her business. A client never sees it.
-const PRODUCT_NAMES = new Set(["sortlight", "daybook"]);
-
 /** Her business name as a client should see it, or "" when she hasn't set one. */
 export function clientBusinessName(value: string | undefined): string {
   const name = value?.trim() ?? "";
-  return PRODUCT_NAMES.has(name.toLowerCase()) ? "" : name;
+  return isProductName(name) ? "" : name;
 }
 
 export function helloText(name: string, business?: string): string {

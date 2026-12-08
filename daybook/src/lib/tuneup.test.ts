@@ -60,7 +60,7 @@ test("the suggested day steps past days already booked, and she can pick another
 
 test("the client never reads the product name", () => {
   assert.equal(clientBusinessName(" Neatly Nash "), "Neatly Nash");
-  for (const name of ["Sortlight", "  sortlight ", "Daybook", ""]) {
+  for (const name of ["Sortlight", "  sortlight ", "Daybook", "Neatly OS", "  neatly os ", ""]) {
     const unnamed = offer(pantry, { ...settings, businessName: name });
     assert.equal(unnamed.handoff, null);
     assert.equal(unnamed.quote.totalCents, 30000);

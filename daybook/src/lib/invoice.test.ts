@@ -46,7 +46,9 @@ test("an invoice never carries the app's name in place of hers", () => {
   };
   assert.equal(invoiceDocument(job, "").business, "");
   assert.equal(invoiceDocument(job, "Sortlight").business, "");
+  assert.equal(invoiceDocument(job, "Neatly OS").business, "");
   assert.doesNotMatch(JSON.stringify(invoiceDocument(job, "")), /Sortlight/);
+  assert.doesNotMatch(JSON.stringify(invoiceDocument(job, "Neatly OS")), /Neatly OS/);
   assert.match(invoiceDocument(job, "").number, /^SL-/);
 });
 

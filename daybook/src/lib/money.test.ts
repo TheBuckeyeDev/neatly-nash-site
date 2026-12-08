@@ -52,4 +52,6 @@ test("invoice numbers carry her initials, or SL until she names the business", (
   assert.equal(invoicePrefix("Tidy"), "TI");
   assert.equal(invoicePrefix(""), "SL");
   assert.equal(invoicePrefix("Sortlight"), "SL");
+  assert.equal(invoicePrefix("Daybook"), "SL");
+  assert.equal(invoicePrefix("Neatly OS"), "SL");
 });

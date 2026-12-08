@@ -250,6 +250,10 @@ test("a new book has no business name, and the app's old name is not kept as her
   assert.equal("error" in blank, false);
   assert.equal(book.load().settings.businessName, "");
   assert.equal(book.load().settings.dayRateCents, 70000);
+  book.saveSettings({ ...DEFAULT_SETTINGS, businessName: "Neatly OS" });
+  assert.equal(book.load().settings.businessName, "");
+  book.saveSettings({ ...DEFAULT_SETTINGS, businessName: "Daybook" });
+  assert.equal(book.load().settings.businessName, "");
   book.saveSettings({ ...DEFAULT_SETTINGS, businessName: " Neatly Nash " });
   assert.equal(book.load().settings.businessName, "Neatly Nash");
 });
