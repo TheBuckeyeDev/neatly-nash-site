@@ -52,7 +52,7 @@ export type Touched = ReadonlySet<"rooms" | "condition" | TaskId>;
 
 const CONTAINERS = new Set<string>(["bin-small", "bin-medium", "bin-large", "basket", "dividers", "hooks", "liner"]);
 const HANGING = new Set<SpaceId>(["closet", "kids-closet"]);
-const ROOMS_ONLY = new Set<string>(["whole-home", "move-in", "dorm"]);
+const ROOMS_ONLY = new Set<string>(["whole-home", "move-in", "dorm", "virtual", "diy"]);
 
 export function scopeFromSight(seen: { condition: ConditionId; spaceId: SpaceId | null }): {
   condition: ConditionId;
@@ -118,7 +118,7 @@ export function tasksOn(draft: ScopeDraft): TaskId[] {
   const on = new Set<TaskId>();
   if (draft.service === "move-in") on.add("unpack");
   else if (draft.service === "tune-up") on.add("tune-up");
-  else on.add("sort");
+  else if (draft.service !== "virtual" && draft.service !== "diy") on.add("sort");
   if (!ROOMS_ONLY.has(draft.service) && draft.spaceIds.some((id) => HANGING.has(id))) on.add("hang");
   for (const id of draft.tasks ?? []) on.add(id);
   return TASKS.map((task) => task.id).filter((id) => on.has(id));

@@ -192,6 +192,18 @@ test("a saved quote keeps Donate when it is read back", () => {
   assert.equal("donate" in plain, false);
 });
 
+test("a video session and a written plan are priced from her day rate", () => {
+  const hour = quote({ service: "virtual", spaceIds: [], rooms: 1 });
+  assert.equal(hour.laborDays, 0.125);
+  assert.equal(hour.laborCents, 7500);
+  assert.equal(hour.materialsCents, 0);
+  const three = quote({ service: "virtual", spaceIds: [], rooms: 3 });
+  assert.equal(three.laborCents, 22500);
+  const plan = quote({ service: "diy", spaceIds: [], rooms: 1 });
+  assert.equal(plan.laborDays, 0.5);
+  assert.equal(plan.laborCents, 30000);
+});
+
 test("color order adds a quarter day, and two organizers double the days", () => {
   const plain = quote({});
   const color = quote({ colorOrder: true });

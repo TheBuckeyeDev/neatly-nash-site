@@ -95,7 +95,7 @@ export function draftRange(
   const roomsService = service === "whole-home" || service === "move-in";
   const spaceIds =
     fill.spaceIds && fill.spaceIds.length > 0 ? [...fill.spaceIds] : service === "weekday-fix" || service === "dorm" ? defaultSpaces(service) : [];
-  if (!roomsService && service !== "dorm" && spaceIds.length === 0) {
+  if (!roomsService && service !== "dorm" && service !== "virtual" && service !== "diy" && spaceIds.length === 0) {
     return { error: "I'm not sure which room this is. Tap the room." };
   }
   const rooms = fill.rooms ?? (roomsService ? 6 : 1);
@@ -400,6 +400,8 @@ function roomName(service: ServiceId, spaceIds: readonly SpaceId[], rooms: numbe
   if (service === "whole-home") return rooms === 1 ? "house" : `house, ${rooms} rooms,`;
   if (service === "move-in") return "unpacking";
   if (service === "dorm") return "dorm";
+  if (service === "virtual") return rooms === 3 ? "3 hour video session" : "1 hour video session";
+  if (service === "diy") return "written plan";
   const names = spaceIds.map((id) => (id === "kitchen" ? "kitchen" : SPACES.find((space) => space.id === id)?.name.toLowerCase() ?? "room"));
   return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] ?? "room";
 }

@@ -193,6 +193,8 @@ const PLAIN_SERVICE: Record<ServiceId, string> = {
   "move-in": "Moving in",
   dorm: "A dorm",
   "tune-up": "A short visit",
+  virtual: "A video call",
+  diy: "A written plan",
 };
 
 type SpeechListener = {
@@ -2469,6 +2471,7 @@ function QuotePanel({
   const [nameHint, setNameHint] = useState("");
   const roomsOnly = draft.service === "whole-home" || draft.service === "move-in";
   const fixedVisit = draft.service === "dorm";
+  const remote = draft.service === "virtual" || draft.service === "diy";
   const unchanged = quoteMark(draft) === savedMark && savedMark !== "";
   const canSave = priced.ok && !saving && !unchanged;
   const [note, setNote] = useState("");
@@ -2524,7 +2527,12 @@ function QuotePanel({
 
   function setService(service: ServiceId) {
     touch("rooms");
-    setDraft((current) => ({ ...current, service, spaceIds: defaultSpaces(service) }));
+    setDraft((current) => ({
+      ...current,
+      service,
+      spaceIds: defaultSpaces(service),
+      rooms: service === "virtual" ? 1 : current.rooms,
+    }));
   }
 
   function chooseSpace(id: SpaceId) {
@@ -2829,7 +2837,17 @@ function QuotePanel({
         </section>
       ) : null}
 
-      {fixedVisit ? null : (
+      {draft.service === "virtual" ? (
+        <div className="chips" role="group" aria-label="How long on the call">
+          <button type="button" aria-pressed={draft.rooms !== 3} onClick={() => setDraft((current) => ({ ...current, rooms: 1 }))}>
+            1 hour
+          </button>
+          <button type="button" aria-pressed={draft.rooms === 3} onClick={() => setDraft((current) => ({ ...current, rooms: 3 }))}>
+            3 hours
+          </button>
+        </div>
+      ) : null}
+      {fixedVisit || remote ? null : (
         <>
         <p className="step-label">Tap the rooms</p>
         <div className="space-picks" role="group" aria-label="Rooms">

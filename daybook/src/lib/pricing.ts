@@ -10,6 +10,8 @@ export const SERVICES = [
   { id: "move-in", name: "Move-In Ready", meta: "Unpack and set up" },
   { id: "dorm", name: "Dorm Room", meta: "Move-in day" },
   { id: "tune-up", name: "Seasonal Tune-Up", meta: "Half a day" },
+  { id: "virtual", name: "Video session", meta: "1 or 3 hours" },
+  { id: "diy", name: "A written plan", meta: "Groups and a product list" },
 ] as const;
 
 export type ServiceId = (typeof SERVICES)[number]["id"];
@@ -241,7 +243,9 @@ export function priceQuote(input: QuoteInput, settings: Settings, measured: Kind
   }
 
   let worked = base.days * factor;
-  if (input.donate === true) {
+  const flat = input.service === "virtual" || input.service === "diy";
+  if (input.service === "virtual" && settings.hoursPerDay > 0) worked = (base.days * 8) / settings.hoursPerDay;
+  if (input.donate === true && !flat) {
     const edit = editDays(base.days, condition.id);
     worked += edit;
     lines.push({ label: "Edit", detail: `+${formatDays(edit)} to decide what goes and get it out. More when it's full.` });
@@ -251,7 +255,7 @@ export function priceQuote(input: QuoteInput, settings: Settings, measured: Kind
     worked *= organizers;
     lines.push({ label: "Crew", detail: `${organizers} organizers, so the days are counted once each.` });
   }
-  if (input.colorOrder === true) {
+  if (input.colorOrder === true && !flat) {
     worked += COLOR_ORDER_DAYS;
     lines.push({ label: "Color order", detail: `+${formatDays(COLOR_ORDER_DAYS)} to line things up by color.` });
   }
@@ -268,12 +272,12 @@ export function priceQuote(input: QuoteInput, settings: Settings, measured: Kind
     lines.push({ label: "From finished jobs", detail: paceNote });
   }
 
-  if (settings.halfDayMinimum && days > 0 && days < 0.5) {
+  if (settings.halfDayMinimum && input.service !== "virtual" && days > 0 && days < 0.5) {
     days = 0.5;
     lines.push({ label: "Half-day minimum", detail: "A visit is at least half a day." });
   }
 
-  days = quarterUp(days);
+  if (input.service !== "virtual") days = quarterUp(days);
 
   if (input.service === "dorm" && days > DORM_CAP_DAYS) {
     days = DORM_CAP_DAYS;
@@ -356,6 +360,15 @@ function baseDays(input: VisitShape): { days: number; parts: string[] } | { erro
     return { days: 1, parts: ["Dorm closet, desk, and storage"] };
   }
 
+  if (input.service === "virtual") {
+    const hours = input.rooms === 3 ? 3 : 1;
+    return { days: hours / 8, parts: [`Video session, ${hours} ${hours === 1 ? "hour" : "hours"}`] };
+  }
+
+  if (input.service === "diy") {
+    return { days: 0.5, parts: ["A written plan: the groups, the product list, and where things go"] };
+  }
+
   if (input.service === "tune-up") {
     const picked = pickedSpaces(input.spaceIds);
     const name = picked[0]?.name ?? "One space";
@@ -391,7 +404,9 @@ export function suggestMaterials(
     for (const [id, qty] of Object.entries(recipe)) add(id, (qty ?? 0) * times);
   };
 
-  if (input.service === "dorm") apply(DORM_MATERIALS);
+  if (input.service === "virtual" || input.service === "diy") {
+    /* A call or a written plan brings no bins. */
+  } else if (input.service === "dorm") apply(DORM_MATERIALS);
   else if (input.service === "tune-up") apply(TUNE_MATERIALS);
   else if (input.service === "whole-home" || input.service === "move-in") {
     const rooms = Number.isInteger(input.rooms) ? input.rooms : 0;
@@ -594,6 +609,8 @@ const SERVICE_WORDS: Record<ServiceId, string> = {
   "move-in": "move-ins",
   dorm: "dorm rooms",
   "tune-up": "tune-ups",
+  virtual: "video sessions",
+  diy: "written plans",
 };
 
 /** The space and how full it was. A reset of a pantry and a closet is its own kind. */
