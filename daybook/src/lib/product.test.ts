@@ -36,6 +36,13 @@ test("the installed app and the phone page are named Neatly OS", () => {
   assert.match(screen, /className="mark-os">os</);
   assert.match(screen, /className="mark-line"/);
   assert.match(screen, /M212 702Q512 730 812 702/);
+  const mark = screen.slice(screen.indexOf("function Mark("), screen.indexOf("function Welcome("));
+  const neatlyAt = mark.indexOf('className="mark-neatly"');
+  const lineAt = mark.indexOf('className="mark-line"');
+  const osAt = mark.indexOf('className="mark-os"');
+  assert.ok(neatlyAt !== -1 && lineAt !== -1 && osAt !== -1);
+  assert.ok(neatlyAt < lineAt && lineAt < osAt, "os stays on its own line, under neatly and under the curve");
+  assert.equal(mark.includes("neatly os"), false);
   assert.equal(screen.includes("mark-rule"), false);
   assert.equal(screen.includes("mark-business"), false);
   assert.match(layout, /title: PRODUCT_NAME/);
@@ -59,7 +66,7 @@ test("the wordmark copies the site logo's type, weight, color, and line", () => 
   assert.match(site, /\.logo \.logo-neatly \{ color: var\(--bark\)/);
   assert.match(site, /\.logo \.logo-nash \{ color: var\(--sage-deep\)/);
   assert.match(app, /\.mark-neatly \{ color: var\(--bark\)/);
-  assert.match(app, /\.mark-os \{ color: var\(--sage-deep\)/);
+  assert.match(app, /\.mark-os \{ color: var\(--sage-deep\); justify-self: center;/);
   assert.match(app, /\.mark-line \{[^}]*color: var\(--tan\)/);
   assert.equal(app.includes(".mark-rule"), false);
   assert.equal(app.includes("width: 42%"), false);
