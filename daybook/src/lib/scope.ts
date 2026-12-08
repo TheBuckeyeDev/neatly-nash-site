@@ -6,6 +6,7 @@ import {
   DONATE_DAYS,
   MATERIALS,
   SPACES,
+  formatDays,
   formatMoney,
   materialUnitCost,
   suggestMaterials,
@@ -17,15 +18,17 @@ import {
   type SpaceId,
 } from "./pricing";
 import type { NoteFill } from "./note";
+import { timeLine } from "./money";
 
+/** In the order the work happens: edit, sort, contain, label, then the tune-up that maintains it. Hang and Unpack are extras. */
 export const TASKS = [
+  { id: "donate", name: "Edit" },
   { id: "sort", name: "Sort" },
   { id: "contain", name: "Contain" },
-  { id: "hang", name: "Hang" },
   { id: "label", name: "Label" },
-  { id: "unpack", name: "Unpack" },
-  { id: "donate", name: "Donate" },
   { id: "tune-up", name: "Tune-up" },
+  { id: "hang", name: "Hang" },
+  { id: "unpack", name: "Unpack" },
 ] as const;
 
 export type TaskId = (typeof TASKS)[number]["id"];
@@ -33,9 +36,9 @@ export type TaskId = (typeof TASKS)[number]["id"];
 /** Tasks she turns on and off herself. Sort, Hang, Unpack, and Tune-up follow the service and the rooms. */
 export type KeptTask = "contain" | "label" | "donate";
 
-/** Donate starts off. It goes on only when she turns it on. */
-export const STARTING_TASKS: readonly KeptTask[] = ["contain", "label"];
-const KEPT_ORDER: readonly KeptTask[] = ["contain", "label", "donate"];
+/** The edit starts on: every job begins by deciding what goes. She can turn it off. */
+export const STARTING_TASKS: readonly KeptTask[] = ["donate", "contain", "label"];
+const KEPT_ORDER: readonly KeptTask[] = ["donate", "contain", "label"];
 
 /** A day is 8 hours until she sets her own. */
 export const HOURS_PER_DAY = DEFAULT_HOURS_PER_DAY;
@@ -49,7 +52,7 @@ export type Touched = ReadonlySet<"rooms" | "condition" | TaskId>;
 
 const CONTAINERS = new Set<string>(["bin-small", "bin-medium", "bin-large", "basket", "dividers", "hooks", "liner"]);
 const HANGING = new Set<SpaceId>(["closet", "kids-closet"]);
-const ROOMS_ONLY = new Set<string>(["whole-home", "move-in", "dorm"]);
+const ROOMS_ONLY = new Set<string>(["whole-home", "move-in", "dorm", "virtual", "diy"]);
 
 export function scopeFromSight(seen: { condition: ConditionId; spaceId: SpaceId | null }): {
   condition: ConditionId;
@@ -89,7 +92,7 @@ export function startTasks(current: KeptTask[] | undefined, named: readonly Kept
   return KEPT_ORDER.filter((id) => next.has(id));
 }
 
-/** Task words in what she typed or said. "They're donating a lot" turns Donate on. */
+/** Task words in what she typed or said. "They're donating a lot" keeps the edit on. */
 export function tasksFromNote(note: string): KeptTask[] {
   const lower = note.toLowerCase();
   const named: KeptTask[] = [];
@@ -101,7 +104,7 @@ export function tasksFromNote(note: string): KeptTask[] {
 
 /**
  * Tasks a connected model suggested. Contain and Label start on like words in her note.
- * Donate adds time, so it is only offered; she turns it on.
+ * The edit is already on, so a suggestion of it only shows as an offer.
  */
 export function tasksFromModel(tasks: readonly TaskId[] | undefined): { named: KeptTask[]; offer: TaskId[] } {
   const list = tasks ?? [];
@@ -115,7 +118,7 @@ export function tasksOn(draft: ScopeDraft): TaskId[] {
   const on = new Set<TaskId>();
   if (draft.service === "move-in") on.add("unpack");
   else if (draft.service === "tune-up") on.add("tune-up");
-  else on.add("sort");
+  else if (draft.service !== "virtual" && draft.service !== "diy") on.add("sort");
   if (!ROOMS_ONLY.has(draft.service) && draft.spaceIds.some((id) => HANGING.has(id))) on.add("hang");
   for (const id of draft.tasks ?? []) on.add(id);
   return TASKS.map((task) => task.id).filter((id) => on.has(id));
@@ -224,15 +227,18 @@ export function dayRateFromHourly(hourly: number, hoursPerDay = HOURS_PER_DAY): 
   return Math.round(hourly * hoursPerDay);
 }
 
-/** "1.25 days × $600 · $75 an hour." The days come from priceQuote, the hour from her day rate. */
-export function daysLine(quote: Pick<Quote, "laborDays" | "laborCents">, settings: DayRate): string {
-  const days = Math.round(quote.laborDays * 100) / 100;
-  const unit = days === 1 ? "day" : "days";
+/** Two lines in her words: "Your day rate, $600" and "About 10 hours, 1¼ of your days". */
+export function daysLine(quote: Pick<Quote, "laborDays" | "laborCents">, settings: DayRate): [string, string] {
   const rounded = quote.laborCents > Math.round(quote.laborDays * settings.dayRateCents) ? ", rounded up" : "";
-  return `${days} ${unit} × ${formatMoney(settings.dayRateCents)}${rounded} · ${formatMoney(hourlyCents(settings))} an hour`;
+  const time = timeLine(quote.laborDays, settings.hoursPerDay ?? HOURS_PER_DAY);
+  return [`Your day rate, ${formatMoney(settings.dayRateCents)}${rounded}`, `${time.charAt(0).toUpperCase()}${time.slice(1)}`];
 }
 
-export const DONATE_LINE = `+${DONATE_DAYS} day for what leaves.`;
+/** The edit's line from the priced quote, or why to keep it when it's off. */
+export function editLine(quote: Pick<Quote, "lines"> | null, on: boolean): string {
+  if (!on) return `Edit is off. Most jobs start by deciding what goes; it adds at least ${formatDays(DONATE_DAYS)}.`;
+  return quote?.lines.find((line) => line.label === "Edit")?.detail ?? "Deciding what goes comes first.";
+}
 
 function listOf(items: string[]): string {
   if (items.length <= 1) return items[0] ?? "";

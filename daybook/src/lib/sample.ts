@@ -32,6 +32,23 @@ export const DEMO_QUINN_JOB = "f9999999-9999-4999-8999-999999999901";
 export const DEMO_EXPENSE = "faaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
 
 const ORIGINAL_JOBS = [DEMO_MAYA_JOB, DEMO_JORDAN_JOB];
+const DEMO_JOBS = new Set([
+  DEMO_MAYA_JOB,
+  DEMO_JORDAN_JOB,
+  DEMO_AVERY_JOB,
+  DEMO_CASEY_JOB,
+  DEMO_PRIYA_JOB,
+  DEMO_HELEN_JOB,
+  DEMO_NOAH_JOB,
+  DEMO_ROBIN_JOB,
+  DEMO_SASHA_JOB,
+  DEMO_QUINN_JOB,
+]);
+
+/** A book saved before the sample flag existed is the sample while every job in it is a sample job. */
+export function looksLikeSample(jobs: readonly { id: string }[]): boolean {
+  return jobs.length > 0 && jobs.every((job) => DEMO_JOBS.has(job.id));
+}
 const ORIGINAL_CLIENTS = [DEMO_MAYA, DEMO_JORDAN, DEMO_SAM];
 
 export type DemoShelf = {

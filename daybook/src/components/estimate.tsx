@@ -39,7 +39,7 @@ export function EstimateScreen({
   onSent: (how: "picture" | "text" | "email") => void;
   onOpenConnections: () => void;
 }) {
-  const [offerAddOn, setOfferAddOn] = useState(true);
+  const [offerAddOn, setOfferAddOn] = useState(false);
   const [message, setMessage] = useState("");
   const [drawing, setDrawing] = useState(false);
   const business = settings.businessName.trim();
@@ -70,7 +70,7 @@ export function EstimateScreen({
   const handoff: Handoff = {
     ...base,
     spoken: estimateLines(estimate),
-    totalCents: job.totalCents,
+    totalCents: job.laborCents,
     deposit: { cents: estimate.depositCents, payUrl, payNote, terms: `${TERMS} Through ${estimate.goodThrough}.` },
   };
   const first = job.clientName.trim().split(/\s+/)[0] || "they";
@@ -141,6 +141,13 @@ export function EstimateScreen({
           <p className={css.total}>{estimate.total}</p>
           <p className={css.breakdown}>{estimate.breakdown.join(" · ")}</p>
         </div>
+        {estimate.ranges.length > 0 ? (
+          <ul className={css.spaces}>
+            {estimate.ranges.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        ) : null}
         {estimate.addOn ? <p className={css.addon}>{estimate.addOn.line}</p> : null}
         <div className={css.terms}>
           <p>

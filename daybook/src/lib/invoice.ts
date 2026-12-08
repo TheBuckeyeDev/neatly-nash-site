@@ -1,20 +1,27 @@
-// One invoice for a visit. The number stays with the job.
+// One invoice for a visit. The number stays with the job and is never handed out twice.
 
 import { formatMoney, SPACES } from "./pricing";
 import { spokenDate } from "./connections";
 import { clientBusinessName } from "./handoff";
+import { depositInCents, invoicePrefix, owedCents } from "./money";
+
+export const FIRST_INVOICE = 1001;
+const NUMBERED = new Set(["booked", "in_progress", "done"]);
 
 export type InvoiceJob = {
   id: string;
   clientName: string;
   town: string;
   serviceName: string;
+  status?: string;
   laborCents: number;
   materialsCents: number;
   travelCents: number;
   totalCents: number;
   scheduledOn: string | null;
   paidOn?: string | null;
+  depositOn?: string | null;
+  invoiceNo?: number | null;
   visit?: { spaceIds: string[] };
 };
 
@@ -32,20 +39,50 @@ export type InvoiceDocument = {
   text: string;
 };
 
-export function invoiceNumber(id: string): string {
-  const tail = id.replace(/[^0-9a-f]/gi, "").slice(-4).toUpperCase();
-  return `DB-${tail || "1000"}`;
+/** "NN-1004": her initials and the number the book gave this job. */
+export function invoiceNumber(invoiceNo: number | null | undefined, business: string): string {
+  return `${invoicePrefix(clientBusinessName(business))}-${invoiceNo ?? "new"}`;
+}
+
+/**
+ * Gives every booked or finished job its own number, counting up from the last one handed out.
+ * Deleting a job never frees its number, because the counter only moves forward.
+ */
+export function numberInvoices<T extends { id: string; status: string; scheduledOn: string | null; invoiceNo?: number | null }>(
+  jobs: readonly T[],
+  seq: number,
+): { jobs: T[]; seq: number; changed: boolean } {
+  const taken = jobs.reduce((top, job) => Math.max(top, job.invoiceNo ?? 0), 0);
+  let next = Math.max(seq, taken + 1, FIRST_INVOICE);
+  let changed = next !== seq;
+  const waiting = jobs
+    .filter((job) => NUMBERED.has(job.status) && !job.invoiceNo)
+    .slice()
+    .sort((a, b) => (a.scheduledOn ?? "9999").localeCompare(b.scheduledOn ?? "9999") || a.id.localeCompare(b.id));
+  const given = new Map<string, number>();
+  for (const job of waiting) {
+    given.set(job.id, next);
+    next += 1;
+    changed = true;
+  }
+  return {
+    jobs: jobs.map((job) => (given.has(job.id) ? { ...job, invoiceNo: given.get(job.id) } : job)),
+    seq: next,
+    changed,
+  };
 }
 
 export function invoiceDocument(job: InvoiceJob, business: string): InvoiceDocument {
   const roomId = job.visit?.spaceIds[0];
   const room = SPACES.find((space) => space.id === roomId)?.name ?? job.serviceName;
   const lines = [{ label: job.serviceName || room, amount: formatMoney(job.laborCents) }];
-  if (job.materialsCents > 0) lines.push({ label: "Materials", amount: formatMoney(job.materialsCents) });
+  if (job.materialsCents > 0) lines.push({ label: "Supplies", amount: formatMoney(job.materialsCents) });
   if (job.travelCents > 0) lines.push({ label: "Travel", amount: formatMoney(job.travelCents) });
+  const deposit = depositInCents(job);
+  if (deposit > 0) lines.push({ label: "Deposit in", amount: `−${formatMoney(deposit)}` });
   const due = job.scheduledOn ? spokenDate(job.scheduledOn) : "when the visit is done";
-  const total = formatMoney(job.totalCents);
-  const number = invoiceNumber(job.id);
+  const total = formatMoney(job.paidOn ? job.totalCents : owedCents(job));
+  const number = invoiceNumber(job.invoiceNo, business);
   const first = job.clientName.trim().split(/\s+/)[0] || "there";
   return {
     number,

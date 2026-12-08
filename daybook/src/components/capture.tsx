@@ -36,6 +36,9 @@ export function CaptureScreen({
 }) {
   const [shots, setShots] = useState<string[]>([]);
   const [note, setNote] = useState("");
+  const [goals, setGoals] = useState("");
+  const [users, setUsers] = useState("");
+  const [budget, setBudget] = useState("");
   const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState("");
   const [fill, setFill] = useState<NoteFill | null>(null);
@@ -97,8 +100,14 @@ export function CaptureScreen({
   }
 
   function save() {
-    if (shots.length === 0 && note.trim() === "") {
-      setProblem("Add their photos first.");
+    const answers = [
+      note.trim(),
+      goals.trim() && `What drives them crazy: ${goals.trim()}`,
+      users.trim() && `Who uses it: ${users.trim()}`,
+      budget.trim() && `Product budget: ${budget.trim()}`,
+    ].filter((line): line is string => Boolean(line));
+    if (shots.length === 0 && answers.length === 0) {
+      setProblem("Add their photos, or what they told you.");
       return;
     }
     if (who && !range) {
@@ -108,7 +117,7 @@ export function CaptureScreen({
     const source = findSource(note);
     onSave({
       kind: shots.length > 0 ? "photo" : "note",
-      body: note.trim(),
+      body: answers.join("\n"),
       understood: fill?.understood ?? "",
       clientId: who?.id ?? null,
       jobId: who && tie.proposedClientId === who.id ? tie.proposedJobId : null,
@@ -170,6 +179,18 @@ export function CaptureScreen({
       <label className="capture-note">
         What they wrote
         <textarea value={note} onChange={(event) => setNote(event.target.value)} rows={2} placeholder="Here's my pantry. It's a lot." />
+      </label>
+      <label className="capture-note">
+        What drives them crazy here
+        <input value={goals} onChange={(event) => setGoals(event.target.value)} placeholder="Nothing has a home" />
+      </label>
+      <label className="capture-note">
+        Who uses this space
+        <input value={users} onChange={(event) => setUsers(event.target.value)} placeholder="Both of them, and the kids" />
+      </label>
+      <label className="capture-note">
+        Product budget, $0 is fine
+        <input value={budget} onChange={(event) => setBudget(event.target.value)} inputMode="decimal" placeholder="150" />
       </label>
       {problem ? <p className="warn">{problem}</p> : null}
       {reading ? <p className="empty">Reading their photos.</p> : null}
@@ -305,7 +326,9 @@ export function DraftCard({
 async function readThem(shots: string[], note: string, towns: string[], modelOn: boolean): Promise<NoteFill> {
   const words = readNote(note, towns);
   if (shots.length === 0) return words;
-  if (modelOn) {
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    window.dispatchEvent(new Event("sortlight-offline"));
+  } else if (modelOn) {
     try {
       const response = await fetch("/api/read", {
         method: "POST",

@@ -7,6 +7,10 @@ import {
   CONDITIONS,
   SPACES,
   defaultSpaces,
+  isConditionId,
+  isServiceId,
+  isSpaceId,
+  formatDays,
   formatMoney,
   paceFor,
   priceQuote,
@@ -91,7 +95,7 @@ export function draftRange(
   const roomsService = service === "whole-home" || service === "move-in";
   const spaceIds =
     fill.spaceIds && fill.spaceIds.length > 0 ? [...fill.spaceIds] : service === "weekday-fix" || service === "dorm" ? defaultSpaces(service) : [];
-  if (!roomsService && service !== "dorm" && spaceIds.length === 0) {
+  if (!roomsService && service !== "dorm" && service !== "virtual" && service !== "diy" && spaceIds.length === 0) {
     return { error: "I'm not sure which room this is. Tap the room." };
   }
   const rooms = fill.rooms ?? (roomsService ? 6 : 1);
@@ -149,25 +153,88 @@ export function draftRange(
   };
 }
 
+/**
+ * A low-to-high band for each space, from the same pricing as the estimate.
+ * The low end is this fullness, the high end is one step fuller, because a room hides things.
+ * The most likely number is the one she says out loud.
+ */
+export function spaceRanges(
+  visit: { service: string; spaceIds: readonly string[]; rooms: number; condition: string; donate?: boolean; colorOrder?: boolean; organizers?: number },
+  settings: Settings,
+  jobs: readonly PacedJob[] = [],
+): string[] {
+  if (!isServiceId(visit.service) || !isConditionId(visit.condition)) return [];
+  const service = visit.service;
+  const seen = visit.condition;
+  const spaceIds = visit.spaceIds.filter(isSpaceId);
+  const whole = service === "whole-home" || service === "move-in" || service === "dorm";
+  const slices = whole
+    ? [{ name: roomName(service, spaceIds, visit.rooms).replace(/,$/, ""), spaceIds, rooms: visit.rooms }]
+    : [...new Set(spaceIds)].flatMap((id) => {
+        const space = SPACES.find((item) => item.id === id);
+        return space ? [{ name: space.name, spaceIds: [id], rooms: 1 }] : [];
+      });
+  const [lowCondition, highCondition] = rangeSteps(seen);
+  const lines: string[] = [];
+  for (const slice of slices) {
+    const priceAt = (condition: ConditionId) => {
+      const input: QuoteInput = {
+        service,
+        spaceIds: slice.spaceIds,
+        rooms: slice.rooms,
+        condition,
+        materials: suggestMaterials({ service, spaceIds: slice.spaceIds, rooms: slice.rooms }, settings),
+        ownedCreditCents: 0,
+        town: "",
+        ...(visit.donate ? { donate: true } : {}),
+        ...(visit.colorOrder ? { colorOrder: true } : {}),
+        ...(visit.organizers && visit.organizers > 1 ? { organizers: visit.organizers } : {}),
+      };
+      return priceQuote(input, settings, paceFor(input, jobs));
+    };
+    const low = priceAt(lowCondition);
+    const high = priceAt(highCondition);
+    const likely = priceAt(seen);
+    if (!low.ok || !high.ok || !likely.ok) continue;
+    const bottom = Math.min(low.quote.laborCents, high.quote.laborCents);
+    const top = Math.max(low.quote.laborCents, high.quote.laborCents);
+    const band = bottom === top ? formatMoney(likely.quote.laborCents) : `${formatMoney(bottom)} to ${formatMoney(top)}`;
+    const supplies = likely.quote.materialsCents > 0 ? `, plus about ${formatMoney(likely.quote.materialsCents)} supplies` : "";
+    lines.push(`${capitalRange(slice.name)}: ${band}, most likely ${formatMoney(likely.quote.laborCents)}${supplies}.`);
+  }
+  return lines;
+}
+
+function capitalRange(value: string): string {
+  return value ? `${value.charAt(0).toUpperCase()}${value.slice(1)}` : value;
+}
+
 export function rangeLine(draft: Pick<DraftRange, "lowCents" | "highCents">): string {
   return `${formatMoney(draft.lowCents)} to ${formatMoney(draft.highCents)}`;
+}
+
+/** The range with supplies and travel beside it, the way every price is written: "$600 to $900 + about $90 supplies". */
+export function rangePrice(draft: Pick<DraftRange, "lowCents" | "highCents" | "materialsCents" | "travelCents">): string {
+  return [
+    rangeLine(draft),
+    ...(draft.materialsCents > 0 ? [`about ${formatMoney(draft.materialsCents)} supplies`] : []),
+    ...(draft.travelCents > 0 ? [`${formatMoney(draft.travelCents)} travel`] : []),
+  ].join(" + ");
 }
 
 /** The days behind the range, so the rate is obvious. Not a number a model wrote. */
 export function rangeBasis(draft: DraftRange): string {
   const from = draft.paced ? "From your rates and your pace." : "From your rates.";
-  return `${trim(draft.lowDays)} to ${trim(draft.highDays)} days × ${formatMoney(draft.dayRateCents)}. ${from}`;
+  return `${formatDays(draft.lowDays).replace(/ days?$/, "")} to ${formatDays(draft.highDays)} at your day rate, ${formatMoney(draft.dayRateCents)}. ${from}`;
 }
 
 /** The text she can send: a range, said as a range, firm only after she sees it. */
 export function rangeText(name: string, draft: DraftRange, settings: Pick<Settings, "binMarkupBps">): string {
   const first = name.trim().split(/\s+/)[0] || "there";
   const materials =
-    draft.materialsCents > 0
-      ? ` Materials are about ${formatMoney(draft.materialsCents)}${settings.binMarkupBps === 0 ? ", at cost" : ""}.`
-      : "";
-  const travel = draft.travelCents > 0 ? ` Travel is ${formatMoney(draft.travelCents)}.` : "";
-  return `Hi ${first}, from your photos, the ${draft.room} looks like about ${rangeLine(draft)}.${materials}${travel} It's firm after I see it.`;
+    draft.materialsCents > 0 ? ` + about ${formatMoney(draft.materialsCents)} supplies${settings.binMarkupBps === 0 ? " at cost" : ""}` : "";
+  const travel = draft.travelCents > 0 ? ` + ${formatMoney(draft.travelCents)} travel` : "";
+  return `Hi ${first}, from your photos, the ${draft.room} looks like about ${rangeLine(draft)}${materials}${travel}. It's firm after I see it.`;
 }
 
 /** The scope the on-site estimate starts from. The fullness stays what the read saw. */
@@ -184,17 +251,18 @@ export function estimateFill(request: Pick<Request, "fill" | "draft">): NoteFill
 }
 
 /**
- * The scope card's starting work for an estimate begun from their photos. Contain and Label start on.
- * Donate is only offered, from a full room, their words, or the read, and goes on when she taps it.
+ * The scope card's starting work for an estimate begun from their photos. The edit, Contain and Label start on.
+ * The edit is offered back only if it was off, from a full room, their words, or the read.
  */
 export function requestScope(request: Pick<Request, "body" | "draft" | "fill">): { tasks: KeptTask[]; offer: TaskId[] } {
   const said = tasksFromNote(request.body);
   const seen = tasksFromModel(request.fill?.tasks);
   const named = [...said.filter((task) => task !== "donate"), ...seen.named];
   const full = request.draft?.condition === "packed" || request.draft?.condition === "no-system";
+  const tasks = startTasks(undefined, [...new Set(named)], new Set());
   return {
-    tasks: startTasks(undefined, [...new Set(named)], new Set()),
-    offer: full || said.includes("donate") || seen.offer.length > 0 ? ["donate"] : [],
+    tasks,
+    offer: !tasks.includes("donate") && (full || said.includes("donate") || seen.offer.length > 0) ? ["donate"] : [],
   };
 }
 
@@ -332,16 +400,14 @@ function roomName(service: ServiceId, spaceIds: readonly SpaceId[], rooms: numbe
   if (service === "whole-home") return rooms === 1 ? "house" : `house, ${rooms} rooms,`;
   if (service === "move-in") return "unpacking";
   if (service === "dorm") return "dorm";
+  if (service === "virtual") return rooms === 3 ? "3 hour video session" : "1 hour video session";
+  if (service === "diy") return "written plan";
   const names = spaceIds.map((id) => (id === "kitchen" ? "kitchen" : SPACES.find((space) => space.id === id)?.name.toLowerCase() ?? "room"));
   return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] ?? "room";
 }
 
 function roundUp(cents: number, step: number): number {
   return step > 1 ? Math.ceil(cents / step - 1e-9) * step : cents;
-}
-
-function trim(value: number): string {
-  return String(Math.round(value * 100) / 100);
 }
 
 function digits(value: string): string {

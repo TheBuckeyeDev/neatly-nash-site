@@ -55,13 +55,14 @@ test("the hourly figure is the day rate over an 8-hour day", () => {
   assert.equal(hourlyCents(rates(), 10), 6000);
 });
 
-test("the days line reads the days priceQuote made, at her rate", () => {
-  assert.equal(daysLine({ laborDays: 1.25, laborCents: 75000 }, rates()), "1.25 days × $600 · $75 an hour");
-  assert.equal(daysLine({ laborDays: 1, laborCents: 60000 }, rates()), "1 day × $600 · $75 an hour");
-  assert.equal(
-    daysLine({ laborDays: 1.25, laborCents: 77500 }, rates({ dayRateCents: 61000 })),
-    "1.25 days × $610, rounded up · $76.25 an hour",
-  );
+test("the days line says her day rate, then the hours in her own days", () => {
+  assert.deepEqual(daysLine({ laborDays: 1.25, laborCents: 75000 }, rates()), ["Your day rate, $600", "About 10 hours, 1¼ of your days"]);
+  assert.deepEqual(daysLine({ laborDays: 1, laborCents: 60000 }, rates()), ["Your day rate, $600", "About 8 hours, one of your days"]);
+  assert.deepEqual(daysLine({ laborDays: 1.75, laborCents: 105000 }, rates()), ["Your day rate, $600", "About 14 hours, 1¾ of your days"]);
+  assert.deepEqual(daysLine({ laborDays: 1.25, laborCents: 77500 }, rates({ dayRateCents: 61000 })), [
+    "Your day rate, $610, rounded up",
+    "About 10 hours, 1¼ of your days",
+  ]);
 });
 
 test("a sure photo names the room and keeps the fullness", () => {
@@ -101,9 +102,9 @@ test("her taps win over a reading", () => {
   assert.equal(merged.condition, "typical");
 });
 
-test("a reading starts Contain and Label, and Donate only when she names it", () => {
-  assert.deepEqual(startTasks(undefined, [], new Set()), ["contain", "label"]);
-  assert.deepEqual(startTasks(undefined, ["donate"], new Set()), ["contain", "label", "donate"]);
+test("a reading starts with the edit, Contain and Label, and keeps her taps", () => {
+  assert.deepEqual(startTasks(undefined, [], new Set()), ["donate", "contain", "label"]);
+  assert.deepEqual(startTasks(["contain"], ["donate"], new Set()), ["donate", "contain"]);
   assert.deepEqual(startTasks(["contain"], ["donate"], new Set(["donate"])), ["contain"]);
   assert.deepEqual(startTasks(["contain"], [], new Set()), ["contain"]);
 });
@@ -119,8 +120,9 @@ test("task words come from her note", () => {
 
 test("the chips follow the service and the rooms", () => {
   assert.deepEqual(tasksOn(draft()), ["sort", "contain", "label"]);
-  assert.deepEqual(tasksOn(draft({ spaceIds: ["closet"] })), ["sort", "contain", "hang", "label"]);
+  assert.deepEqual(tasksOn(draft({ spaceIds: ["closet"] })), ["sort", "contain", "label", "hang"]);
   assert.deepEqual(tasksOn(draft({ service: "move-in", spaceIds: [] })), ["contain", "label", "unpack"]);
+  assert.deepEqual(tasksOn(draft({ tasks: ["donate", "contain", "label"] })), ["donate", "sort", "contain", "label"]);
   assert.deepEqual(tasksOn(draft({ service: "tune-up" })), ["contain", "label", "tune-up"]);
 });
 
@@ -144,7 +146,7 @@ test("Unpack is a move-in, and Tune-up is half a day", () => {
   assert.equal(toggleTask(tune, "sort", rates()).service, "reset");
 });
 
-test("Donate adds a quarter day she can take back off", () => {
+test("the edit adds time by fullness, and she can take it back off", () => {
   const base = draft({ condition: "packed" });
   const before = priceQuote(input(base), rates());
   const donating = toggleTask(base, "donate", rates());
@@ -154,10 +156,10 @@ test("Donate adds a quarter day she can take back off", () => {
   assert.ok(before.ok && during.ok && after.ok);
   if (!before.ok || !during.ok || !after.ok) return;
   assert.equal(before.quote.laborDays, 1.75);
-  assert.equal(during.quote.laborDays, 2);
-  assert.equal(during.quote.laborCents, 120000);
+  assert.equal(during.quote.laborDays, 2.25);
+  assert.equal(during.quote.laborCents, 135000);
   assert.deepEqual(after.quote, before.quote);
-  assert.match(scopeSentence(donating), /Sort, contain, label, and donate\.$/);
+  assert.match(scopeSentence(donating), /Edit, sort, contain, and label\.$/);
 });
 
 test("Contain and Label edit the list, and Label is one sheet for the job", () => {
@@ -195,7 +197,7 @@ test("the hourly figure uses the hours in her day, and editing it sets the day r
   assert.equal(hourlyCents(rates({ hoursPerDay: 7.5, dayRateCents: 60000 })), 8000);
   assert.equal(dayRateFromHourly(8000, 8), 64000);
   assert.equal(dayRateFromHourly(9000, 6), 54000);
-  assert.equal(daysLine({ laborDays: 1.25, laborCents: 75000 }, rates({ hoursPerDay: 6 })), "1.25 days × $600 · $100 an hour");
+  assert.equal(daysLine({ laborDays: 1.25, laborCents: 75000 }, rates({ hoursPerDay: 6 }))[1], "About 7½ hours, 1¼ of your days");
 });
 
 test("hours in her day change the hourly figure, never the price", () => {

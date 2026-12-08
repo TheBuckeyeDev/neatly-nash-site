@@ -1,7 +1,8 @@
 // Keeps the phone installable. API calls always go to the network.
 // Fonts and icons can be reused when the driveway signal drops mid-quote.
 
-const CACHE = "sortlight-static-v2";
+const CACHE = "sortlight-static-v3";
+const SHELL = "sortlight-shell-v1";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
@@ -11,10 +12,26 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE && key !== SHELL).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });
+
+async function shell(request) {
+  const cache = await caches.open(SHELL);
+  try {
+    const fresh = await fetch(request);
+    if (fresh.ok) cache.put(request.mode === "navigate" ? "/" : request, fresh.clone());
+    return fresh;
+  } catch {
+    const cached = (await cache.match(request)) || (await cache.match("/"));
+    if (cached) return cached;
+    return new Response("Offline. Open Sortlight once while you have a signal, and it will open here next time.", {
+      status: 503,
+      headers: { "content-type": "text/plain; charset=utf-8" },
+    });
+  }
+}
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;
@@ -22,6 +39,10 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
+  if (request.mode === "navigate" || url.pathname.startsWith("/_next/static/")) {
+    event.respondWith(shell(request));
+    return;
+  }
   const cacheable = url.pathname.startsWith("/fonts/") || url.pathname.startsWith("/icon");
   if (!cacheable) return;
   event.respondWith(

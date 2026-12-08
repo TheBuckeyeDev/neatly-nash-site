@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { openBook } from "./book.ts";
-import { RANGE_LABEL, cleanRequests, draftRange, estimateFill, proposeTie, rangeBasis, rangeText, requestScope, type DraftRange } from "./capture.ts";
+import { RANGE_LABEL, cleanRequests, draftRange, estimateFill, proposeTie, rangeBasis, rangeText, requestScope, spaceRanges, type DraftRange } from "./capture.ts";
 import { commandCenter } from "./home.ts";
 import { DEFAULT_SETTINGS, paceFor, priceQuote } from "./pricing.ts";
 import type { TaskId } from "./scope.ts";
@@ -33,10 +33,10 @@ test("a typical pantry from photos is a range from her rates, never one price", 
   assert.equal(draft.materialsCents, 9000);
   assert.equal(draft.travelCents, 0);
   assert.equal(draft.room, "pantry");
-  assert.equal(rangeBasis(draft), "1 to 1.5 days × $600. From your rates.");
+  assert.equal(rangeBasis(draft), "1 to 1½ days at your day rate, $600. From your rates.");
   assert.equal(
     rangeText("Sam Reyes", draft, DEFAULT_SETTINGS),
-    "Hi Sam, from your photos, the pantry looks like about $600 to $900. Materials are about $90, at cost. It's firm after I see it.",
+    "Hi Sam, from your photos, the pantry looks like about $600 to $900 + about $90 supplies at cost. It's firm after I see it.",
   );
   assert.equal("totalCents" in draft, false);
 });
@@ -82,7 +82,7 @@ test("a capped dorm still comes back as a range inside the cap", () => {
 test("travel shows when the client is outside her towns", () => {
   const draft = range(draftRange({ service: "reset", spaceIds: ["closet"], condition: "typical", understood: "" }, DEFAULT_SETTINGS, "Murfreesboro"));
   assert.equal(draft.travelCents, 7500);
-  assert.match(rangeText("Lee", draft, DEFAULT_SETTINGS), /Travel is \$75\./);
+  assert.match(rangeText("Lee", draft, DEFAULT_SETTINGS), /\+ \$75 travel\./);
 });
 
 test("an unsure photo waits for her to tap the room", () => {
@@ -99,14 +99,13 @@ test("the on-site estimate starts from the photo scope, labeled as a guess", () 
   assert.equal(fill.understood, RANGE_LABEL);
 });
 
-test("the scope card starts from their photos with Donate only offered", () => {
+test("the scope card starts from their photos with the edit already on", () => {
   const stuffed = range(draftRange({ service: "reset", spaceIds: ["pantry"], condition: "packed", understood: "" }, DEFAULT_SETTINGS));
-  assert.deepEqual(requestScope({ body: "", draft: stuffed, fill: null }), { tasks: ["contain", "label"], offer: ["donate"] });
+  assert.deepEqual(requestScope({ body: "", draft: stuffed, fill: null }), { tasks: ["donate", "contain", "label"], offer: [] });
   const neat = range(draftRange({ service: "reset", spaceIds: ["closet"], condition: "typical", understood: "" }, DEFAULT_SETTINGS));
-  assert.deepEqual(requestScope({ body: "We're donating a lot", draft: neat, fill: null }), { tasks: ["contain", "label"], offer: ["donate"] });
-  assert.deepEqual(requestScope({ body: "Just the closet", draft: neat, fill: null }), { tasks: ["contain", "label"], offer: [] });
+  assert.deepEqual(requestScope({ body: "We're donating a lot", draft: neat, fill: null }), { tasks: ["donate", "contain", "label"], offer: [] });
   const read = { understood: "", tasks: ["sort", "label", "donate"] as TaskId[] };
-  assert.deepEqual(requestScope({ body: "", draft: neat, fill: read }), { tasks: ["contain", "label"], offer: ["donate"] });
+  assert.deepEqual(requestScope({ body: "", draft: neat, fill: read }), { tasks: ["donate", "contain", "label"], offer: [] });
 });
 
 test("the tie comes only from people in her book", () => {
@@ -142,7 +141,7 @@ test("a shared first name stays unsure", () => {
   assert.equal(proposeTie("Sam sent the pantry", people, []).confidence, "unsure");
 });
 
-test("a request lands on the client's record and Home, with no job and no open dollars", () => {
+test("a request lands on the client's record and Home as a Lead job, with no open dollars", () => {
   const book = openBook(memory());
   book.plantDemo("2026-12-07");
   const before = book.load();
@@ -166,16 +165,33 @@ test("a request lands on the client's record and Home, with no job and no open d
 
   const shelf = book.load();
   assert.equal(shelf.requests.length, 1);
-  assert.equal(shelf.jobs.length, before.jobs.length);
+  assert.equal(shelf.jobs.length, before.jobs.length + 1);
+  const lead = shelf.jobs.find((job) => job.id === saved.request.jobId);
+  assert.equal(lead?.status, "lead");
+  assert.equal(lead?.totalCents, 0);
+  assert.equal(lead?.visit?.spaceIds[0], "pantry");
+
+  const priced = book.saveJob(
+    {
+      clientName: "Sam Reyes",
+      input: { service: "reset", spaceIds: ["pantry"], rooms: 1, condition: "typical", town: "Brentwood" },
+    },
+    lead?.id,
+  );
+  assert.equal("job" in priced && priced.job.id, lead?.id);
+  assert.equal("job" in priced && priced.job.status, "quoted");
+  assert.equal(book.load().jobs.length, before.jobs.length + 1);
   const desk = commandCenter(shelf.jobs, shelf.clients, "2026-12-07", shelf.feed, shelf.messages, shelf.requests);
   const plain = commandCenter(shelf.jobs, shelf.clients, "2026-12-07", shelf.feed, shelf.messages);
   assert.equal(desk.due, plain.due);
-  assert.equal(desk.drafts.length, 1);
-  assert.equal(desk.drafts[0]?.name, "Sam Reyes");
-  assert.equal(desk.drafts[0]?.range, "About $600 to $900");
-  assert.equal(desk.drafts[0]?.label, RANGE_LABEL);
-  assert.equal(desk.drafts[0]?.line, "Pantry from 1 photo.");
-  assert.equal(desk.next?.action, plain.next?.action);
+  assert.equal(desk.drafts.length, 0);
+  const row = desk.fresh.find((item) => item.id === lead?.id);
+  assert.equal(row?.name, "Sam Reyes");
+  assert.equal(row?.money, "About $600 to $900 + about $90 supplies");
+  assert.equal(row?.line, "Pantry from 1 photo");
+  assert.equal(row?.place, "lead");
+  assert.equal(row?.openId, saved.request.id);
+  assert.ok(RANGE_LABEL);
 });
 
 test("Home's next card says the range when it is about that client, and keeps its verb", () => {
@@ -187,7 +203,7 @@ test("Home's next card says the range when it is about that client, and keeps it
   ]);
   const desk = commandCenter([], sam, "2026-12-07", [], [], requests);
   assert.equal(desk.next?.action, "call");
-  assert.equal(desk.next?.why, "From Sam's photos, the pantry is about $600 to $900. Confirm at the walkthrough.");
+  assert.equal(desk.next?.why, "From Sam's photos, the pantry is about $600 to $900 + about $90 supplies. Confirm at the walkthrough.");
 });
 
 test("saving with no confirmed person files it as captured, and only her tap ties it", () => {
@@ -250,4 +266,18 @@ test("requests ride the book file out and back in", () => {
   assert.equal("jobs" in other.importJson(raw), true);
   assert.equal(other.load().requests.length, 1);
   assert.equal(other.load().requests[0]?.clientId, DEMO_SAM);
+});
+
+test("a saved estimate carries a low-to-high band per space, and one most likely number", () => {
+  const lines = spaceRanges(
+    { service: "reset", spaceIds: ["pantry", "closet"], rooms: 1, condition: "typical", donate: true },
+    DEFAULT_SETTINGS,
+  );
+  assert.equal(lines.length, 2);
+  assert.match(lines[0] ?? "", /^Pantry: \$[\d,]+ to \$[\d,]+, most likely \$[\d,]+/);
+  assert.match(lines[1] ?? "", /^Closet:/);
+  assert.match(lines[0] ?? "", /supplies/);
+  const one = spaceRanges({ service: "reset", spaceIds: ["linen"], rooms: 1, condition: "packed" }, DEFAULT_SETTINGS);
+  assert.equal(one.length, 1);
+  assert.match(one[0] ?? "", /most likely/);
 });

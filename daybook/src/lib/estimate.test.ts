@@ -112,19 +112,22 @@ test("the client estimate carries one number, one add-on, the terms, and the dep
   const estimate = clientEstimate({ job, settings: rates(), jobs: [], today, payUrl: "https://venmo.com/?amount=600" });
   assert.equal(estimate.business, "Neatly Nash");
   assert.equal(estimate.madeFor, "Made for Sam Reyes");
-  assert.equal(estimate.total, "$1,290");
+  assert.equal(estimate.total, "$1,350");
+  assert.deepEqual(estimate.breakdown, ["+ about $90 supplies, at cost, no markup"]);
   assert.equal(estimate.terms, "Half holds the day. Good for 14 days.");
-  assert.equal(estimate.deposit, "$645");
+  assert.equal(estimate.deposit, "$720");
   assert.equal(estimate.goodThrough, "Dec 21");
   assert.equal(estimate.openDays.length, 2);
-  assert.match(estimate.promise, /leaves with me for donation/);
+  assert.match(estimate.promise, /I haul what you don't keep/);
   assert.ok(estimate.addOn);
   assert.equal(clientEstimate({ job, settings: rates(), jobs: [], today, payUrl: null, offerAddOn: false }).addOn, null);
 
   const lines = estimateLines(estimate);
   assert.equal(lines[0], "Hi Sam, here's your estimate from Neatly Nash.");
-  assert.ok(lines.includes("The total is $1,290."));
-  assert.equal(lines.filter((line) => /\$\d/.test(line)).length, 2);
+  assert.ok(lines.includes("The price is $1,350, plus about $90 supplies, at cost, no markup."));
+  assert.ok(lines.some((line) => line.startsWith("Pantry:") && line.includes("most likely")));
+  assert.equal(lines.filter((line) => line.startsWith("The price is")).length, 1);
+  assert.equal(lines.filter((line) => /\$\d/.test(line)).length, 3);
   assert.doesNotMatch(lines.join(" "), /\bAI\b|model/i);
 });
 

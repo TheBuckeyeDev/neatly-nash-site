@@ -28,7 +28,7 @@ test("a done pantry is offered a half-day tune-up at her rate, one season out", 
   assert.equal(longDate(made.suggestedOn), "Monday, March 8");
   assert.deepEqual(made.handoff?.spoken, [
     "Hi Sarah, it's Neatly Nash. Thank you for today.",
-    "To keep your pantry working, I offer a Seasonal Tune-Up: half a day for $300.",
+    "To keep your pantry working, I offer a Seasonal Tune-Up: ½ day for $300.",
     "I could come back Monday, March 8. Want me to hold it?",
   ]);
   assert.equal(made.handoff?.serviceName, "Seasonal Tune-Up");
@@ -45,7 +45,7 @@ test("how full it was only moves the tune-up halfway", () => {
 test("travel outside her towns is in the price and said once", () => {
   const far = offer({ ...pantry, town: "Murfreesboro" });
   assert.equal(far.quote.totalCents, 37500);
-  assert.match(far.handoff?.spoken[1] ?? "", /half a day for \$375, travel included\./);
+  assert.match(far.handoff?.spoken[1] ?? "", /½ day for \$375, travel included\./);
 });
 
 test("the suggested day steps past days already booked, and she can pick another", () => {

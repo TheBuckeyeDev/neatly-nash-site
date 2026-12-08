@@ -42,6 +42,8 @@ const SERVICE_PHRASES: readonly [ServiceId, readonly string[]][] = [
   ["move-in", ["move-in", "move in", "unpack"]],
   ["dorm", ["dorm"]],
   ["tune-up", ["tune-up", "tune up"]],
+  ["virtual", ["video session", "virtual", "zoom"]],
+  ["diy", ["written plan", "diy plan", "plan by email"]],
   ["reset", ["reset"]],
 ];
 

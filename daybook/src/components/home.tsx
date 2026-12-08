@@ -11,46 +11,42 @@ export function HomeScreen({
   clients,
   today,
   onNext,
-  onEstimate,
   onOpen,
   onCheck,
   feed = [],
   messages = [],
   waiting = 0,
-  posted = [],
   who = "",
+  business = "",
   report,
   onSwitch,
-  onName,
   requests = [],
   onCapture,
   onDraft,
+  answer = null,
+  onUndo,
 }: {
   jobs: HomeJob[];
   clients: Person[];
   today: string;
   onNext: (step: HomeNext) => void;
-  onText: (clientId: string, body: string) => void;
-  onCall: (clientId: string) => void;
-  onPaid: (jobId: string) => void;
-  onEstimate: () => void;
-  onCopy: (line: string) => void;
   onOpen: (place: HomeRecord["place"] | "reviews" | "posts" | "team" | "ledger", id?: string) => void;
   onCheck: () => void;
   feed?: FeedItem[];
   messages?: BookMessage[];
   waiting?: number;
-  posted?: string[];
   who?: string;
+  business?: string;
   report?: { open: string; lines: string[] };
   onSwitch?: () => void;
-  /** Set while her business has no name. Clients would otherwise see a quote with no name on it. */
-  onName?: () => void;
   requests?: Request[];
   onCapture?: () => void;
   onDraft?: (requestId: string, step: "start" | "text" | "drop" | { tie: string }) => void;
+  answer?: Reply | null;
+  onUndo?: () => void;
 }) {
-  const desk: HomeCommand = commandCenter(jobs, clients, today, feed, messages, requests);
+  const desk: HomeCommand = commandCenter(jobs, clients, today, feed, messages, requests, business);
+  const empty = jobs.length === 0 && clients.length === 0 && requests.length === 0;
   return (
     <section className="home">
       <div className="back-row">
@@ -61,17 +57,44 @@ export function HomeScreen({
           </button>
         ) : null}
       </div>
-      {onName ? (
-        <button className="text-btn home-nudge" type="button" onClick={onName}>
-          Add your business name. Clients see it on quotes.
+
+      {onCapture ? (
+        <button className="photo-start" type="button" onClick={onCapture}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <rect x="3" y="6.5" width="18" height="13" rx="3" />
+            <path d="M8.5 6.5 10 4h4l1.5 2.5" />
+            <circle cx="12" cy="13" r="3.5" />
+          </svg>
+          <span>
+            <strong>New from photos</strong>
+            <em>Save what a client sent. It becomes a lead with a price range.</em>
+          </span>
         </button>
       ) : null}
-      {report ? (
-        <div className="report" aria-label="Open dollars">
-          <p className="book-due">Open {report.open}</p>
-          <p className="note-line">{report.lines.join(" · ")}</p>
+
+      {desk.drafts.map((draft) => (
+        <DraftCard
+          key={draft.id}
+          name={draft.name}
+          line={draft.line}
+          range={draft.range}
+          people={draft.clientId ? null : clients}
+          onStart={() => onDraft?.(draft.id, "start")}
+          onText={() => onDraft?.(draft.id, "text")}
+          onTie={(clientId) => onDraft?.(draft.id, { tie: clientId })}
+          onDrop={() => onDraft?.(draft.id, "drop")}
+        />
+      ))}
+      {desk.fresh.length > 0 ? <Rows title="Leads from photos" rows={desk.fresh} onOpen={onOpen} /> : null}
+
+      {empty ? null : (
+        <div className="book-total" aria-label="Open dollars">
+          <p>{report?.open ?? desk.due}</p>
+          {report?.lines.length ? <p className="note-line">{report.lines.join(" · ")}</p> : null}
         </div>
-      ) : null}
+      )}
+
+      {answer ? <Answer answer={answer} onUndo={onUndo} /> : null}
       {desk.next ? (
         <article className="home-next">
           <p className="step-label">Next</p>
@@ -94,59 +117,98 @@ export function HomeScreen({
             </button>
           )}
         </article>
+      ) : empty ? (
+        <article className="home-next">
+          <p className="say">Your book is open.</p>
+          <p className="note-line">
+            When a client sends photos, tap New from photos. Sortlight reads the room and gives you a price range from your day rate.
+          </p>
+        </article>
       ) : (
         <article className="home-next">
-          <p className="say">Nothing is waiting.</p>
+          <p className="say">Nothing needs you right now.</p>
+          <p className="note-line">New photos from a client start here.</p>
         </article>
       )}
 
-      {desk.drafts.map((draft) => (
-        <DraftCard
-          key={draft.id}
-          name={draft.name}
-          line={draft.line}
-          range={draft.range}
-          people={draft.clientId ? null : clients}
-          onStart={() => onDraft?.(draft.id, "start")}
-          onText={() => onDraft?.(draft.id, "text")}
-          onTie={(clientId) => onDraft?.(draft.id, { tie: clientId })}
-          onDrop={() => onDraft?.(draft.id, "drop")}
-        />
-      ))}
-
-      <p className="book-due">Due {desk.due}</p>
-      <div className="book">
-        {desk.book.map((row) => (
-          <button className="book-row" type="button" key={row.id} onClick={() => onOpen(row.place, row.openId)}>
-            <span>
-              <strong>{row.name}</strong>
-              <em>{row.line}</em>
-            </span>
-            {row.money ? <b>{row.money}</b> : null}
-          </button>
-        ))}
-      </div>
-      <div className="door-row">
-        {onCapture ? (
-          <button type="button" onClick={onCapture}>
-            Capture
-          </button>
-        ) : null}
-        <button type="button" onClick={() => (waiting > 0 ? onCheck() : onOpen("thread", desk.inbox[0]?.clientId))}>
-          {waiting > 0 ? `Texts ${waiting}` : "Texts"}
+      {empty ? null : (
+        <>
+          <Rows
+            title="This week"
+            rows={desk.week}
+            onOpen={onOpen}
+            empty="Nothing else booked in the next seven days."
+          />
+          {desk.later > 0 ? (
+            <button className="text-btn" type="button" onClick={() => onOpen("calendar")}>
+              {desk.later} more booked after this week
+            </button>
+          ) : null}
+          <Rows
+            title="Waiting on them"
+            rows={desk.waiting}
+            onOpen={onOpen}
+            empty="No estimates or invoices out. When you send one, it waits here."
+          />
+        </>
+      )}
+      {waiting > 0 ? (
+        <button className="text-btn" type="button" onClick={onCheck}>
+          {waiting === 1 ? "1 new text" : `${waiting} new texts`}
         </button>
-        <button type="button" onClick={() => onOpen("invoice", desk.invoices.find((row) => !row.paid)?.id)}>
-          Invoice
-        </button>
-        <button type="button" onClick={onEstimate}>
-          Estimate
-        </button>
-        <button type="button" onClick={() => onOpen("posts")}>{posted.length > 0 ? "Posted" : "Marketing"}</button>
-        <button type="button" onClick={() => onOpen("reviews")}>Reviews</button>
-        <button type="button" onClick={() => onOpen("calendar")}>Calendar</button>
-        <button type="button" onClick={() => onOpen("team")}>Team</button>
-        <button type="button" onClick={() => onOpen("ledger")}>Books</button>
-      </div>
+      ) : null}
     </section>
+  );
+}
+
+function Rows({
+  title,
+  rows,
+  onOpen,
+  empty = "",
+}: {
+  title: string;
+  rows: HomeRecord[];
+  onOpen: (place: HomeRecord["place"], id?: string) => void;
+  empty?: string;
+}) {
+  return (
+    <div className="home-block">
+      <h3>{title}</h3>
+      {rows.length === 0 ? (
+        <p className="note-line">{empty}</p>
+      ) : (
+        <div className="book">
+          {rows.map((row) => (
+            <button className="book-row" type="button" key={row.id} onClick={() => onOpen(row.place, row.openId)}>
+              <span>
+                <strong>
+                  {row.name}
+                  {row.who ? <i className="who-tag">{row.who}</i> : null}
+                </strong>
+                <em>{row.line}</em>
+              </span>
+              {row.money ? <b>{row.money}</b> : null}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export type Reply = { text: string; undo?: () => void; key: number };
+
+/** The answer to a tap, shown where she tapped, with Undo when the tap changed the book. */
+export function Answer({ answer, onUndo }: { answer: Reply; onUndo?: () => void }) {
+  return (
+    <p className="answer-line" role="status" key={answer.key}>
+      <span>{answer.text}</span>
+      {answer.undo && onUndo ? (
+        <button className="text-btn" type="button" onClick={onUndo}>
+          Undo
+        </button>
+      ) : null}
+    </p>
   );
 }

@@ -10,6 +10,8 @@ export const SERVICES = [
   { id: "move-in", name: "Move-In Ready", meta: "Unpack and set up" },
   { id: "dorm", name: "Dorm Room", meta: "Move-in day" },
   { id: "tune-up", name: "Seasonal Tune-Up", meta: "Half a day" },
+  { id: "virtual", name: "Video session", meta: "1 or 3 hours" },
+  { id: "diy", name: "A written plan", meta: "Groups and a product list" },
 ] as const;
 
 export type ServiceId = (typeof SERVICES)[number]["id"];
@@ -101,8 +103,20 @@ export const DAYS_PER_ROOM = 0.75;
 /** A dorm is quoted as one day, and condition cannot push it past a day and a half. */
 export const DORM_CAP_DAYS = 1.5;
 
-/** Donate adds this much time for what leaves the house, only while she keeps it on. */
+/** The least the edit adds: a quarter day to decide what goes and get it out the door. */
 export const DONATE_DAYS = 0.25;
+
+/** Color order adds a quarter day. It's optional, and off until she turns it on. */
+export const COLOR_ORDER_DAYS = 0.25;
+
+/** The edit's share of the room's days. A fuller room has more to let go of. */
+export const EDIT_SHARE: Record<ConditionId, number> = { "kept-up": 0.1, typical: 0.2, "no-system": 0.3, packed: 0.4 };
+
+/** Days the edit adds to a room, in quarter days, never under a quarter day. */
+export function editDays(baseDays: number, condition: ConditionId): number {
+  const share = EDIT_SHARE[condition] ?? EDIT_SHARE.typical;
+  return Math.max(DONATE_DAYS, quarterUp(baseDays * share));
+}
 
 export type Settings = {
   businessName: string;
@@ -154,6 +168,10 @@ export type QuoteInput = {
   ownedCreditCents: number;
   town: string;
   donate?: boolean;
+  /** Line things up by color inside the groups. Adds a little time. */
+  colorOrder?: boolean;
+  /** When more than one, the price is organizers times the days. One is the day rate as usual. */
+  organizers?: number;
 };
 
 export type QuoteLine = {
@@ -225,9 +243,21 @@ export function priceQuote(input: QuoteInput, settings: Settings, measured: Kind
   }
 
   let worked = base.days * factor;
-  if (input.donate === true) {
-    worked += DONATE_DAYS;
-    lines.push({ label: "Donate", detail: `+${trimNumber(DONATE_DAYS)} day for what leaves.` });
+  const flat = input.service === "virtual" || input.service === "diy";
+  if (input.service === "virtual" && settings.hoursPerDay > 0) worked = (base.days * 8) / settings.hoursPerDay;
+  if (input.donate === true && !flat) {
+    const edit = editDays(base.days, condition.id);
+    worked += edit;
+    lines.push({ label: "Edit", detail: `+${formatDays(edit)} to decide what goes and get it out. More when it's full.` });
+  }
+  const organizers = input.organizers && input.organizers > 1 ? Math.min(8, Math.round(input.organizers)) : 1;
+  if (organizers > 1) {
+    worked *= organizers;
+    lines.push({ label: "Crew", detail: `${organizers} organizers, so the days are counted once each.` });
+  }
+  if (input.colorOrder === true && !flat) {
+    worked += COLOR_ORDER_DAYS;
+    lines.push({ label: "Color order", detail: `+${formatDays(COLOR_ORDER_DAYS)} to line things up by color.` });
   }
 
   const pace = clampPace(measured ? measured.factor : settings.measuredFactor);
@@ -242,12 +272,12 @@ export function priceQuote(input: QuoteInput, settings: Settings, measured: Kind
     lines.push({ label: "From finished jobs", detail: paceNote });
   }
 
-  if (settings.halfDayMinimum && days > 0 && days < 0.5) {
+  if (settings.halfDayMinimum && input.service !== "virtual" && days > 0 && days < 0.5) {
     days = 0.5;
     lines.push({ label: "Half-day minimum", detail: "A visit is at least half a day." });
   }
 
-  days = quarterUp(days);
+  if (input.service !== "virtual") days = quarterUp(days);
 
   if (input.service === "dorm" && days > DORM_CAP_DAYS) {
     days = DORM_CAP_DAYS;
@@ -330,6 +360,15 @@ function baseDays(input: VisitShape): { days: number; parts: string[] } | { erro
     return { days: 1, parts: ["Dorm closet, desk, and storage"] };
   }
 
+  if (input.service === "virtual") {
+    const hours = input.rooms === 3 ? 3 : 1;
+    return { days: hours / 8, parts: [`Video session, ${hours} ${hours === 1 ? "hour" : "hours"}`] };
+  }
+
+  if (input.service === "diy") {
+    return { days: 0.5, parts: ["A written plan: the groups, the product list, and where things go"] };
+  }
+
   if (input.service === "tune-up") {
     const picked = pickedSpaces(input.spaceIds);
     const name = picked[0]?.name ?? "One space";
@@ -365,7 +404,9 @@ export function suggestMaterials(
     for (const [id, qty] of Object.entries(recipe)) add(id, (qty ?? 0) * times);
   };
 
-  if (input.service === "dorm") apply(DORM_MATERIALS);
+  if (input.service === "virtual" || input.service === "diy") {
+    /* A call or a written plan brings no bins. */
+  } else if (input.service === "dorm") apply(DORM_MATERIALS);
   else if (input.service === "tune-up") apply(TUNE_MATERIALS);
   else if (input.service === "whole-home" || input.service === "move-in") {
     const rooms = Number.isInteger(input.rooms) ? input.rooms : 0;
@@ -503,7 +544,8 @@ function spokenLines(args: {
 /** The promise under the price, in her voice, not part of the two sentences. */
 export function clientPromise(settings: Settings): string {
   const lines: string[] = [];
-  if (settings.donationsSameDay) lines.push("What you don't keep leaves the same day.");
+  if (settings.donationsSameDay) lines.push("I haul donations the same day.");
+  else lines.push("Donations are bagged for you to drop off. I don't haul them.");
   if (settings.comebackIncluded) lines.push("If it doesn't hold, I come back.");
   return lines.join(" ");
 }
@@ -530,7 +572,7 @@ export function paceFromJobs(jobs: readonly { laborDays?: number; actualDays?: n
 /** A kind of work starts pricing from its own finished jobs once there are this many. */
 export const PACE_AFTER_JOBS = 3;
 
-export type VisitShape = Pick<QuoteInput, "service" | "spaceIds" | "rooms" | "condition" | "donate">;
+export type VisitShape = Pick<QuoteInput, "service" | "spaceIds" | "rooms" | "condition" | "donate" | "colorOrder" | "organizers">;
 
 export type PacedJob = { visit?: VisitShape; actualDays?: number | null };
 
@@ -568,6 +610,8 @@ const SERVICE_WORDS: Record<ServiceId, string> = {
   "move-in": "move-ins",
   dorm: "dorm rooms",
   "tune-up": "tune-ups",
+  virtual: "video sessions",
+  diy: "written plans",
 };
 
 /** The space and how full it was. A reset of a pantry and a closet is its own kind. */
@@ -589,14 +633,17 @@ export function paceKind(visit: VisitShape): { kind: string; name: string } | nu
   return { kind: `${visit.service}|${visit.condition}`, name: `${how} ${SERVICE_WORDS[visit.service]}` };
 }
 
-/** The days the tables give, with Donate's quarter day, before any pace, minimum, or rounding. */
+/** The days the tables give, with the edit, before any pace, minimum, or rounding. */
 export function firstGuessDays(visit: VisitShape): number | null {
   if (!isServiceId(visit.service)) return null;
   const condition = CONDITIONS.find((item) => item.id === visit.condition);
   if (!condition) return null;
   const base = baseDays(visit);
   if ("error" in base) return null;
-  return base.days * conditionFactor(visit.service, condition) + (visit.donate === true ? DONATE_DAYS : 0);
+  let days = base.days * conditionFactor(visit.service, condition) + (visit.donate === true ? editDays(base.days, condition.id) : 0);
+  if (visit.organizers && visit.organizers > 1) days *= Math.min(8, Math.round(visit.organizers));
+  if (visit.colorOrder === true) days += COLOR_ORDER_DAYS;
+  return days;
 }
 
 /** Every kind of work with a finished job, including kinds still short of `PACE_AFTER_JOBS`. */
@@ -680,13 +727,14 @@ export function formatMoney(cents: number): string {
   return `${sign}$${body}.${String(remainder).padStart(2, "0")}`;
 }
 
+const QUARTERS = ["", "¼", "½", "¾"];
+
+/** Quarter days, always as fractions: "¾ day", "1 day", "1¾ days". */
 export function formatDays(days: number): string {
-  if (days === 0.25) return "a quarter day";
-  if (days === 0.5) return "half a day";
-  if (days === 0.75) return "three quarters of a day";
-  if (days === 1) return "1 day";
-  if (Number.isInteger(days)) return `${days} days`;
-  return `${trimNumber(days)} days`;
+  const quarters = Math.max(0, Math.round(days * 4));
+  const whole = Math.floor(quarters / 4);
+  const number = `${whole > 0 ? whole : ""}${QUARTERS[quarters % 4]}` || "0";
+  return quarters <= 4 ? `${number} day` : `${number} days`;
 }
 
 function trimNumber(value: number): string {
@@ -729,6 +777,9 @@ export function parseQuoteInput(value: unknown): QuoteInput | { error: string } 
     town: typeof body.town === "string" ? body.town.trim().slice(0, 80) : "",
   };
   if (body.donate === true) parsed.donate = true;
+  if (body.colorOrder === true) parsed.colorOrder = true;
+  const organizers = Number(body.organizers);
+  if (Number.isInteger(organizers) && organizers > 1 && organizers <= 8) parsed.organizers = organizers;
   return parsed;
 }
 

@@ -75,3 +75,25 @@ test("the first sample day picks up the rest of the business", () => {
   }));
   assert.equal(planDay(next.jobs, "2026-12-07", leads).next?.clientName, "Maya Ellis");
 });
+
+test("the sample says it's a sample, and Start my own opens her empty book with her name and day rate", () => {
+  const book = openBook(memory());
+  assert.equal(book.plantDemo("2026-12-07").sample, true);
+  assert.deepEqual(book.startOwn({ businessName: " ", dayRateCents: 60000 }), {
+    error: "name",
+    message: "Add your business name. Clients see it on estimates.",
+  });
+  assert.equal("error" in book.startOwn({ businessName: "Tidy Nest", dayRateCents: 0 }), true);
+  const own = book.startOwn({ businessName: "Tidy Nest", dayRateCents: 72000 });
+  assert.ok(!("error" in own));
+  assert.equal(own.sample, false);
+  assert.equal(own.jobs.length, 0);
+  assert.equal(own.clients.length, 0);
+  assert.equal(own.settings.businessName, "Tidy Nest");
+  assert.equal(own.settings.dayRateCents, 72000);
+  assert.equal(own.crew.length, 1);
+  assert.equal(own.signedIn, own.crew[0]?.id);
+  const reopened = book.plantDemo("2026-12-07");
+  assert.equal(reopened.sample, false);
+  assert.equal(reopened.jobs.length, 0);
+});

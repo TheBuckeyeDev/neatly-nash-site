@@ -19,13 +19,16 @@ import {
 } from "./pricing";
 import { cleanPeople, ensurePeople, upsertPerson, type Person } from "./clients";
 import { DEFAULT_CONNECTIONS, cleanConnections, connectionProblem, type Connections } from "./connections";
-import { cleanCrew, type CrewMember } from "./crew";
+import { CREW_OWNER, MAX_CREW, cleanCrew, type CrewMember } from "./crew";
 import { cleanExpense, cleanExpenses, type Expense } from "./ledger";
 import { billedCents, cleanRun, runFromMaterials, spentCents, type ProductRun } from "./run";
-import { demoCrew, demoExpenses, demoMessages, demoShelf, demoWaiting, untouchedDemo, DEMO_SAM } from "./sample";
+import { demoCrew, demoExpenses, demoMessages, demoShelf, demoWaiting, looksLikeSample, untouchedDemo, DEMO_SAM } from "./sample";
 import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } from "./records";
 import { cleanClock, clocksInOrder } from "./when";
 import { cleanRequests, newRequest, type Request, type RequestStatus } from "./capture";
+import { FIRST_INVOICE, numberInvoices } from "./invoice";
+import { cleanChecklist, type SpaceCheck } from "./install";
+import { cleanPlan, type SpacePlan } from "./plan";
 
 const STORAGE_KEY = "neatly-nash-daybook";
 
@@ -51,6 +54,12 @@ export type SavedJob = {
   laborDays?: number;
   actualDays?: number | null;
   visit?: Visit;
+  /** Groups, labels, and bins for each space. */
+  plan?: SpacePlan[];
+  /** Install-day checks, one row per space. */
+  checklist?: SpaceCheck[];
+  /** When the first install check was tapped, so "how long" can come from the clock. */
+  startedAt?: string | null;
   clientId?: string;
   onCalendar?: boolean;
   paidOn?: string | null;
@@ -59,6 +68,7 @@ export type SavedJob = {
   sentAt?: string | null;
   nudgedAt?: string | null;
   run?: ProductRun;
+  invoiceNo?: number | null;
 };
 
 export type Visit = {
@@ -67,6 +77,8 @@ export type Visit = {
   rooms: number;
   condition: ConditionId;
   donate?: boolean;
+  colorOrder?: boolean;
+  organizers?: number;
 };
 
 export type FeedKind = "booking" | "text" | "call" | "estimate" | "invoice" | "review";
@@ -106,6 +118,9 @@ type Shelf = {
   expenses: Expense[];
   requests: Request[];
   signedIn: string | null;
+  invoiceSeq: number;
+  /** True while the book is the sample she was handed on first open. */
+  sample: boolean;
 };
 
 type Memory = {
@@ -130,6 +145,7 @@ export function openBook(memory: Memory = browserMemory()) {
           expenses: demoExpenses(today),
           requests: [],
           signedIn: null,
+          sample: true,
         });
         return read(memory);
       }
@@ -151,6 +167,7 @@ export function openBook(memory: Memory = browserMemory()) {
           expenses: shelf.expenses.length > 0 ? shelf.expenses : demoExpenses(today),
           requests: shelf.requests,
           signedIn: shelf.signedIn,
+          sample: true,
         });
         return read(memory);
       }
@@ -168,6 +185,24 @@ export function openBook(memory: Memory = browserMemory()) {
         planted = true;
       }
       if (planted) write(memory, shelf);
+      return read(memory);
+    },
+    /** Clears the sample and opens her own empty book, with her business name and day rate. */
+    startOwn(value: { businessName?: unknown; dayRateCents?: unknown }): Shelf | { error: "name" | "rate"; message: string } {
+      const businessName = cleanPerson(value.businessName, 80);
+      if (businessName === "") return { error: "name", message: "Add your business name. Clients see it on estimates." };
+      const rate = Number(value.dayRateCents);
+      if (!Number.isInteger(rate) || rate < 5000 || rate > 1000000) {
+        return { error: "rate", message: "Add a day rate between $50 and $10,000." };
+      }
+      const fresh = emptyShelf();
+      write(memory, {
+        ...fresh,
+        settings: { ...fresh.settings, businessName, dayRateCents: rate },
+        crew: [{ id: CREW_OWNER, name: "You", role: "owner" }],
+        signedIn: CREW_OWNER,
+        sample: false,
+      });
       return read(memory);
     },
     saveSettings(value: unknown): Settings | { error: string } {
@@ -314,7 +349,7 @@ export function openBook(memory: Memory = browserMemory()) {
       const quote = priced.quote;
       const previous =
         replaceId && /^[0-9a-f-]{36}$/i.test(replaceId)
-          ? shelf.jobs.find((job) => job.id === replaceId && job.status === "quoted")
+          ? shelf.jobs.find((job) => job.id === replaceId && (job.status === "quoted" || job.status === "lead"))
           : undefined;
       const run = keepRun(
         previous?.run,
@@ -345,12 +380,16 @@ export function openBook(memory: Memory = browserMemory()) {
         onCalendar: previous?.onCalendar === true,
         paidOn: previous?.paidOn ?? null,
         depositOn: previous?.depositOn ?? null,
+        invoiceNo: previous?.invoiceNo ?? null,
+        ...(previous?.plan ? { plan: previous.plan } : {}),
         visit: {
           service: input.service,
           spaceIds: input.spaceIds,
           rooms: input.rooms,
           condition: input.condition,
           ...(input.donate === true ? { donate: true } : {}),
+          ...(input.colorOrder === true ? { colorOrder: true } : {}),
+          ...(input.organizers && input.organizers > 1 ? { organizers: input.organizers } : {}),
         },
         run,
       };
@@ -400,6 +439,8 @@ export function openBook(memory: Memory = browserMemory()) {
       if (depositOn && typeof depositOn === "object") return depositOn;
       const sentAt = record.sentAt === undefined ? existing.sentAt ?? null : cleanStamp(record.sentAt);
       const nudgedAt = record.nudgedAt === undefined ? existing.nudgedAt ?? null : cleanStamp(record.nudgedAt);
+      const checklist = record.checklist === undefined ? existing.checklist : cleanChecklist(record.checklist);
+      const startedAt = record.startedAt === undefined ? existing.startedAt ?? null : cleanStamp(record.startedAt);
       const job: SavedJob = {
         ...existing,
         clientName,
@@ -417,6 +458,8 @@ export function openBook(memory: Memory = browserMemory()) {
         depositOn,
         sentAt,
         nudgedAt,
+        checklist,
+        startedAt,
       };
       shelf.jobs[index] = job;
       const linked = upsertPerson(shelf.clients, {
@@ -468,6 +511,8 @@ export function openBook(memory: Memory = browserMemory()) {
         expenses: cleanExpenses((body as { expenses?: unknown }).expenses),
         requests: cleanRequests((body as { requests?: unknown }).requests),
         signedIn: cleanMember((body as { signedIn?: unknown }).signedIn),
+        invoiceSeq: Math.max(existing.invoiceSeq, cleanSeq((body as { invoiceSeq?: unknown }).invoiceSeq)),
+        sample: false,
       });
       return { jobs: jobs.length };
     },
@@ -479,6 +524,19 @@ export function openBook(memory: Memory = browserMemory()) {
       shelf.jobs = next;
       write(memory, shelf);
       return true;
+    },
+    savePlan(id: string, value: unknown): { job: SavedJob } | { error: string } | null {
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+      const plan = cleanPlan(value);
+      if (!plan) return { error: "That plan didn't save." };
+      const shelf = read(memory);
+      const index = shelf.jobs.findIndex((job) => job.id === id);
+      const existing = shelf.jobs[index];
+      if (!existing) return null;
+      const job: SavedJob = { ...existing, plan };
+      shelf.jobs[index] = job;
+      write(memory, shelf);
+      return { job };
     },
     saveRun(id: string, value: unknown, today: string): { job: SavedJob } | { error: string } | null {
       if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
@@ -534,6 +592,7 @@ export function openBook(memory: Memory = browserMemory()) {
       }
       if (request.jobId && !shelf.jobs.some((job) => job.id === request.jobId)) request.jobId = null;
       request.status = request.clientId ? "tied" : "captured";
+      openLead(shelf, request);
       shelf.requests = [request, ...shelf.requests].slice(0, 100);
       write(memory, shelf);
       return { request };
@@ -552,12 +611,33 @@ export function openBook(memory: Memory = browserMemory()) {
       if (jobId && !shelf.jobs.some((job) => job.id === jobId)) return { error: "That job isn't in the book." };
       let status = patch.status ?? (clientId ? (existing.status === "captured" ? "tied" : existing.status) : "captured");
       if (status !== "dropped" && status !== "captured" && !clientId) return { error: "Tie it to a client first." };
-      if (status === "priced" && !jobId) return { error: "Save the estimate first." };
+      const estimated = shelf.jobs.some((job) => job.id === jobId && job.status !== "lead");
+      if (status === "priced" && !estimated) return { error: "Save the estimate first." };
       if (status === "captured" && clientId) status = "tied";
       const request: Request = { ...existing, clientId, jobId, status };
+      const lead = shelf.jobs.find((job) => job.id === existing.jobId && job.status === "lead");
+      if (lead && (status === "dropped" || jobId !== lead.id || clientId !== existing.clientId)) {
+        shelf.jobs = shelf.jobs.filter((job) => job.id !== lead.id);
+        if (request.jobId === lead.id) request.jobId = null;
+      }
+      if (status === "tied") openLead(shelf, request);
       shelf.requests[index] = request;
       write(memory, shelf);
       return { request };
+    },
+    addHelper(value: { name: unknown; phone?: unknown }): { member: CrewMember } | { error: string } {
+      const name = cleanPerson(value.name, 80);
+      if (name === "") return { error: "Add their name." };
+      const phone = cleanPerson(value.phone, 40);
+      if (phone !== "" && phone.replace(/\D/g, "").length < 7) return { error: "That phone number looks short." };
+      const shelf = read(memory);
+      if (shelf.crew.length >= MAX_CREW) return { error: `The book holds ${MAX_CREW} people.` };
+      const same = shelf.crew.find((member) => member.name.toLowerCase() === name.toLowerCase());
+      if (same) return { error: `${same.name} is already on the crew.` };
+      const member: CrewMember = phone ? { id: crypto.randomUUID(), name, role: "helper", phone } : { id: crypto.randomUUID(), name, role: "helper" };
+      shelf.crew = [...shelf.crew, member];
+      write(memory, shelf);
+      return { member };
     },
     signIn(memberId: string | null): Shelf {
       const shelf = read(memory);
@@ -566,6 +646,39 @@ export function openBook(memory: Memory = browserMemory()) {
       return shelf;
     },
   };
+}
+
+/** Photos tied to a client become a Lead job on her book, with no price until she estimates it. */
+function openLead(shelf: Shelf, request: Request): void {
+  if (request.jobId || !request.clientId) return;
+  const person = shelf.clients.find((item) => item.id === request.clientId);
+  if (!person) return;
+  const draft = request.draft;
+  const job: SavedJob = {
+    id: crypto.randomUUID(),
+    clientId: person.id,
+    clientName: person.name,
+    phone: person.phone,
+    email: person.email,
+    town: person.town,
+    serviceName: serviceName(draft?.service ?? "reset"),
+    status: "lead",
+    laborCents: 0,
+    materialsCents: 0,
+    travelCents: 0,
+    totalCents: 0,
+    spoken: [],
+    lines: [],
+    calendarNote: null,
+    scheduledOn: null,
+    notes: request.body,
+    invoiceNo: null,
+    ...(draft
+      ? { visit: { service: draft.service, spaceIds: draft.spaceIds, rooms: draft.rooms, condition: draft.condition } }
+      : {}),
+  };
+  shelf.jobs = [job, ...shelf.jobs];
+  request.jobId = job.id;
 }
 
 function browserMemory(): Memory {
@@ -606,10 +719,14 @@ function read(memory: Memory): Shelf {
       expenses?: unknown;
       requests?: unknown;
       signedIn?: unknown;
+      invoiceSeq?: unknown;
+      sample?: unknown;
     };
     const settings = parseSettings(parsed.settings);
-    const jobs = Array.isArray(parsed.jobs) ? parsed.jobs.filter(isSavedJob).map(normalizeJob) : [];
-    return {
+    const saved = Array.isArray(parsed.jobs) ? parsed.jobs.filter(isSavedJob).map(normalizeJob) : [];
+    const numbered = numberInvoices(saved, cleanSeq(parsed.invoiceSeq));
+    const jobs = numbered.jobs;
+    const shelf: Shelf = {
       settings: "error" in settings ? freshSettings() : settings,
       jobs,
       connections: cleanConnections(parsed.connections),
@@ -622,7 +739,11 @@ function read(memory: Memory): Shelf {
       expenses: cleanExpenses(parsed.expenses),
       requests: cleanRequests(parsed.requests),
       signedIn: cleanMember(parsed.signedIn),
+      invoiceSeq: numbered.seq,
+      sample: typeof parsed.sample === "boolean" ? parsed.sample : looksLikeSample(jobs),
     };
+    if (numbered.changed) write(memory, shelf);
+    return shelf;
   } catch {
     return emptyShelf();
   }
@@ -642,11 +763,18 @@ function emptyShelf(): Shelf {
     expenses: [],
     requests: [],
     signedIn: null,
+    invoiceSeq: FIRST_INVOICE,
+    sample: false,
   };
 }
 
-function write(memory: Memory, shelf: Shelf) {
-  memory.setItem(STORAGE_KEY, JSON.stringify(shelf));
+function cleanSeq(value: unknown): number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 0;
+}
+
+function write(memory: Memory, shelf: Omit<Shelf, "invoiceSeq" | "sample"> & { invoiceSeq?: number; sample?: boolean }) {
+  const numbered = numberInvoices(shelf.jobs, shelf.invoiceSeq ?? 0);
+  memory.setItem(STORAGE_KEY, JSON.stringify({ ...shelf, jobs: numbered.jobs, invoiceSeq: numbered.seq }));
 }
 
 function cleanQuarterDays(value: unknown): number | null | { error: string } {
@@ -687,7 +815,13 @@ function normalizeJob(job: SavedJob): SavedJob {
   const sentAt = cleanStamp(job.sentAt);
   const nudgedAt = cleanStamp(job.nudgedAt);
   const run = cleanRun(job.run);
-  const rest: SavedJob = { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt, run };
+  const invoiceNo = typeof job.invoiceNo === "number" && Number.isInteger(job.invoiceNo) && job.invoiceNo > 0 ? job.invoiceNo : null;
+  const plan = cleanPlan(job.plan);
+  const checklist = cleanChecklist(job.checklist);
+  const startedAt = cleanStamp(job.startedAt);
+  const rest: SavedJob = { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt, run, invoiceNo, plan, checklist, startedAt };
+  if (!plan) delete rest.plan;
+  if (!checklist) delete rest.checklist;
   if (!visit) delete rest.visit;
   if (!visit && !clientId) delete rest.clientId;
   if (!run) delete rest.run;
@@ -747,7 +881,16 @@ function cleanVisit(value: unknown): Visit | undefined {
   if (!Array.isArray(body.spaceIds) || !body.spaceIds.every((id) => typeof id === "string" && isSpaceId(id))) {
     return undefined;
   }
-  return { service, condition, rooms, spaceIds: body.spaceIds, ...(body.donate === true ? { donate: true } : {}) };
+  const organizers = Number(body.organizers);
+  return {
+    service,
+    condition,
+    rooms,
+    spaceIds: body.spaceIds,
+    ...(body.donate === true ? { donate: true } : {}),
+    ...(body.colorOrder === true ? { colorOrder: true } : {}),
+    ...(Number.isInteger(organizers) && organizers > 1 && organizers <= 8 ? { organizers } : {}),
+  };
 }
 
 function cleanFeed(value: unknown): FeedItem[] {

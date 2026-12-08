@@ -62,7 +62,7 @@ function latestJob(person: PipelinePerson, jobs: readonly PipelineJob[]): Pipeli
 }
 
 function stageOf(person: PipelinePerson, job: PipelineJob | null): PipelineStage {
-  if (!job) return "lead";
+  if (!job || job.status === "lead") return "lead";
   if (job.paidOn || (job.status === "done" && job.paidOn)) return "past";
   if (job.paidOn) return "past";
   if (job.status === "done") return "due";
@@ -74,6 +74,7 @@ function stageOf(person: PipelinePerson, job: PipelineJob | null): PipelineStage
 
 function nextOf(person: PipelinePerson, job: PipelineJob | null): string {
   if (!job) return person.reached ? "Price a room" : "Call them";
+  if (job.status === "lead") return "Price it";
   if (job.paidOn) return "Past";
   if (job.status === "done") return "Collect";
   if (job.status === "booked" || job.status === "in_progress") return "On the books";

@@ -11,11 +11,15 @@ export function deskPosts(facts: {
   offerName?: string;
   offerAmount?: string;
   offerRoom?: string;
+  /** A space has an after photo paired with the one from the walkthrough. */
+  reveal?: boolean;
 }): DeskPost[] {
   const town = facts.town?.trim() || "";
   const room = facts.room?.trim() || "home";
   const when = facts.when?.trim() || "";
-  const visit = town ? `A ${town} ${room}.${when ? ` ${when}.` : ""} One day.` : "One day in a home. That's the work.";
+  const visit = town
+    ? `A ${town} ${room}.${when ? ` ${when}.` : ""} One day.${facts.reveal ? " The before and after are ready to post with this." : ""}`
+    : `One day in a home. That's the work.${facts.reveal ? " The before and after are ready to post with this." : ""}`;
   const quote = facts.reviewLine?.trim()
     ? `"${facts.reviewLine.trim()}" ${facts.reviewName?.trim() || ""}`.trim()
     : "A short note from a client helps the next person find the work.";

@@ -68,7 +68,7 @@ export function MonthScreen({
         ))}
       </div>
       <h3>{spokenDate(selected)}</h3>
-      {visiting.length === 0 ? <p className="empty">Nothing this day.</p> : null}
+      {visiting.length === 0 ? <p className="empty">Nothing this day. Book a visit and it shows here.</p> : null}
       {visiting.map((job) => (
         <article className="home-row" key={job.id}>
           <div>
@@ -117,6 +117,7 @@ export function ThreadScreen({
   onHome,
   onBack,
   onPhotos,
+  sentTo = null,
 }: {
   people: { id: string; name: string; phone: string }[];
   messages: ThreadMessage[];
@@ -135,6 +136,8 @@ export function ThreadScreen({
   onHome: () => void;
   onBack: () => void;
   onPhotos?: (clientId: string) => void;
+  /** The client whose text just went out, for the Sent line. */
+  sentTo?: string | null;
 }) {
   const person = people.find((item) => item.id === openId) ?? null;
   const thread = person ? threadFor(messages, person.id) : [];
@@ -177,7 +180,7 @@ export function ThreadScreen({
       </div>
       <h2>{person.name}</h2>
       <div className="thread">
-        {thread.length === 0 ? <p className="empty">No message yet.</p> : null}
+        {thread.length === 0 ? <p className="empty">No message yet. Write one below. It stays ready to send until you tap Send.</p> : null}
         {thread.map((message) => (
           <p className={message.who === "her" ? "bubble her" : "bubble them"} key={message.id}>
             {message.kind === "call" ? "Call. " : ""}
@@ -190,14 +193,30 @@ export function ThreadScreen({
         onSubmit={(event) => {
           event.preventDefault();
           if (draft.trim() === "") return;
-          onSend(person.id, draft.trim());
+          const body = draft.trim();
+          onSend(person.id, body);
+          const link = textOnPhone(person.phone, body);
+          if (link) window.location.href = link;
         }}
       >
-        <input value={draft} onChange={(event) => onDraft(event.target.value)} placeholder="Write a text" aria-label="Write a text" />
+        <textarea
+          value={draft}
+          onChange={(event) => onDraft(event.target.value)}
+          placeholder="Write a text"
+          aria-label="Write a text"
+          rows={draft.length > 60 ? 4 : 2}
+        />
         <button className="primary" type="submit">
           Send
         </button>
       </form>
+      <p className="send-state" role="status">
+        {draft.trim() ? (
+          <span className="ready">Ready to send. Read it over, then tap Send.</span>
+        ) : sentTo === person.id ? (
+          <span className="sent">Sent to {person.name.split(" ")[0]}.</span>
+        ) : null}
+      </p>
       {calling ? (
         <form
           className="call-panel"
@@ -227,24 +246,11 @@ export function ThreadScreen({
           <a className="secondary" href={callUrl(person.phone) ?? undefined} onClick={() => onLeave?.(person.id, "call", `Called ${person.name} on the phone.`)}>
             Call on the phone
           </a>
-          <a
-            className="secondary"
-            href={
-              textOnPhone(
-                person.phone,
-                draft.trim() || helloText(person.name, businessName),
-              ) ?? undefined
-            }
-            onClick={() =>
-              onLeave?.(
-                person.id,
-                "text",
-                draft.trim() || helloText(person.name, businessName),
-              )
-            }
-          >
-            Text on the phone
-          </a>
+          {draft.trim() ? null : (
+            <button className="secondary" type="button" onClick={() => onDraft(helloText(person.name, businessName))}>
+              Start a hello
+            </button>
+          )}
         </div>
       ) : null}
     </section>
@@ -294,7 +300,7 @@ export function InvoiceScreen({
           </button>
         </div>
         <h2>Invoices</h2>
-        {jobs.length === 0 ? <p className="empty">No invoice yet.</p> : null}
+        {jobs.length === 0 ? <p className="empty">No invoice yet. Mark a visit done and the bill opens here.</p> : null}
         {jobs.map((item) => {
           const doc = invoiceDocument(item, businessName);
           return (
@@ -431,7 +437,7 @@ export function ReviewsScreen({
         </button>
       </div>
       <h2>Reviews</h2>
-      {reviews.length === 0 ? <p className="empty">No review yet.</p> : null}
+      {reviews.length === 0 ? <p className="empty">No review yet. After a visit, ask in a text and save what they reply.</p> : null}
       {reviews.map((review) => (
         <article className="home-row" key={`${review.name}-${review.line}`}>
           <div>

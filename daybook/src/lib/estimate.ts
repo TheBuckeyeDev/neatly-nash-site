@@ -1,6 +1,7 @@
 // What the client sees after the walkthrough: her name, their rooms, one number, and how to hold the day.
 // Every dollar comes from the saved quote or from priceQuote. Sentences name only what is on the quote.
 
+import { spaceRanges } from "./capture";
 import { MATERIALS, SPACES, formatMoney, priceQuote, type QuoteLine, type ServiceId, type Settings, type SpaceId } from "./pricing";
 
 /** The first brand kit. Client pages use it, never the app chrome. */
@@ -58,6 +59,8 @@ export type ClientEstimate = {
   deposit: string;
   payUrl: string | null;
   openDays: string[];
+  /** Low to high per space. The total she says is still the one most likely number. */
+  ranges: string[];
 };
 
 const CONTAINERS = new Set<string>(["bin-small", "bin-medium", "bin-large", "basket", "dividers", "hooks", "liner"]);
@@ -118,7 +121,7 @@ export function tasksOnJob(job: Pick<EstimateJob, "lines" | "visit">): {
   return {
     contain: containerNames.some((name) => names.has(name)),
     label: names.has(labelName),
-    donate: names.has("Donate"),
+    donate: names.has("Edit") || names.has("Donate"),
     hang: (job.visit?.spaceIds ?? []).some((id) => HANGING.has(id)),
   };
 }
@@ -244,12 +247,13 @@ export function clientEstimate(args: {
   const deposit = depositCents(job.totalCents);
   const materials = job.lines.find((line) => line.label === "Materials")?.detail ?? "";
   const breakdown = [
-    `Labor ${formatMoney(job.laborCents)}`,
-    ...(job.materialsCents > 0 ? [`Materials about ${formatMoney(job.materialsCents)}${materials ? `, ${materials}` : ""}`] : []),
-    ...(job.travelCents > 0 ? [`Travel ${formatMoney(job.travelCents)}`] : []),
+    ...(job.materialsCents > 0 ? [`+ about ${formatMoney(job.materialsCents)} supplies${materials ? `, ${materials}` : ""}`] : []),
+    ...(job.travelCents > 0 ? [`+ ${formatMoney(job.travelCents)} travel`] : []),
   ];
   const promise = [
-    ...(tasks.donate ? ["What you don't keep leaves with me for donation."] : []),
+    ...(tasks.donate
+      ? [settings.donationsSameDay ? "I haul what you don't keep, the same day." : "What you don't keep is bagged for you to drop off. I don't haul it."]
+      : []),
     ...(settings.comebackIncluded ? ["If it doesn't hold, I come back."] : []),
   ].join(" ");
   return {
@@ -259,7 +263,7 @@ export function clientEstimate(args: {
     spaces: spaceSentences(job),
     promise,
     totalCents: job.totalCents,
-    total: formatMoney(job.totalCents),
+    total: formatMoney(job.laborCents),
     breakdown,
     addOn: args.offerAddOn === false ? null : addOnFor(job, settings),
     terms: TERMS,
@@ -268,6 +272,7 @@ export function clientEstimate(args: {
     deposit: formatMoney(deposit),
     payUrl: args.payUrl,
     openDays: openDays(args.jobs, args.today).map(weekdayDate),
+    ranges: job.visit ? spaceRanges(job.visit, settings) : [],
   };
 }
 
@@ -277,7 +282,8 @@ export function estimateLines(estimate: ClientEstimate): string[] {
   return [
     `Hi ${first}, here's your estimate from ${estimate.business}.`,
     ...estimate.spaces.map((space) => `${space.title}: ${space.sentence}`),
-    `The total is ${estimate.total}.`,
+    ...estimate.ranges,
+    `The price is ${estimate.total}${estimate.breakdown.length > 0 ? `, ${estimate.breakdown.map((part) => part.replace(/^\+ /, "plus ")).join(", ")}` : ""}.`,
     ...(estimate.addOn ? [estimate.addOn.line] : []),
     ...(estimate.openDays.length > 0 ? [`I have ${listOf(estimate.openDays, "or")} open.`] : []),
   ];

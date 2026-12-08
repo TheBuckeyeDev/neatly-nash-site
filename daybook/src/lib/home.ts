@@ -9,7 +9,8 @@ import { invoiceNumber } from "./invoice";
 import { deskPosts, type DeskPost } from "./posts";
 import { formatMoney, SPACES } from "./pricing";
 import { latestThreads } from "./thread";
-import { RANGE_LABEL, isOpen, rangeLine, type Request } from "./capture";
+import { RANGE_LABEL, isOpen, rangePrice, type Request } from "./capture";
+import { bookTotals, owedCents, owedLine, workCents } from "./money";
 
 const WRITTEN = new Set(["instagram", "facebook", "text", "google"]);
 
@@ -33,6 +34,13 @@ export type HomeJob = {
   visit?: { spaceIds: string[] };
   depositOn?: string | null;
   nudge?: boolean;
+  invoiceNo?: number | null;
+  laborCents?: number;
+  materialsCents?: number;
+  travelCents?: number;
+  /** First name of the helper going, when it isn't her. */
+  helperName?: string;
+  checklist?: { afterId?: string }[];
 };
 
 export type HomeNext = {
@@ -50,8 +58,10 @@ export type HomeRecord = {
   name: string;
   line: string;
   money: string;
-  place: "calendar" | "thread" | "invoice" | "estimate";
+  place: "calendar" | "thread" | "invoice" | "estimate" | "lead";
   openId: string;
+  /** The helper going, when it isn't her. */
+  who?: string;
 };
 
 export type HomeDraft = {
@@ -67,6 +77,14 @@ export type HomeCommand = {
   next: HomeNext | null;
   drafts: HomeDraft[];
   due: string;
+  /** Lead jobs from photos she saved, newest first. */
+  fresh: HomeRecord[];
+  /** Booked visits in the next seven days. */
+  week: HomeRecord[];
+  /** Booked visits after this week. */
+  later: number;
+  /** Estimates out and invoices open: the ball is in the client's court. */
+  waiting: HomeRecord[];
   book: HomeRecord[];
   calendar: { id: string; name: string; when: string; detail: string }[];
   inbox: { id: string; name: string; kind: "text" | "call"; line: string; reply: string; clientId: string }[];
@@ -114,6 +132,7 @@ export function commandCenter(
   feed: readonly FeedItem[] = [],
   messages: readonly BookMessage[] = [],
   requests: readonly Request[] = [],
+  business = "",
 ): HomeCommand {
   const leads = clients.map((person) => ({
     id: person.id,
@@ -138,17 +157,21 @@ export function commandCenter(
             : plan.next.action === "call"
               ? `Call ${plan.next.clientName}.`
               : plan.next.action === "price"
-                ? `Price a room for ${plan.next.clientName}.`
+                ? nextJob?.status === "lead"
+                  ? `Start ${plan.next.clientName}'s estimate.`
+                  : `Price a room for ${plan.next.clientName}.`
                 : plan.next.action === "pay"
-                  ? `${plan.next.clientName} still owes ${formatMoney(plan.next.cents)}.`
+                  ? nextJob
+                    ? owedLine(nextJob)
+                    : `${plan.next.clientName} still owes ${formatMoney(plan.next.cents)}.`
                   : plan.next.action === "book"
                     ? `Book a day for ${plan.next.clientName}.`
                     : plan.next.label || `Next is ${plan.next.clientName}.`,
-        why: waitsOnDeposit
+        why: (nextJob?.helperName ? `${nextJob.helperName} has this visit. ` : "") + (waitsOnDeposit
           ? `${plan.next.clientName} has a price. The day waits on the deposit.`
           : nudging
             ? `${plan.next.clientName} hasn't answered the estimate in two days.`
-            : whyFor(plan.next.action ?? "book", plan.next.clientName, plan.next.when),
+            : whyFor(plan.next.action ?? "book", plan.next.clientName, plan.next.when)),
         label: plan.next.label || "Do this",
         action: plan.next.action ?? "book",
         jobId: nextJob?.id ?? null,
@@ -170,7 +193,7 @@ export function commandCenter(
     : null;
 
   const drafts: HomeDraft[] = requests
-    .filter((request) => isOpen(request) && (request.draft || !request.clientId))
+    .filter((request) => isOpen(request) && !jobs.some((job) => job.id === request.jobId) && (request.draft || !request.clientId))
     .map((request) => {
       const person = clients.find((item) => item.id === request.clientId);
       const photos = request.imageIds.length;
@@ -180,14 +203,14 @@ export function commandCenter(
         clientId: person?.id ?? null,
         name: person?.name ?? "Not tied to a client yet",
         line: request.draft ? `${capital(request.draft.room)} from ${sent}.` : request.understood || `From ${sent}.`,
-        range: request.draft ? `About ${rangeLine(request.draft)}` : "",
+        range: request.draft ? `About ${rangePrice(request.draft)}` : "",
         label: RANGE_LABEL,
       };
     });
   const shown = next?.clientId ? requests.find((request) => isOpen(request) && request.draft && request.clientId === next.clientId) : undefined;
   const sender = clients.find((person) => person.id === shown?.clientId);
   if (next && shown?.draft && sender) {
-    next.why = `From ${firstName(sender.name)}'s photos, the ${shown.draft.room} is about ${rangeLine(shown.draft)}. Confirm at the walkthrough.`;
+    next.why = `From ${firstName(sender.name)}'s photos, the ${shown.draft.room} is about ${rangePrice(shown.draft)}. Confirm at the walkthrough.`;
   }
 
   const calendar = jobs
@@ -258,12 +281,12 @@ export function commandCenter(
     .map((job) => {
       const paid = Boolean(job.paidOn);
       const when = job.scheduledOn ? spokenDate(job.scheduledOn) : "the visit";
-      const amount = formatMoney(job.totalCents);
+      const amount = formatMoney(paid ? job.totalCents : owedCents(job));
       return {
         id: job.id,
         name: job.clientName,
         amount,
-        detail: `${invoiceNumber(job.id)} · ${paid ? `Paid ${spokenDate(job.paidOn ?? "")}` : `Due ${when}`}`,
+        detail: `${invoiceNumber(job.invoiceNo, business)} · ${paid ? `Paid ${spokenDate(job.paidOn ?? "")}` : `Due ${when}`}`,
         paid,
         text: `Hi ${firstName(job.clientName)}, the visit is ${amount}, due ${when}.`,
       };
@@ -321,13 +344,72 @@ export function commandCenter(
     offerName: financing?.name ?? "",
     offerAmount: financing?.amount ?? "",
     offerRoom: quoted ? room(quoted).toLowerCase() : "",
+    reveal: jobs.some((job) => job.checklist?.some((row) => row.afterId)),
   });
 
-  const owed = invoices.filter((row) => !row.paid).reduce((sum, row) => {
-    const job = jobs.find((item) => item.id === row.id);
-    return sum + (job?.totalCents ?? 0);
-  }, 0);
-  const due = formatMoney(owed);
+  const due = bookTotals(jobs).line;
+  const shownId = next?.jobId ?? null;
+  const fresh: HomeRecord[] = jobs
+    .filter((job) => job.status === "lead" && job.id !== shownId)
+    .map((job) => {
+      const request = requests.find((item) => item.jobId === job.id);
+      const photos = request?.imageIds.length ?? 0;
+      const from = photos > 0 ? `${photos} ${photos === 1 ? "photo" : "photos"}` : "their words";
+      return {
+        id: job.id,
+        name: job.clientName,
+        line: `${request?.draft ? capital(request.draft.room) : room(job) || "A room"} from ${from}`,
+        money: request?.draft ? `About ${rangePrice(request.draft)}` : "",
+        place: "lead" as const,
+        openId: request?.id ?? job.id,
+      };
+    });
+  const weekEnd = addDays(today, 6);
+  const booked = jobs
+    .filter((job) => (job.status === "booked" || job.status === "in_progress") && !job.paidOn && job.scheduledOn && job.scheduledOn >= today)
+    .slice()
+    .sort((a, b) => `${a.scheduledOn}${a.startsAt ?? ""}`.localeCompare(`${b.scheduledOn}${b.startsAt ?? ""}`));
+  const week: HomeRecord[] = booked
+    .filter((job) => (job.scheduledOn ?? "") <= weekEnd && job.id !== shownId)
+    .map((job) => ({
+      id: job.id,
+      name: job.clientName,
+      line: [visitWhen(job), room(job)].filter(Boolean).join(" · "),
+      money: formatMoney(owedCents(job)),
+      place: "calendar" as const,
+      openId: job.id,
+      who: job.helperName,
+    }));
+  const later = booked.filter((job) => (job.scheduledOn ?? "") > weekEnd).length;
+  const waiting: HomeRecord[] = jobs
+    .filter(
+      (job) =>
+        job.id !== shownId &&
+        !job.paidOn &&
+        (job.status === "quoted" || job.status === "walkthrough" || job.status === "done"),
+    )
+    .slice()
+    .sort((a, b) => (a.status === "done" ? 0 : 1) - (b.status === "done" ? 0 : 1))
+    .map((job) =>
+      job.status === "done"
+        ? {
+            id: job.id,
+            name: job.clientName,
+            line: `Invoice ${invoiceNumber(job.invoiceNo, business)} · done ${job.scheduledOn ? spokenDate(job.scheduledOn) : ""}`.trim(),
+            money: formatMoney(owedCents(job)),
+            place: "invoice" as const,
+            openId: job.id,
+            who: job.helperName,
+          }
+        : {
+            id: job.id,
+            name: job.clientName,
+            line: [job.nudge ? "Estimate out, no answer yet" : "Estimate out", room(job)].filter(Boolean).join(" · "),
+            money: formatMoney(workCents(job)),
+            place: "estimate" as const,
+            openId: job.id,
+          },
+    );
   const named = new Set(jobs.map((job) => job.clientId).filter((id): id is string => Boolean(id)));
   const people: HomeRecord[] = clients
     .filter((person) => !named.has(person.id) && !jobs.some((job) => job.clientName === person.name))
@@ -347,18 +429,24 @@ export function commandCenter(
         id: job.id,
         name: job.clientName,
         line: [stage(job), job.scheduledOn ? visitWhen(job) : room(job) || job.town].filter(Boolean).join(" · "),
-        money: formatMoney(job.totalCents),
+        money: formatMoney(workCents(job)),
         place: recordPlace(job),
         openId: recordPlace(job) === "thread" ? job.clientId || job.id : job.id,
       })),
     ...people,
   ];
 
-  return { next, drafts, due, book, calendar, inbox, history, invoices, financing, estimate, posts, social, review };
+  return { next, drafts, due, fresh, week, later, waiting, book, calendar, inbox, history, invoices, financing, estimate, posts, social, review };
 }
 
 function capital(value: string): string {
   return value ? `${value.charAt(0).toUpperCase()}${value.slice(1)}` : value;
+}
+
+function addDays(day: string, count: number): string {
+  const date = new Date(`${day}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + count);
+  return date.toISOString().slice(0, 10);
 }
 
 function visitWhen(job: HomeJob): string {

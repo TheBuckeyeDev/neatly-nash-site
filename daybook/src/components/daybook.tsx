@@ -29,29 +29,35 @@ import type { HomeNext } from "../lib/home";
 import { InvoiceScreen, MonthScreen, PostsScreen, ReviewsScreen, ThreadScreen } from "./desk";
 import { LedgerScreen } from "./ledger";
 import { TeamScreen } from "./team";
+import { PlanPanel } from "./plan";
+import { InstallList } from "./checklist";
+import { elapsedDays, type SpaceCheck } from "../lib/install";
+import { networkOutbox } from "../lib/outbox";
+import { HelperScreen, visitWhen as helperWhen } from "./helper";
 import { EstimateScreen } from "./estimate";
 import { BankRow } from "./bank";
 import type { DepositMatch } from "../lib/bank";
 import { PayAccountRow, PayAccountsProvider, PayButton, canAsk, usePayAccounts, type PayAsk } from "./pay";
 import { depositCents, nudgeText, withNudges } from "../lib/estimate";
 import { ProductRunPanel } from "./run";
-import { assignedTo, workflow, type CrewMember } from "../lib/crew";
+import { assignedTo, helperVisits, shortName, visitText, workflow, type CrewMember } from "../lib/crew";
 import type { Expense } from "../lib/ledger";
 import type { ProductRun } from "../lib/run";
 import { DEMO_SAM } from "../lib/sample";
 import { pipeline, type PipelineStage } from "../lib/pipeline";
 import { deskPosts } from "../lib/posts";
-import { HomeScreen } from "./home";
+import { Answer, HomeScreen } from "./home";
 import { TuneUpCard } from "./tuneup";
-import { clientBusinessName, icsForQuote, mailtoQuote, smsHello, smsQuote, type Handoff } from "../lib/handoff";
+import { clientBusinessName, icsForQuote, mailtoQuote, smsHello, smsQuote, textOnPhone, type Handoff } from "../lib/handoff";
 import { CaptureScreen, DraftCard, type CaptureSave } from "./capture";
-import { RANGE_LABEL, estimateFill, isOpen, rangeLine, rangeText, requestScope, type Request } from "../lib/capture";
+import { RANGE_LABEL, estimateFill, isOpen, rangeLine, rangeText, requestScope, spaceRanges, type Request } from "../lib/capture";
 import { openPhotos } from "../lib/photo";
 import { spokenSpan } from "../lib/when";
 import { framesFromVideo, shrinkPhoto } from "../lib/frames";
 import { readSight, samplePixels, type SightSample } from "../lib/sight";
 import {
-  DONATE_LINE,
+  editLine,
+  STARTING_TASKS,
   HOURS_PER_DAY,
   TASKS,
   dayRateFromHourly,
@@ -100,6 +106,7 @@ import {
 } from "../lib/pricing";
 import { JOB_STATUSES } from "../lib/records";
 import { longDate } from "../lib/tuneup";
+import { bookTotals, extrasLine, owedCents, owedLine, priceLine, workCents } from "../lib/money";
 
 export type Tab = "home" | "flat" | "people" | "desk";
 type Face = "today" | "quote";
@@ -139,6 +146,8 @@ type Job = {
   nudgedAt?: string | null;
   nudge?: boolean;
   run?: ProductRun;
+  checklist?: SpaceCheck[];
+  startedAt?: string | null;
 };
 
 type QuoteSteps = {
@@ -161,7 +170,13 @@ type Draft = {
   materials: MaterialLine[];
   ownedCreditCents: number;
   tasks?: KeptTask[];
+  colorOrder?: boolean;
+  organizers?: number;
 };
+
+function roomNames(job: { visit?: { spaceIds: SpaceId[] } }): string[] {
+  return (job.visit?.spaceIds ?? []).map((id) => SPACES.find((space) => space.id === id)?.name ?? "").filter(Boolean);
+}
 
 const FIRST_SPACES: SpaceId[] = ["pantry", "closet", "kids-closet", "playroom", "kitchen", "garage"];
 
@@ -179,6 +194,8 @@ const PLAIN_SERVICE: Record<ServiceId, string> = {
   "move-in": "Moving in",
   dorm: "A dorm",
   "tune-up": "A short visit",
+  virtual: "A video call",
+  diy: "A written plan",
 };
 
 type SpeechListener = {
@@ -202,6 +219,7 @@ const starter: Draft = {
   condition: "typical",
   materials: suggestMaterials({ service: "reset", spaceIds: ["pantry"], rooms: 6 }, DEFAULT_SETTINGS),
   ownedCreditCents: 0,
+  tasks: [...STARTING_TASKS],
 };
 
 export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
@@ -231,7 +249,13 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [requests, setRequests] = useState<Request[]>([]);
   const [captureFor, setCaptureFor] = useState<string | null>(null);
   const [pricingRequest, setPricingRequest] = useState<Request | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<{ text: string; undo?: () => void; key: number } | null>(null);
+  const [helperDone, setHelperDone] = useState<string | null>(null);
+  const [passed, setPassed] = useState<{ jobId: string; memberId: string; from: string | null } | null>(null);
   const [signedIn, setSignedIn] = useState<string | null>(null);
+  const [sample, setSample] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [returnTo, setReturnTo] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [posted, setPosted] = useState<string[]>([]);
@@ -245,6 +269,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [addingClient, setAddingClient] = useState(false);
   const [draft, setDraft] = useState<Draft>(starter);
   const [banner, setBanner] = useState("");
+  const [offline, setOffline] = useState(false);
   const [howLong, setHowLong] = useState<{ job: Job; days: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [fromPhoto, setFromPhoto] = useState(false);
@@ -256,6 +281,31 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [photosFor, setPhotosFor] = useState<Record<string, string[]>>({});
   const holdSuggestion = useRef(false);
   const spaceKey = `${draft.service}|${draft.spaceIds.join(",")}|${draft.rooms}`;
+
+  useEffect(() => {
+    const mark = () => setOffline(true);
+    const back = () => {
+      setOffline(false);
+      void networkOutbox.flush().then((count) => {
+        if (count > 0) setBanner("Back online. Sent what was waiting.");
+      });
+    };
+    window.addEventListener("offline", mark);
+    window.addEventListener("sortlight-offline", mark);
+    window.addEventListener("online", back);
+    if (!navigator.onLine) setOffline(true);
+    return () => {
+      window.removeEventListener("offline", mark);
+      window.removeEventListener("sortlight-offline", mark);
+      window.removeEventListener("online", back);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!answer) return;
+    const timer = window.setTimeout(() => setAnswer(null), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [answer]);
 
   useEffect(() => {
     if (savedMark !== "" && quoteMark(draft) !== savedMark) setBanner("");
@@ -275,6 +325,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     setExpenses(shelf.expenses);
     setRequests(shelf.requests);
     setSignedIn(shelf.signedIn);
+    setSample(shelf.sample);
     setReady(true);
   }, []);
 
@@ -282,6 +333,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     let sentNew = false;
     const arrive = () => {
       const book = openBook();
+      if (!book.load().sample) return;
       const saved = book.deliver();
       if ("error" in saved) {
         if (!sentNew) {
@@ -382,7 +434,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
       spaceIds: visit.spaceIds.length > 0 ? visit.spaceIds : defaultSpaces(visit.service),
       rooms: visit.rooms,
       condition: visit.condition,
-      tasks: undefined,
+      tasks: visit.donate === true || job.status === "lead" ? [...STARTING_TASKS] : STARTING_TASKS.filter((task) => task !== "donate"),
       scheduledOn: "",
       notes: "",
       ownedCreditCents: 0,
@@ -408,6 +460,26 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     setExpenses(shelf.expenses);
     setRequests(shelf.requests);
     setSignedIn(shelf.signedIn);
+    setSample(shelf.sample);
+  }
+
+  function startMyOwn() {
+    setStarting(true);
+    setReturnTo(signedIn);
+    setSignedIn(null);
+  }
+
+  function openOwnBook(businessName: string, dayRateCents: number): { field: "name" | "rate"; message: string } | null {
+    const opened = openBook().startOwn({ businessName, dayRateCents });
+    if ("error" in opened) return { field: opened.error, message: opened.message };
+    refreshBook();
+    setStarting(false);
+    setReturnTo(null);
+    setTab("home");
+    setTool(null);
+    setFace("today");
+    setBanner("");
+    return null;
   }
 
   function openCapture(clientId: string | null) {
@@ -442,8 +514,10 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     setTab("home");
     setBanner(
       person && saved.request.draft
-        ? `${person.name.split(" ")[0]}'s photos are on their record. About ${rangeLine(saved.request.draft)}, firm after the walkthrough.`
-        : "Saved. Tie it to a client from Home.",
+        ? `${person.name.split(" ")[0]} is a new lead. About ${rangeLine(saved.request.draft)}, firm after the walkthrough.`
+        : person
+          ? `${person.name.split(" ")[0]} is a new lead.`
+          : "Saved. Tie it to a client below.",
     );
   }
 
@@ -458,6 +532,54 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     setDraft((current) => ({ ...current, notes: "Estimated from their photos.", tasks: requestScope(request).tasks }));
     setFromPhoto(true);
     setPricingRequest(request);
+  }
+
+  function helperMark(jobId: string, done: boolean) {
+    const job = jobs.find((item) => item.id === jobId);
+    if (!job) return;
+    const saved = openBook().updateJob(jobId, { status: done ? "done" : "booked" });
+    if (!saved || "error" in saved) {
+      setBanner(!saved ? "That visit isn't in the book." : saved.error);
+      return;
+    }
+    const name = crew.find((member) => member.id === signedIn)?.name ?? "The helper";
+    if (done) remember("booking", job.clientName, `${name} marked the visit done.`, job.clientId ?? "", job.id);
+    setHelperDone(done ? jobId : null);
+    setBanner("");
+    refreshBook();
+  }
+
+  function passJob(jobId: string, memberId: string) {
+    const job = jobs.find((item) => item.id === jobId);
+    if (!job) return;
+    const from = job.assigneeId ?? null;
+    const saved = openBook().updateJob(jobId, { assigneeId: memberId });
+    if (!saved || "error" in saved) {
+      setBanner(!saved ? "That visit isn't in the book." : saved.error);
+      return;
+    }
+    setPassed({ jobId, memberId, from });
+    setBanner("");
+    refreshBook();
+  }
+
+  function undoPass() {
+    if (!passed) return;
+    openBook().updateJob(passed.jobId, { assigneeId: passed.from });
+    setPassed(null);
+    refreshBook();
+  }
+
+  /** A Lead row opens on its photos when there are some, else on a blank estimate for that client. */
+  function openLead(id: string) {
+    const request = requests.find((item) => item.id === id);
+    if (request?.draft) {
+      startFromRequest(request);
+      return;
+    }
+    const job = jobs.find((item) => item.id === (request?.jobId ?? id));
+    priceARoom(clients.find((person) => person.id === job?.clientId), true);
+    if (request) setPricingRequest(request);
   }
 
   function draftStep(requestId: string, step: "start" | "text" | "drop" | { tie: string }) {
@@ -475,8 +597,12 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     const saved = openBook().updateRequest(requestId, step === "drop" ? { status: "dropped" } : { clientId: step.tie });
     if (saved && "error" in saved) setBanner(saved.error);
     else if (step === "drop") {
-      openPhotos().drop(request.imageIds);
-      setBanner("Dismissed.");
+      const timer = window.setTimeout(() => void openPhotos().drop(request.imageIds), 12_000);
+      answerWith("Dismissed. The photos go in a few seconds.", () => {
+        window.clearTimeout(timer);
+        openBook().updateRequest(requestId, { status: request.status, clientId: request.clientId });
+        refreshBook();
+      });
     }
     refreshBook();
   }
@@ -527,6 +653,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   function pickSection(id: Section) {
     setTool(null);
     setBanner("");
+    setAnswer(null);
     if (id === "home") showHome();
     else if (id === "desk") {
       setTab("desk");
@@ -606,7 +733,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     }
     remember("estimate", job.clientName, `Deposit in, ${formatMoney(depositCents(job.totalCents))}.`, job.clientId ?? "", job.id);
     refreshBook();
-    setBanner(`The deposit from ${job.clientName} is in. Pick a day.`);
+    answerWith(`The deposit from ${job.clientName} is in. Pick a day.`, restore(job));
   }
 
   function recordBankMatch(match: DepositMatch) {
@@ -649,6 +776,10 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   function runStep(job: Job, action: DayAction) {
     const today = localToday();
     const when = job.scheduledOn || dayAfter(today);
+    if (action === "price") {
+      const request = requests.find((item) => item.jobId === job.id);
+      return openLead(request?.id ?? job.id);
+    }
     if (action === "book" && !job.depositOn) return takeDeposit(job);
     if (action === "text" && job.nudge) return sendNudge(job);
     if (action === "text") {
@@ -682,13 +813,43 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     else if (action === "pay") remember("invoice", job.clientName, `Paid ${formatMoney(job.totalCents)}.`, job.clientId ?? "", job.id);
     refreshBook();
     if (action === "done") {
-      setBanner(`${job.clientName} is done.`);
+      answerWith(`${job.clientName} is done. The invoice is open.`, restore(job));
       jobFinished(saved.job);
-    } else if (action === "pay") setBanner(`${job.clientName} paid.`);
+    } else if (action === "pay") answerWith(`${job.clientName} paid. It's off your Home.`, restore(job));
     else if (action === "calendar") {
-      setBanner(`The visit for ${job.clientName} is on the month.`);
+      answerWith(`The visit for ${job.clientName} is on the month.`, restore(job));
       setTool("calendar");
-    } else setBanner(`${job.clientName} is booked for ${spokenDate(saved.job.scheduledOn ?? when)}.`);
+    } else answerWith(`${job.clientName} is booked for ${spokenDate(saved.job.scheduledOn ?? when)}.`, restore(job));
+  }
+
+  /** What Undo puts back: the fields a step can change, as they were before the tap. */
+  function restore(job: Job): () => void {
+    const before = {
+      status: job.status,
+      scheduledOn: job.scheduledOn,
+      paidOn: job.paidOn ?? null,
+      depositOn: job.depositOn ?? null,
+      onCalendar: job.onCalendar === true,
+      assigneeId: job.assigneeId ?? null,
+    };
+    return () => {
+      openBook().updateJob(job.id, before);
+      setHowLong(null);
+      setAfterDone(null);
+      refreshBook();
+    };
+  }
+
+  function answerWith(text: string, undo?: () => void) {
+    setBanner("");
+    setAnswer({ text, undo, key: Date.now() });
+  }
+
+  function undoAnswer() {
+    const undo = answer?.undo;
+    if (!undo) return;
+    undo();
+    setAnswer({ text: "Undone. It's back the way it was.", key: Date.now() });
   }
 
   function jobFinished(job: Job) {
@@ -715,7 +876,9 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   function askHowLong(job: Job) {
-    setHowLong({ job, days: typeof job.actualDays === "number" ? job.actualDays : bookedDays(job, settings.hoursPerDay) });
+    const clock = job.startedAt ? elapsedDays(job.startedAt, new Date().toISOString(), settings?.hoursPerDay ?? 8) : null;
+    const days = typeof job.actualDays === "number" ? job.actualDays : clock ?? bookedDays(job, settings?.hoursPerDay ?? 8);
+    setHowLong({ job, days });
   }
 
   function saveHowLong() {
@@ -775,17 +938,12 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
       setBanner(saved.error);
       return;
     }
-    const sent = openBook().appendMessage({ clientId, name: person.name, kind: "text", who: "her", body });
-    if ("error" in sent) {
-      setBanner(sent.error);
-      return;
-    }
-    remember("text", person.name, body, person.id);
     refreshBook();
     setThreadFor(clientId);
-    setThreadDraft("");
+    setThreadDraft(body);
+    setSentTo(null);
     setTool("thread");
-    setBanner(`The text to ${person.name} is in the thread.`);
+    setBanner("");
   }
 
   function callClient(clientId: string) {
@@ -846,7 +1004,10 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     if (!job?.clientId) return;
     const person = clients.find((item) => item.id === job.clientId);
     if (!person) return;
-    const ask = `Hi ${person.name.split(" ")[0]}, if the visit helps, tell me in a line.`;
+    const revealed = job.checklist?.some((row) => row.afterId);
+    const ask = revealed
+      ? `Hi ${person.name.split(" ")[0]}, the after photo is with the before. If the visit helps, tell me in a line.`
+      : `Hi ${person.name.split(" ")[0]}, if the visit helps, tell me in a line.`;
     const answer = "The visit helped. The room is easy to use now.";
     openBook().appendMessage({ clientId: person.id, name: person.name, kind: "text", who: "her", body: ask });
     openBook().appendMessage({ clientId: person.id, name: person.name, kind: "text", who: "them", body: answer });
@@ -933,7 +1094,9 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           scheduledOn: draft.scheduledOn,
           input,
         },
-        openQuote && openQuote.name.toLowerCase() === draft.clientName.trim().toLowerCase() ? openQuote.id : null,
+        openQuote && openQuote.name.toLowerCase() === draft.clientName.trim().toLowerCase()
+          ? openQuote.id
+          : pricingRequest?.jobId ?? null,
       );
       if ("error" in saved) throw new Error(saved.error);
       const fromThem = pricingRequest && pricingRequest.clientId === saved.job.clientId ? pricingRequest : null;
@@ -1078,14 +1241,18 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   const ownerId = crew.find((member) => member.role === "owner")?.id ?? "";
-  const mine = signedIn ? jobs.filter((job) => assignedTo(job, crew) === signedIn) : jobs;
-  const dayJobs = withNudges(mine, messages, localToday());
+  const mine = signedIn && signedIn !== ownerId ? jobs.filter((job) => assignedTo(job, crew) === signedIn) : jobs;
+  const helperOf = (job: Job) => {
+    const member = crew.find((item) => item.id === assignedTo(job, crew));
+    return member && member.role === "helper" ? member.name.split(" ")[0] : undefined;
+  };
+  const dayJobs = withNudges(mine, messages, localToday()).map((job) => ({ ...job, helperName: helperOf(job) }));
   const estimateJob = jobs.find((job) => job.id === estimateFor) ?? null;
   const onJobs = (person: Person, list: Job[]) => list.some((job) => job.clientId === person.id || job.clientName === person.name);
   const visibleClients = !signedIn
     ? clients
     : signedIn === ownerId
-      ? clients.filter((person) => onJobs(person, mine) || !onJobs(person, jobs))
+      ? clients
       : clients.filter((person) => onJobs(person, mine));
   const board = workflow(jobs, crew);
   const who = crew.find((member) => member.id === signedIn);
@@ -1093,7 +1260,17 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   if (!signedIn) {
     return (
       <main className="app gate">
-        {ready ? (
+        {ready && (starting || (sample && returnTo === null)) ? (
+          <Welcome
+            starting={starting}
+            onStart={() => setStarting(true)}
+            onSample={() => {
+              setStarting(false);
+              signAs(returnTo ?? crew.find((member) => member.role === "owner")?.id ?? null);
+            }}
+            onOpen={openOwnBook}
+          />
+        ) : ready ? (
           <SignIn
             crew={crew}
             onSignIn={signAs}
@@ -1109,6 +1286,32 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     );
   }
 
+  if (who?.role === "helper") {
+    const owner = crew.find((member) => member.role === "owner")?.name;
+    return (
+      <main className="app">
+        <header className="top">
+          <Mark />
+        </header>
+        {offline ? <p className="offline-note">Offline. This will send when you're back.</p> : null}
+        {banner ? <p className="banner">{banner}</p> : null}
+        <HelperScreen
+          name={who.name}
+          owner={!owner || owner === "You" ? rates.businessName.trim() || "your organizer" : owner.split(" ")[0]}
+          visits={helperVisits(
+            jobs.map((job) => ({ ...job, rooms: roomNames(job) })),
+            crew,
+            who.id,
+          )}
+          justDone={helperDone}
+          onDone={(id) => helperMark(id, true)}
+          onUndo={(id) => helperMark(id, false)}
+          onSwitch={() => signAs(null)}
+        />
+      </main>
+    );
+  }
+
   return (
     <main className="app">
       <header className="top">
@@ -1117,8 +1320,18 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
         </button>
         <Tabs on={sectionOn} onPick={pickSection} />
       </header>
+      {sample ? (
+        <p className="sample-ribbon">
+          This is a sample book.{" "}
+          <button className="text-btn" type="button" onClick={startMyOwn}>
+            Start my own
+          </button>
+        </p>
+      ) : null}
 
+      {offline ? <p className="offline-note">Offline. This will send when you're back.</p> : null}
       {banner ? <p className="banner">{banner}</p> : null}
+      {answer && !(tool === null && tab === "home") ? <Answer answer={answer} onUndo={undoAnswer} /> : null}
       {howLong && afterDone && !afterDone.naming ? (
         <HowLong
           job={howLong.job}
@@ -1200,8 +1413,10 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
             remember("text", person.name, body, clientId);
             refreshBook();
             setThreadDraft("");
-            setBanner(`The text to ${person.name} is in the thread.`);
+            setSentTo(clientId);
+            setBanner("");
           }}
+          sentTo={sentTo}
           onCall={callClient}
           onLeave={(clientId, kind, body) => {
             const person = clients.find((item) => item.id === clientId);
@@ -1234,15 +1449,12 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
             const job = jobs.find((item) => item.id === jobId);
             if (!job) return;
             const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
-            if (person) {
-              openBook().appendMessage({ clientId: person.id, name: person.name, kind: "text", who: "her", body: text });
-              remember("invoice", person.name, text, person.id, jobId);
-              setThreadFor(person.id);
+            if (!person) {
+              setBanner("Add them as a client first.");
+              return;
             }
-            refreshBook();
-            setBanner(`The invoice for ${job.clientName} is in the thread.`);
-            setTool("thread");
-            setThreadDraft("");
+            remember("invoice", person.name, `Invoice ready for ${job.clientName}.`, person.id, jobId);
+            textClient(person.id, text);
           }}
           onPaid={(jobId) => {
             const job = jobs.find((item) => item.id === jobId);
@@ -1292,16 +1504,29 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
         <TeamScreen
           jobs={jobs}
           crew={crew}
-          onAssign={(jobId, memberId) => {
-            const saved = openBook().updateJob(jobId, { assigneeId: memberId });
-            if (!saved || "error" in saved) {
-              setBanner(!saved ? "That visit isn't in the book." : saved.error);
-              return;
-            }
-            const who = crew.find((member) => member.id === memberId)?.name ?? "the crew";
-            refreshBook();
-            setBanner(`${saved.job.clientName} is with ${who}.`);
+          passed={passed}
+          passText={(jobId, memberId) => {
+            const job = jobs.find((item) => item.id === jobId);
+            const member = crew.find((item) => item.id === memberId);
+            if (!job || !member) return { href: null, body: "" };
+            const body = visitText(
+              member,
+              { client: shortName(job.clientName), town: job.town, rooms: roomNames(job) },
+              helperWhen({ day: job.scheduledOn, startsAt: job.startsAt ?? null, endsAt: job.endsAt ?? null }),
+              rates.businessName,
+            );
+            return { href: member.phone ? textOnPhone(member.phone, body) : null, body };
           }}
+          onAssign={passJob}
+          onUndo={undoPass}
+          onAdd={(name, phone) => {
+            const added = openBook().addHelper({ name, phone });
+            if ("error" in added) return added.error;
+            refreshBook();
+            setBanner(`${added.member.name} is on the crew.`);
+            return null;
+          }}
+          onCopy={(line) => void copyLine(line)}
           onBack={goBack}
           onHome={showHome}
         />
@@ -1377,15 +1602,11 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           clients={visibleClients}
           today={localToday()}
           onNext={runNext}
-          onText={textClient}
-          onCall={callClient}
-          onPaid={(jobId) => {
-            const job = jobs.find((item) => item.id === jobId);
-            if (job) runStep(job, "pay");
-          }}
-          onEstimate={() => priceARoom(undefined, true)}
-          onCopy={(line) => void copyLine(line)}
           onOpen={(place, id) => {
+            if (place === "lead") {
+              openLead(id ?? "");
+              return;
+            }
             if (place === "estimate") {
               const job = jobs.find((item) => item.id === id);
               if (job?.visit) startFrom(job);
@@ -1398,14 +1619,15 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           feed={feed}
           messages={messages}
           waiting={waiting.length}
-          posted={posted}
           who={who?.name ?? ""}
+          business={rates.businessName}
           report={{
-            open: formatMoney(board.openCents),
-            lines: board.people.map((person) => `${person.name} ${formatMoney(person.cents)}`),
+            open: bookTotals(jobs).line,
+            lines: crew.length > 1 ? ["Everyone's work"] : [],
           }}
           onSwitch={() => signAs(null)}
-          onName={clientBusinessName(settings.businessName) ? undefined : openRates}
+          answer={answer}
+          onUndo={undoAnswer}
           requests={requests}
           onCapture={() => openCapture(null)}
           onDraft={draftStep}
@@ -1459,6 +1681,11 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
             if (offerPrior) startFrom(offerPrior);
           }}
           fromRequest={pricingRequest ? { offer: requestScope(pricingRequest).offer } : null}
+          ranges={spaceRanges(
+            { service: draft.service, spaceIds: draft.spaceIds, rooms: draft.rooms, condition: draft.condition, donate: draft.tasks?.includes("donate") },
+            rates,
+            jobs,
+          )}
         />
       ) : null}
       {tool === null && tab === "people" ? (
@@ -1518,6 +1745,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
               onDone={(job) => setAfterDone({ jobId: job.id, tab, desk, offer: true, naming: false })}
               connections={connections}
               settings={rates}
+              crew={crew}
               onRunSaved={refreshBook}
               onOpenConnections={openConnections}
               onImported={() => {
@@ -1603,7 +1831,7 @@ function Today({
         : plan.next.action === "calendar"
           ? `Put ${plan.next.clientName} on the calendar.`
           : plan.next.action === "pay"
-            ? `${plan.next.clientName} still owes ${formatMoney(plan.next.cents)}.`
+            ? owedLine(jobs.find((job) => job.id === plan.next?.id) ?? { clientName: plan.next.clientName, status: "done", totalCents: plan.next.cents })
             : plan.next.when !== "No date"
               ? `Next is ${plan.next.clientName}.`
               : "No day picked yet.";
@@ -1732,8 +1960,19 @@ function Today({
   return (
     <section className="today">
       <h2>Today</h2>
+      {jobs.flatMap((job) =>
+        (job.checklist ?? []).flatMap((row) =>
+          row.tally && row.tally.aside > 0 && row.tally.asideOn
+            ? [
+                <p className="note-line" key={`${job.id}-${row.spaceId}`}>
+                  Check back with {job.clientName.split(" ")[0]} on {row.tally.asideOn} about what you set aside.
+                </p>,
+              ]
+            : [],
+        ),
+      )}
       <p className="say">{glance}</p>
-      {plan.owedCents > 0 && plan.next?.action !== "pay" ? <p className="say say-next">Still owed {formatMoney(plan.owedCents)}.</p> : null}
+      {plan.owedCents > 0 && plan.next?.action !== "pay" ? <p className="say say-next">{bookTotals(jobs).line}.</p> : null}
       {plan.next ? row(plan.next, true) : null}
       {plan.waiting.length > 0 ? <h3 className="today-wait">Also</h3> : null}
       {plan.waiting.map((card) => row(card, false))}
@@ -1806,7 +2045,10 @@ function DayRow({
           {card.when === "No date" ? "" : ` · ${card.when}`}
         </p>
       </div>
-      <strong className="money">{formatMoney(job.totalCents)}</strong>
+      <span className="money-cell">
+        <strong className="money">{formatMoney(card.action === "pay" ? owedCents(job) : workCents(job))}</strong>
+        {card.action === "pay" && job.depositOn ? <small>deposit {formatMoney(job.totalCents - owedCents(job))} in</small> : extrasLine(job) ? <small>{extrasLine(job)}</small> : null}
+      </span>
       {card.action === "calendar" && calendarHref ? (
         <div className="day-act one">
           <a className="primary" href={calendarHref} target="_blank" rel="noopener noreferrer" onClick={() => onAct(job, "calendar")}>
@@ -2053,6 +2295,99 @@ function Mark({ large = false }: { large?: boolean }) {
   );
 }
 
+function Welcome({
+  starting,
+  onStart,
+  onSample,
+  onOpen,
+}: {
+  starting: boolean;
+  onStart: () => void;
+  onSample: () => void;
+  onOpen: (businessName: string, dayRateCents: number) => { field: "name" | "rate"; message: string } | null;
+}) {
+  const [name, setName] = useState("");
+  const [rate, setRate] = useState("600");
+  const [problem, setProblem] = useState<{ field: "name" | "rate"; message: string } | null>(null);
+  const nameField = useRef<HTMLInputElement>(null);
+  const rateField = useRef<HTMLInputElement>(null);
+  if (!starting) {
+    return (
+      <section className="gate-screen">
+        <Mark large />
+        <h2>Welcome to Sortlight</h2>
+        <p className="say">This phone opens with a sample book, so you can see a working week before you add your own.</p>
+        <div className="gate-choices">
+          <button className="primary" type="button" onClick={onStart}>
+            Start my own
+          </button>
+          <button className="secondary" type="button" onClick={onSample}>
+            Look around the sample
+          </button>
+        </div>
+      </section>
+    );
+  }
+  return (
+    <form
+      className="gate-screen"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        const found = onOpen(name, Math.round(Number(rate.replace(/[^\d.]/g, "") || 0) * 100));
+        setProblem(found);
+        if (found?.field === "name") nameField.current?.focus();
+        if (found?.field === "rate") rateField.current?.focus();
+      }}
+    >
+      <Mark large />
+      <h2>Your book</h2>
+      <p className="say">Two things, once. You can change both later in Business.</p>
+      <label className={problem?.field === "name" ? "field bad" : "field"}>
+        Your business name
+        <input
+          ref={nameField}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder="Clients see it on estimates"
+          autoComplete="organization"
+          aria-invalid={problem?.field === "name"}
+          aria-describedby={problem?.field === "name" ? "start-problem" : undefined}
+        />
+        {problem?.field === "name" ? (
+          <span className="field-error" id="start-problem">
+            {problem.message}
+          </span>
+        ) : null}
+      </label>
+      <label className={problem?.field === "rate" ? "field bad" : "field"}>
+        Your day rate, $
+        <input
+          ref={rateField}
+          value={rate}
+          onChange={(event) => setRate(event.target.value)}
+          inputMode="decimal"
+          aria-invalid={problem?.field === "rate"}
+          aria-describedby={problem?.field === "rate" ? "start-problem" : undefined}
+        />
+        {problem?.field === "rate" ? (
+          <span className="field-error" id="start-problem">
+            {problem.message}
+          </span>
+        ) : null}
+      </label>
+      <div className="gate-choices">
+        <button className="primary" type="submit">
+          Open my book
+        </button>
+        <button className="text-btn" type="button" onClick={onSample}>
+          Back to the sample
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function SignIn({ crew, onSignIn, onBack }: { crew: CrewMember[]; onSignIn: (id: string) => void; onBack?: () => void }) {
   const [chosen, setChosen] = useState("");
   const signIn = useRef(onSignIn);
@@ -2144,6 +2479,7 @@ function QuotePanel({
   prior,
   onUsePrior,
   fromRequest = null,
+  ranges = [],
 }: {
   onToday: () => void;
   onHome: () => void;
@@ -2167,10 +2503,12 @@ function QuotePanel({
   onUsePrior: () => void;
   /** Set when the estimate starts from photos a client sent. Their scope is a guess, so a reading here may still refine it. */
   fromRequest?: { offer: TaskId[] } | null;
+  ranges?: string[];
 }) {
   const [nameHint, setNameHint] = useState("");
   const roomsOnly = draft.service === "whole-home" || draft.service === "move-in";
   const fixedVisit = draft.service === "dorm";
+  const remote = draft.service === "virtual" || draft.service === "diy";
   const unchanged = quoteMark(draft) === savedMark && savedMark !== "";
   const canSave = priced.ok && !saving && !unchanged;
   const [note, setNote] = useState("");
@@ -2226,7 +2564,12 @@ function QuotePanel({
 
   function setService(service: ServiceId) {
     touch("rooms");
-    setDraft((current) => ({ ...current, service, spaceIds: defaultSpaces(service) }));
+    setDraft((current) => ({
+      ...current,
+      service,
+      spaceIds: defaultSpaces(service),
+      rooms: service === "virtual" ? 1 : current.rooms,
+    }));
   }
 
   function chooseSpace(id: SpaceId) {
@@ -2420,6 +2763,12 @@ function QuotePanel({
       <p className="figure" aria-live="polite">
         {priced.ok ? formatMoney(priced.quote.laborCents) : "—"}
       </p>
+      {priced.ok && extrasLine(priced.quote) ? <p className="note-line figure-extras">{extrasLine(priced.quote)}</p> : null}
+      {ranges.map((line) => (
+        <p className="note-line" key={line}>
+          {line}
+        </p>
+      ))}
       {priced.ok ? (
         priced.quote.paceNote && !draft.tasks ? (
           <div className="say-block">
@@ -2488,24 +2837,54 @@ function QuotePanel({
               </button>
             ))}
           </div>
-          {draft.tasks.includes("donate") ? (
-            <p className="prior">
-              Donate. {DONATE_LINE}
-              <button className="text-btn" type="button" onClick={() => tapTask("donate")} aria-label="Remove Donate">
-                Remove
+          <p className="note-line">{editLine(priced.ok ? priced.quote : null, draft.tasks.includes("donate"))}</p>
+          <div className="chips">
+            <button type="button" aria-pressed={draft.colorOrder === true} onClick={() => setDraft((current) => ({ ...current, colorOrder: !current.colorOrder }))}>
+              Color order
+            </button>
+            {(draft.organizers ?? 1) > 1 ? (
+              <span className="stepper">
+                <button type="button" aria-label="One fewer organizer" onClick={() => setDraft((current) => ({ ...current, organizers: Math.max(1, (current.organizers ?? 2) - 1) }))}>
+                  −
+                </button>
+                <strong>{draft.organizers} organizers</strong>
+                <button type="button" aria-label="One more organizer" onClick={() => setDraft((current) => ({ ...current, organizers: Math.min(8, (current.organizers ?? 1) + 1) }))}>
+                  +
+                </button>
+              </span>
+            ) : (
+              <button type="button" onClick={() => setDraft((current) => ({ ...current, organizers: 2 }))}>
+                Price by headcount
               </button>
-            </p>
-          ) : read?.offer.includes("donate") ? (
-            <p className="note-line">A lot leaving? Donate adds a quarter day.</p>
-          ) : null}
+            )}
+          </div>
           <p className="note-line">
-            {priced.ok ? daysLine(priced.quote, rates) : draft.spaceIds.length === 0 ? "The price waits for a room." : priced.error}
+            Color order adds a quarter day. Headcount prices one day rate per organizer. One organizer is the day rate as usual.
           </p>
+          {priced.ok ? (
+            daysLine(priced.quote, rates).map((line) => (
+              <p className="note-line" key={line}>
+                {line}
+              </p>
+            ))
+          ) : (
+            <p className="note-line">{draft.spaceIds.length === 0 ? "The price waits for a room." : priced.error}</p>
+          )}
           {priced.ok && priced.quote.paceNote ? <p className="note-line">{priced.quote.paceNote}</p> : null}
         </section>
       ) : null}
 
-      {fixedVisit ? null : (
+      {draft.service === "virtual" ? (
+        <div className="chips" role="group" aria-label="How long on the call">
+          <button type="button" aria-pressed={draft.rooms !== 3} onClick={() => setDraft((current) => ({ ...current, rooms: 1 }))}>
+            1 hour
+          </button>
+          <button type="button" aria-pressed={draft.rooms === 3} onClick={() => setDraft((current) => ({ ...current, rooms: 3 }))}>
+            3 hours
+          </button>
+        </div>
+      ) : null}
+      {fixedVisit || remote ? null : (
         <>
         <p className="step-label">Tap the rooms</p>
         <div className="space-picks" role="group" aria-label="Rooms">
@@ -3055,7 +3434,7 @@ function Clients({
               {STAGE[job.status] ?? job.status}
               {job.scheduledOn ? ` · ${spokenDate(job.scheduledOn)}` : ""}
             </p>
-            <strong>{formatMoney(job.totalCents)}</strong>
+            <strong>{priceLine(job)}</strong>
           </article>
         ))}
         {requests.some((request) => request.clientId === open.person.id && !(isOpen(request) && request.draft)) ? (
@@ -3082,7 +3461,9 @@ function Clients({
   return (
     <section className="today">
       <h2>Clients</h2>
-      <p className="say">{book.count === 0 ? "No one is in the book yet." : `${book.count} in the book. ${formatMoney(book.openCents)} open.`}</p>
+      <p className="say">
+        {book.count === 0 ? "No one is in the book yet. On Home, tap New from photos and the first client is added with the lead." : `${book.count} in the book. ${bookTotals(jobs).line}.`}
+      </p>
       <div className="door-row" role="group" aria-label="Stages">
         {book.stages.filter((item) => item.count > 0 || stage === item.id).map((item) => (
           <button key={item.id} type="button" aria-pressed={stage === item.id} onClick={() => setStage(stage === item.id ? "" : item.id)}>
@@ -3103,7 +3484,11 @@ function Clients({
               {[sourceLabel(row.person.source), row.person.town, row.next].filter(Boolean).join(" · ")}
             </p>
           </span>
-          {row.owedCents > 0 ? <strong>{formatMoney(row.owedCents)}</strong> : row.openCents > 0 ? <strong>{formatMoney(row.openCents)}</strong> : null}
+          {(() => {
+            const open = row.jobs.filter((job) => !job.paidOn && job.status !== "lead");
+            const cents = open.reduce((sum, job) => sum + (job.status === "done" ? owedCents(job) : job.totalCents), 0);
+            return cents > 0 ? <strong>{formatMoney(cents)}</strong> : null;
+          })()}
         </button>
       ))}
       <button className="primary today-new" type="button" onClick={() => onAdding(true)}>
@@ -3271,11 +3656,13 @@ function JobsPanel({
   onDone,
   settings,
   onRunSaved,
+  crew,
 }: {
   jobs: Job[];
   setJobs: Dispatch<SetStateAction<Job[]>>;
   connections: Connections;
   settings: Settings;
+  crew: { id: string; name: string }[];
   onRunSaved: () => void;
   onUsePace: (factor: number) => void;
   onImported: () => void;
@@ -3328,6 +3715,7 @@ function JobsPanel({
   return (
     <section className="panel jobs">
       <h2>Bookings</h2>
+      <p className="say">{bookTotals(jobs).line}.</p>
       <BookPicture jobs={jobs} />
       <Pace jobs={jobs} onUsePace={onUsePace} />
       <div className="pipeline">
@@ -3347,7 +3735,7 @@ function JobsPanel({
         />
       </label>
       {message ? <p className="warn">{message}</p> : null}
-      {jobs.length === 0 ? <p className="empty">No jobs yet. Go to Today and tap Price a room.</p> : null}
+      {jobs.length === 0 ? <p className="empty">No jobs yet. On Home, tap New from photos. Or price a room from Today.</p> : null}
       {shown.length === 0 && jobs.length > 0 ? <p className="empty">Nothing in the book matches that.</p> : null}
       {shown.map((job) => {
         const expanded = open === job.id;
@@ -3368,13 +3756,19 @@ function JobsPanel({
                   </p>
                 ) : null}
               </span>
-              <strong>{formatMoney(job.laborCents)}</strong>
+              <strong>{formatMoney(workCents(job))}</strong>
             </button>
             {expanded ? (
               <div>
                 <p>
-                  Materials {formatMoney(job.materialsCents)} · Travel {formatMoney(job.travelCents)} · Client pays{" "}
-                  {formatMoney(job.totalCents)}
+                  {priceLine(job)}. {owedLine(job)}
+                  {job.visit
+                    ? spaceRanges(job.visit, settings, jobs).map((line) => (
+                        <span className="note-line" key={line}>
+                          {line}
+                        </span>
+                      ))
+                    : null}
                 </p>
                 <div className="grid two" style={{ marginTop: 12 }}>
                   <label>
@@ -3454,6 +3848,16 @@ function JobsPanel({
                   </ol>
                 ) : null}
                 {job.calendarNote ? <p className="note">{job.calendarNote}</p> : null}
+                <InstallList
+                  status={job.status}
+                  spaceIds={job.visit?.spaceIds ?? []}
+                  checklist={job.checklist}
+                  startedAt={job.startedAt}
+                  assigneeId={job.assigneeId}
+                  crew={crew}
+                  onChange={(body) => void patch(job.id, body)}
+                />
+                <PlanPanel job={job} settings={settings} onSaved={onRunSaved} />
                 <ProductRunPanel job={job} settings={settings} today={localToday()} onSaved={onRunSaved} />
                 <div className="row-actions">
                   <button
@@ -3659,22 +4063,8 @@ function ToolLinks({
 function BookPicture({ jobs }: { jobs: Job[] }) {
   if (jobs.length === 0) return null;
   const picture = deskPicture(jobs, todayIso());
-  const waiting = picture.quotedCount > 0;
-  const finishedCents = jobs
-    .filter((job) => job.status === "done" || job.status === "tune_up")
-    .reduce((total, job) => total + job.totalCents, 0);
-  const lead = waiting ? picture.quotedCents : picture.bookedCount > 0 ? picture.bookedCents : finishedCents;
   return (
     <div className="picture">
-      <p className="desk-figure">{formatMoney(lead)}</p>
-      <p>
-        {waiting
-          ? `${picture.quotedCount} waiting on a yes.`
-          : picture.bookedCount > 0
-            ? `${picture.bookedCount} booked.`
-            : `${picture.finishedCount} finished.`}
-        {waiting && picture.bookedCount > 0 ? ` ${formatMoney(picture.bookedCents)} is booked.` : ""}
-      </p>
       {picture.next ? (
         <p>
           Next, {picture.next.clientName}, {picture.next.serviceName}, {spokenDate(picture.next.scheduledOn ?? "")}.
@@ -4104,6 +4494,8 @@ function toInput(draft: Draft): QuoteInput {
     ownedCreditCents: draft.ownedCreditCents,
     town: draft.town,
     ...(draft.tasks?.includes("donate") ? { donate: true } : {}),
+    ...(draft.colorOrder ? { colorOrder: true } : {}),
+    ...(draft.organizers && draft.organizers > 1 ? { organizers: draft.organizers } : {}),
   };
 }
 
@@ -4272,13 +4664,8 @@ function payAskFor(connections: Connections, handoff: Handoff, ref: string): Pay
   };
 }
 
-async function sendJson<T>(url: string, payload: unknown, method = "POST"): Promise<T> {
-  const response = await fetch(url, {
-    method,
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify(payload),
-  });
-  const body = (await response.json().catch(() => null)) as { error?: string } | null;
-  if (!response.ok) throw new Error(body?.error ?? "That didn't save.");
-  return body as T;
+async function sendJson<T>(url: string, payload: unknown): Promise<T> {
+  const online = typeof navigator === "undefined" || navigator.onLine;
+  if (!online && typeof window !== "undefined") window.dispatchEvent(new Event("sortlight-offline"));
+  return networkOutbox.send(url, JSON.stringify(payload), online) as Promise<T>;
 }

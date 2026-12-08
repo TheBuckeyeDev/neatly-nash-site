@@ -10,6 +10,7 @@ import {
   townInServiceArea,
   type QuoteInput,
   type Settings,
+  editDays,
 } from "./pricing.ts";
 
 function input(overrides: Partial<QuoteInput> = {}): QuoteInput {
@@ -157,16 +158,21 @@ test("finished jobs can lengthen the next quote", () => {
   assert.ok(priced.lines.some((line) => line.label === "From finished jobs"));
 });
 
-test("Donate adds a quarter day as its own line, and leaves with it", () => {
+test("the edit scales with how full the room is, as its own line, and leaves with it", () => {
   const kept = quote({ condition: "no-system", donate: true });
-  assert.equal(kept.laborDays, 1.75);
-  assert.equal(kept.laborCents, 105000);
-  assert.ok(kept.lines.some((line) => line.label === "Donate" && line.detail === "+0.25 day for what leaves."));
+  assert.equal(kept.laborDays, 2);
+  assert.equal(kept.laborCents, 120000);
+  assert.ok(kept.lines.some((line) => line.label === "Edit" && line.detail === "+½ day to decide what goes and get it out. More when it's full."));
+  assert.equal(editDays(1, "kept-up"), 0.25);
+  assert.equal(editDays(1, "typical"), 0.25);
+  assert.equal(editDays(1, "no-system"), 0.5);
+  assert.equal(editDays(1, "packed"), 0.5);
+  assert.equal(editDays(3, "packed"), 1.25);
 
   const dropped = quote({ condition: "no-system", donate: false });
   assert.equal(dropped.laborDays, 1.5);
   assert.equal(dropped.laborCents, 90000);
-  assert.equal(dropped.lines.some((line) => line.label === "Donate"), false);
+  assert.equal(dropped.lines.some((line) => line.label === "Edit"), false);
   assert.deepEqual(dropped, quote({ condition: "no-system" }));
 });
 
@@ -184,6 +190,33 @@ test("a saved quote keeps Donate when it is read back", () => {
   assert.ok(!("error" in plain));
   if ("error" in plain) return;
   assert.equal("donate" in plain, false);
+});
+
+test("a video session and a written plan are priced from her day rate", () => {
+  const hour = quote({ service: "virtual", spaceIds: [], rooms: 1 });
+  assert.equal(hour.laborDays, 0.125);
+  assert.equal(hour.laborCents, 7500);
+  assert.equal(hour.materialsCents, 0);
+  const three = quote({ service: "virtual", spaceIds: [], rooms: 3 });
+  assert.equal(three.laborCents, 22500);
+  const plan = quote({ service: "diy", spaceIds: [], rooms: 1 });
+  assert.equal(plan.laborDays, 0.5);
+  assert.equal(plan.laborCents, 30000);
+});
+
+test("color order adds a quarter day, and two organizers double the days", () => {
+  const plain = quote({});
+  const color = quote({ colorOrder: true });
+  const pair = quote({ organizers: 2 });
+  assert.equal(color.laborDays, plain.laborDays + 0.25);
+  assert.ok(color.lines.some((line) => line.label === "Color order"));
+  assert.equal(pair.laborDays, plain.laborDays * 2);
+  assert.ok(pair.lines.some((line) => line.label === "Crew"));
+  const read = parseQuoteInput({ ...input({ colorOrder: true, organizers: 2 }) });
+  assert.ok(!("error" in read));
+  if ("error" in read) return;
+  assert.equal(read.colorOrder, true);
+  assert.equal(read.organizers, 2);
 });
 
 test("the pace of finished jobs is actual days over quoted days", () => {

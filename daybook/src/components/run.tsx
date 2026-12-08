@@ -20,6 +20,9 @@ import {
   runState,
   runStatus,
   setItemQty,
+  itemPaid,
+  returnedCents,
+  setReturned,
   setSpent,
   spentCents,
   type ProductRun,
@@ -168,6 +171,40 @@ export function ProductRunPanel({
       <p className="say">
         List {formatMoney(listCents(run))} · Spent {formatMoney(spentCents(run))} · On the invoice {formatMoney(billedCents(run))}
       </p>
+      {run.items.some((item) => item.bought) ? (
+        <details className="fold">
+          <summary>Return what we didn&apos;t use</summary>
+          {run.items.map((item, index) =>
+            item.bought ? (
+              <label className="run-return" key={`return-${item.id}-${index}`}>
+                <span>Back from {item.label.toLowerCase()}</span>
+                <input
+                  key={`${item.returnedCents ?? 0}`}
+                  inputMode="decimal"
+                  defaultValue={((item.returnedCents ?? 0) / 100).toFixed(2)}
+                  aria-label={`Refund for ${item.label}`}
+                  onBlur={(event) => {
+                    const dollars = Number(event.target.value.replace(/[$,]/g, ""));
+                    if (!Number.isFinite(dollars) || dollars < 0) {
+                      setMessage("Enter what the refund says.");
+                      return;
+                    }
+                    const cents = Math.min(Math.round(dollars * 100), itemPaid(item));
+                    if (cents !== (item.returnedCents ?? 0)) {
+                      save(setReturned(run, index, cents), cents > 0 ? `${formatMoney(cents)} back. It comes off ${first}'s invoice.` : "");
+                    }
+                  }}
+                />
+              </label>
+            ) : null,
+          )}
+          <p className="note-line">
+            {returnedCents(run) > 0
+              ? `${formatMoney(returnedCents(run))} back so far. The invoice uses what you kept.`
+              : "Took back a bin or two? Enter the refund and it comes off the invoice."}
+          </p>
+        </details>
+      ) : null}
       {run.ownedCreditCents > 0 ? <p className="note-line">{formatMoney(run.ownedCreditCents)} off for what they already own.</p> : null}
       {run.items.some((item) => item.bought) && !run.approvedOn ? (
         <p className="note-line">Bought before {first} said yes to the list.</p>
