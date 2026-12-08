@@ -7,6 +7,9 @@ import {
   CONDITIONS,
   SPACES,
   defaultSpaces,
+  isConditionId,
+  isServiceId,
+  isSpaceId,
   formatDays,
   formatMoney,
   paceFor,
@@ -148,6 +151,60 @@ export function draftRange(
     room: roomName(service, spaceIds, rooms),
     ...(paced ? { paced: true as const } : {}),
   };
+}
+
+/**
+ * A low-to-high band for each space, from the same pricing as the estimate.
+ * The low end is this fullness, the high end is one step fuller, because a room hides things.
+ * The most likely number is the one she says out loud.
+ */
+export function spaceRanges(
+  visit: { service: string; spaceIds: readonly string[]; rooms: number; condition: string; donate?: boolean },
+  settings: Settings,
+  jobs: readonly PacedJob[] = [],
+): string[] {
+  if (!isServiceId(visit.service) || !isConditionId(visit.condition)) return [];
+  const service = visit.service;
+  const seen = visit.condition;
+  const spaceIds = visit.spaceIds.filter(isSpaceId);
+  const whole = service === "whole-home" || service === "move-in" || service === "dorm";
+  const slices = whole
+    ? [{ name: roomName(service, spaceIds, visit.rooms).replace(/,$/, ""), spaceIds, rooms: visit.rooms }]
+    : [...new Set(spaceIds)].flatMap((id) => {
+        const space = SPACES.find((item) => item.id === id);
+        return space ? [{ name: space.name, spaceIds: [id], rooms: 1 }] : [];
+      });
+  const [lowCondition, highCondition] = rangeSteps(seen);
+  const lines: string[] = [];
+  for (const slice of slices) {
+    const priceAt = (condition: ConditionId) => {
+      const input: QuoteInput = {
+        service,
+        spaceIds: slice.spaceIds,
+        rooms: slice.rooms,
+        condition,
+        materials: suggestMaterials({ service, spaceIds: slice.spaceIds, rooms: slice.rooms }, settings),
+        ownedCreditCents: 0,
+        town: "",
+        ...(visit.donate ? { donate: true } : {}),
+      };
+      return priceQuote(input, settings, paceFor(input, jobs));
+    };
+    const low = priceAt(lowCondition);
+    const high = priceAt(highCondition);
+    const likely = priceAt(seen);
+    if (!low.ok || !high.ok || !likely.ok) continue;
+    const bottom = Math.min(low.quote.laborCents, high.quote.laborCents);
+    const top = Math.max(low.quote.laborCents, high.quote.laborCents);
+    const band = bottom === top ? formatMoney(likely.quote.laborCents) : `${formatMoney(bottom)} to ${formatMoney(top)}`;
+    const supplies = likely.quote.materialsCents > 0 ? `, plus about ${formatMoney(likely.quote.materialsCents)} supplies` : "";
+    lines.push(`${capitalRange(slice.name)}: ${band}, most likely ${formatMoney(likely.quote.laborCents)}${supplies}.`);
+  }
+  return lines;
+}
+
+function capitalRange(value: string): string {
+  return value ? `${value.charAt(0).toUpperCase()}${value.slice(1)}` : value;
 }
 
 export function rangeLine(draft: Pick<DraftRange, "lowCents" | "highCents">): string {

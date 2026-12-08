@@ -47,7 +47,7 @@ import { Answer, HomeScreen } from "./home";
 import { TuneUpCard } from "./tuneup";
 import { clientBusinessName, icsForQuote, mailtoQuote, smsHello, smsQuote, textOnPhone, type Handoff } from "../lib/handoff";
 import { CaptureScreen, DraftCard, type CaptureSave } from "./capture";
-import { RANGE_LABEL, estimateFill, isOpen, rangeLine, rangeText, requestScope, type Request } from "../lib/capture";
+import { RANGE_LABEL, estimateFill, isOpen, rangeLine, rangeText, requestScope, spaceRanges, type Request } from "../lib/capture";
 import { openPhotos } from "../lib/photo";
 import { spokenSpan } from "../lib/when";
 import { framesFromVideo, shrinkPhoto } from "../lib/frames";
@@ -1645,6 +1645,11 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
             if (offerPrior) startFrom(offerPrior);
           }}
           fromRequest={pricingRequest ? { offer: requestScope(pricingRequest).offer } : null}
+          ranges={spaceRanges(
+            { service: draft.service, spaceIds: draft.spaceIds, rooms: draft.rooms, condition: draft.condition, donate: draft.tasks?.includes("donate") },
+            rates,
+            jobs,
+          )}
         />
       ) : null}
       {tool === null && tab === "people" ? (
@@ -2426,6 +2431,7 @@ function QuotePanel({
   prior,
   onUsePrior,
   fromRequest = null,
+  ranges = [],
 }: {
   onToday: () => void;
   onHome: () => void;
@@ -2449,6 +2455,7 @@ function QuotePanel({
   onUsePrior: () => void;
   /** Set when the estimate starts from photos a client sent. Their scope is a guess, so a reading here may still refine it. */
   fromRequest?: { offer: TaskId[] } | null;
+  ranges?: string[];
 }) {
   const [nameHint, setNameHint] = useState("");
   const roomsOnly = draft.service === "whole-home" || draft.service === "move-in";
@@ -2703,6 +2710,11 @@ function QuotePanel({
         {priced.ok ? formatMoney(priced.quote.laborCents) : "—"}
       </p>
       {priced.ok && extrasLine(priced.quote) ? <p className="note-line figure-extras">{extrasLine(priced.quote)}</p> : null}
+      {ranges.map((line) => (
+        <p className="note-line" key={line}>
+          {line}
+        </p>
+      ))}
       {priced.ok ? (
         priced.quote.paceNote && !draft.tasks ? (
           <div className="say-block">
@@ -3659,6 +3671,13 @@ function JobsPanel({
               <div>
                 <p>
                   {priceLine(job)}. {owedLine(job)}
+                  {job.visit
+                    ? spaceRanges(job.visit, settings, jobs).map((line) => (
+                        <span className="note-line" key={line}>
+                          {line}
+                        </span>
+                      ))
+                    : null}
                 </p>
                 <div className="grid two" style={{ marginTop: 12 }}>
                   <label>

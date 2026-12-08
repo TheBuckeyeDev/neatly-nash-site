@@ -1,6 +1,7 @@
 // What the client sees after the walkthrough: her name, their rooms, one number, and how to hold the day.
 // Every dollar comes from the saved quote or from priceQuote. Sentences name only what is on the quote.
 
+import { spaceRanges } from "./capture";
 import { MATERIALS, SPACES, formatMoney, priceQuote, type QuoteLine, type ServiceId, type Settings, type SpaceId } from "./pricing";
 
 /** The first brand kit. Client pages use it, never the app chrome. */
@@ -58,6 +59,8 @@ export type ClientEstimate = {
   deposit: string;
   payUrl: string | null;
   openDays: string[];
+  /** Low to high per space. The total she says is still the one most likely number. */
+  ranges: string[];
 };
 
 const CONTAINERS = new Set<string>(["bin-small", "bin-medium", "bin-large", "basket", "dividers", "hooks", "liner"]);
@@ -267,6 +270,7 @@ export function clientEstimate(args: {
     deposit: formatMoney(deposit),
     payUrl: args.payUrl,
     openDays: openDays(args.jobs, args.today).map(weekdayDate),
+    ranges: job.visit ? spaceRanges(job.visit, settings) : [],
   };
 }
 
@@ -276,6 +280,7 @@ export function estimateLines(estimate: ClientEstimate): string[] {
   return [
     `Hi ${first}, here's your estimate from ${estimate.business}.`,
     ...estimate.spaces.map((space) => `${space.title}: ${space.sentence}`),
+    ...estimate.ranges,
     `The price is ${estimate.total}${estimate.breakdown.length > 0 ? `, ${estimate.breakdown.map((part) => part.replace(/^\+ /, "plus ")).join(", ")}` : ""}.`,
     ...(estimate.addOn ? [estimate.addOn.line] : []),
     ...(estimate.openDays.length > 0 ? [`I have ${listOf(estimate.openDays, "or")} open.`] : []),

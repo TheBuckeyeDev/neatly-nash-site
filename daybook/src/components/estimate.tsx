@@ -141,6 +141,13 @@ export function EstimateScreen({
           <p className={css.total}>{estimate.total}</p>
           <p className={css.breakdown}>{estimate.breakdown.join(" · ")}</p>
         </div>
+        {estimate.ranges.length > 0 ? (
+          <ul className={css.spaces}>
+            {estimate.ranges.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        ) : null}
         {estimate.addOn ? <p className={css.addon}>{estimate.addOn.line}</p> : null}
         <div className={css.terms}>
           <p>

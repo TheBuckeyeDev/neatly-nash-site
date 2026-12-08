@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { openBook } from "./book.ts";
-import { RANGE_LABEL, cleanRequests, draftRange, estimateFill, proposeTie, rangeBasis, rangeText, requestScope, type DraftRange } from "./capture.ts";
+import { RANGE_LABEL, cleanRequests, draftRange, estimateFill, proposeTie, rangeBasis, rangeText, requestScope, spaceRanges, type DraftRange } from "./capture.ts";
 import { commandCenter } from "./home.ts";
 import { DEFAULT_SETTINGS, paceFor, priceQuote } from "./pricing.ts";
 import type { TaskId } from "./scope.ts";
@@ -266,4 +266,18 @@ test("requests ride the book file out and back in", () => {
   assert.equal("jobs" in other.importJson(raw), true);
   assert.equal(other.load().requests.length, 1);
   assert.equal(other.load().requests[0]?.clientId, DEMO_SAM);
+});
+
+test("a saved estimate carries a low-to-high band per space, and one most likely number", () => {
+  const lines = spaceRanges(
+    { service: "reset", spaceIds: ["pantry", "closet"], rooms: 1, condition: "typical", donate: true },
+    DEFAULT_SETTINGS,
+  );
+  assert.equal(lines.length, 2);
+  assert.match(lines[0] ?? "", /^Pantry: \$[\d,]+ to \$[\d,]+, most likely \$[\d,]+/);
+  assert.match(lines[1] ?? "", /^Closet:/);
+  assert.match(lines[0] ?? "", /supplies/);
+  const one = spaceRanges({ service: "reset", spaceIds: ["linen"], rooms: 1, condition: "packed" }, DEFAULT_SETTINGS);
+  assert.equal(one.length, 1);
+  assert.match(one[0] ?? "", /most likely/);
 });

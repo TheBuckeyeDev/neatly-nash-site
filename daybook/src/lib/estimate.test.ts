@@ -125,7 +125,9 @@ test("the client estimate carries one number, one add-on, the terms, and the dep
   const lines = estimateLines(estimate);
   assert.equal(lines[0], "Hi Sam, here's your estimate from Neatly Nash.");
   assert.ok(lines.includes("The price is $1,350, plus about $90 supplies, at cost, no markup."));
-  assert.equal(lines.filter((line) => /\$\d/.test(line)).length, 2);
+  assert.ok(lines.some((line) => line.startsWith("Pantry:") && line.includes("most likely")));
+  assert.equal(lines.filter((line) => line.startsWith("The price is")).length, 1);
+  assert.equal(lines.filter((line) => /\$\d/.test(line)).length, 3);
   assert.doesNotMatch(lines.join(" "), /\bAI\b|model/i);
 });
 
