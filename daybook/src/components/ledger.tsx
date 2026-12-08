@@ -39,7 +39,7 @@ export function LedgerScreen({
       <p className="say">
         In {formatMoney(books.receivedCents)} · Out {formatMoney(books.spentCents)} · Owed {formatMoney(books.owedCents)}
       </p>
-      {books.lines.length === 0 ? <p className="empty">No money recorded yet.</p> : null}
+      {books.lines.length === 0 ? <p className="empty">No money recorded yet. A paid visit and a supply receipt both land here.</p> : null}
       {books.lines.map((line) => (
         <article className="job" key={line.id}>
           <h3>{line.name}</h3>

@@ -32,6 +32,7 @@ import { TeamScreen } from "./team";
 import { PlanPanel } from "./plan";
 import { InstallList } from "./checklist";
 import { elapsedDays, type SpaceCheck } from "../lib/install";
+import { networkOutbox } from "../lib/outbox";
 import { HelperScreen, visitWhen as helperWhen } from "./helper";
 import { EstimateScreen } from "./estimate";
 import { BankRow } from "./bank";
@@ -268,6 +269,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [addingClient, setAddingClient] = useState(false);
   const [draft, setDraft] = useState<Draft>(starter);
   const [banner, setBanner] = useState("");
+  const [offline, setOffline] = useState(false);
   const [howLong, setHowLong] = useState<{ job: Job; days: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [fromPhoto, setFromPhoto] = useState(false);
@@ -279,6 +281,25 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [photosFor, setPhotosFor] = useState<Record<string, string[]>>({});
   const holdSuggestion = useRef(false);
   const spaceKey = `${draft.service}|${draft.spaceIds.join(",")}|${draft.rooms}`;
+
+  useEffect(() => {
+    const mark = () => setOffline(true);
+    const back = () => {
+      setOffline(false);
+      void networkOutbox.flush().then((count) => {
+        if (count > 0) setBanner("Back online. Sent what was waiting.");
+      });
+    };
+    window.addEventListener("offline", mark);
+    window.addEventListener("sortlight-offline", mark);
+    window.addEventListener("online", back);
+    if (!navigator.onLine) setOffline(true);
+    return () => {
+      window.removeEventListener("offline", mark);
+      window.removeEventListener("sortlight-offline", mark);
+      window.removeEventListener("online", back);
+    };
+  }, []);
 
   useEffect(() => {
     if (!answer) return;
@@ -1272,6 +1293,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
         <header className="top">
           <Mark />
         </header>
+        {offline ? <p className="offline-note">Offline. This will send when you're back.</p> : null}
         {banner ? <p className="banner">{banner}</p> : null}
         <HelperScreen
           name={who.name}
@@ -1307,6 +1329,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
         </p>
       ) : null}
 
+      {offline ? <p className="offline-note">Offline. This will send when you're back.</p> : null}
       {banner ? <p className="banner">{banner}</p> : null}
       {answer && !(tool === null && tab === "home") ? <Answer answer={answer} onUndo={undoAnswer} /> : null}
       {howLong && afterDone && !afterDone.naming ? (
@@ -3438,7 +3461,9 @@ function Clients({
   return (
     <section className="today">
       <h2>Clients</h2>
-      <p className="say">{book.count === 0 ? "No one is in the book yet." : `${book.count} in the book. ${bookTotals(jobs).line}.`}</p>
+      <p className="say">
+        {book.count === 0 ? "No one is in the book yet. On Home, tap New from photos and the first client is added with the lead." : `${book.count} in the book. ${bookTotals(jobs).line}.`}
+      </p>
       <div className="door-row" role="group" aria-label="Stages">
         {book.stages.filter((item) => item.count > 0 || stage === item.id).map((item) => (
           <button key={item.id} type="button" aria-pressed={stage === item.id} onClick={() => setStage(stage === item.id ? "" : item.id)}>
@@ -3710,7 +3735,7 @@ function JobsPanel({
         />
       </label>
       {message ? <p className="warn">{message}</p> : null}
-      {jobs.length === 0 ? <p className="empty">No jobs yet. Go to Today and tap Price a room.</p> : null}
+      {jobs.length === 0 ? <p className="empty">No jobs yet. On Home, tap New from photos. Or price a room from Today.</p> : null}
       {shown.length === 0 && jobs.length > 0 ? <p className="empty">Nothing in the book matches that.</p> : null}
       {shown.map((job) => {
         const expanded = open === job.id;
@@ -4639,13 +4664,8 @@ function payAskFor(connections: Connections, handoff: Handoff, ref: string): Pay
   };
 }
 
-async function sendJson<T>(url: string, payload: unknown, method = "POST"): Promise<T> {
-  const response = await fetch(url, {
-    method,
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify(payload),
-  });
-  const body = (await response.json().catch(() => null)) as { error?: string } | null;
-  if (!response.ok) throw new Error(body?.error ?? "That didn't save.");
-  return body as T;
+async function sendJson<T>(url: string, payload: unknown): Promise<T> {
+  const online = typeof navigator === "undefined" || navigator.onLine;
+  if (!online && typeof window !== "undefined") window.dispatchEvent(new Event("sortlight-offline"));
+  return networkOutbox.send(url, JSON.stringify(payload), online) as Promise<T>;
 }

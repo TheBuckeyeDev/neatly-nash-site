@@ -326,7 +326,9 @@ export function DraftCard({
 async function readThem(shots: string[], note: string, towns: string[], modelOn: boolean): Promise<NoteFill> {
   const words = readNote(note, towns);
   if (shots.length === 0) return words;
-  if (modelOn) {
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    window.dispatchEvent(new Event("sortlight-offline"));
+  } else if (modelOn) {
     try {
       const response = await fetch("/api/read", {
         method: "POST",

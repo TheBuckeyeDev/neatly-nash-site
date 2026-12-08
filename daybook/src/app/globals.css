@@ -1229,6 +1229,14 @@ button, a.primary, a.secondary, .book-row, .home-tile, .photo-start {
 }
 .answer-line .text-btn { margin: 0; font-weight: 500; }
 .send-state { min-height: 1.5em; margin: 8px 0 0; font-size: 0.8rem; }
+.offline-note {
+  margin: 0 0 8px;
+  padding: 8px 16px;
+  border-radius: 16px;
+  background: var(--melon);
+  color: var(--ink);
+  font-size: 0.8rem;
+}
 .send-state .ready { color: var(--tan-eyebrow); }
 .send-state .sent { color: var(--ink); }
 .send-state .sent::before { content: "✓ "; }

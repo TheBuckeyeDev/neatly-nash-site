@@ -68,7 +68,7 @@ export function MonthScreen({
         ))}
       </div>
       <h3>{spokenDate(selected)}</h3>
-      {visiting.length === 0 ? <p className="empty">Nothing this day.</p> : null}
+      {visiting.length === 0 ? <p className="empty">Nothing this day. Book a visit and it shows here.</p> : null}
       {visiting.map((job) => (
         <article className="home-row" key={job.id}>
           <div>
@@ -180,7 +180,7 @@ export function ThreadScreen({
       </div>
       <h2>{person.name}</h2>
       <div className="thread">
-        {thread.length === 0 ? <p className="empty">No message yet.</p> : null}
+        {thread.length === 0 ? <p className="empty">No message yet. Write one below. It stays ready to send until you tap Send.</p> : null}
         {thread.map((message) => (
           <p className={message.who === "her" ? "bubble her" : "bubble them"} key={message.id}>
             {message.kind === "call" ? "Call. " : ""}
@@ -300,7 +300,7 @@ export function InvoiceScreen({
           </button>
         </div>
         <h2>Invoices</h2>
-        {jobs.length === 0 ? <p className="empty">No invoice yet.</p> : null}
+        {jobs.length === 0 ? <p className="empty">No invoice yet. Mark a visit done and the bill opens here.</p> : null}
         {jobs.map((item) => {
           const doc = invoiceDocument(item, businessName);
           return (
@@ -437,7 +437,7 @@ export function ReviewsScreen({
         </button>
       </div>
       <h2>Reviews</h2>
-      {reviews.length === 0 ? <p className="empty">No review yet.</p> : null}
+      {reviews.length === 0 ? <p className="empty">No review yet. After a visit, ask in a text and save what they reply.</p> : null}
       {reviews.map((review) => (
         <article className="home-row" key={`${review.name}-${review.line}`}>
           <div>
