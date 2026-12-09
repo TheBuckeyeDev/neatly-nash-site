@@ -1,4 +1,4 @@
-// The book an organizer carries. Rates, clients, and jobs stay on this phone.
+// The book an organizer carries. It stays on this phone until she shares it or asks for a reading.
 
 import {
   CONDITIONS,
@@ -786,7 +786,7 @@ export function openBook(memory: Memory = browserMemory()) {
     beginShare(): string {
       const shelf = read(memory);
       if (!shelf.shareCode || !validShareCode(shelf.shareCode)) {
-        shelf.shareCode = makeShareCode(crypto.getRandomValues(new Uint8Array(8)));
+        shelf.shareCode = makeShareCode(crypto.getRandomValues(new Uint8Array(16)));
         write(memory, shelf);
       }
       return read(memory).shareCode ?? "";

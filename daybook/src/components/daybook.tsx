@@ -44,6 +44,7 @@ import { LATER_SECTIONS, LEAD_SECTIONS, connectBanner } from "../lib/tools";
 import { depositCents, nudgeText, withNudges } from "../lib/estimate";
 import { ProductRunPanel } from "./run";
 import { DEMO_ORGANIZER, hashPassword, memberHasLogin, passwordProblem, sealPassword, usernameProblem } from "../lib/auth";
+import { stripSharedShelf } from "../lib/share";
 import { EMPTY } from "../lib/empty";
 import { assignedTo, helperVisits, shortName, visitText, workflow, type CrewMember } from "../lib/crew";
 import type { Expense } from "../lib/ledger";
@@ -2966,6 +2967,9 @@ function QuotePanel({
         <p className="warn">{priced.error}</p>
       )}
 
+      {modelOn ? (
+        <p className="note">Reading sends this photo and note off this phone. The price stays here.</p>
+      ) : null}
       <div className="row-actions">
         <label className="secondary file-btn">
           Photo or video
@@ -4140,7 +4144,10 @@ function JobsPanel({
         );
       })}
       <details className="fold backup">
-        <summary>Back up the book</summary>
+        <summary>Share or keep a copy</summary>
+        <p className="note">
+          Sharing uploads this book to the Neatly OS server: client names, phone numbers, emails, jobs, and pay handles. Passwords stay on this phone. Only a phone with the full code can open the copy.
+        </p>
         <div className="row-actions">
           <button
             className="secondary"
@@ -4150,7 +4157,7 @@ function JobsPanel({
               void fetch("/api/share", {
                 method: "POST",
                 headers: { "content-type": "application/json", accept: "application/json" },
-                body: JSON.stringify({ code, shelf: openBook().exportJson() }),
+                body: JSON.stringify({ code, shelf: stripSharedShelf(openBook().exportJson()) }),
               })
                 .then(async (response) => {
                   const body = (await response.json().catch(() => null)) as { shelf?: string; error?: string } | null;
@@ -4160,7 +4167,7 @@ function JobsPanel({
                   }
                   openBook().applyRemote(body.shelf);
                   onImported();
-                  setMessage(`Other phones open this book with ${code}.`);
+                  setMessage(`Uploaded names, phones, emails, jobs, and pay handles. Other phones open them with ${code}.`);
                 })
                 .catch(() => setMessage("Offline. The code is saved. Send the book when you're back."));
             }}

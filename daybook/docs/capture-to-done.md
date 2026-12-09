@@ -139,4 +139,4 @@ Sam texts "Thursday after school, the pantry." She opens Capture, the thread can
 - A request is its own record on the phone shelf, and `Person.notes` goes back to being her private line.
 - Nothing is tied until she taps the proposed person. A guess is labeled a guess.
 - The next button stays one of the eight verbs in `planDay`. The model writes the sentence.
-- Photos and transcripts live on the request, on this phone, and the SQL job table waits.
+- Photos and transcripts live on the request. They stay on this phone unless she shares the book or asks for a reading. The SQL job table waits.

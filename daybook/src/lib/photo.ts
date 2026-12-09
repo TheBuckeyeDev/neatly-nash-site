@@ -1,4 +1,4 @@
-// Client photos stay on this phone, shrunk, with the camera's location and other metadata gone.
+// Photos are shrunk on this phone, with the camera's location and other metadata gone. They leave only when she shares the book or asks for a reading.
 // They live beside the book, not inside it, so the book file stays small enough to back up.
 
 import { stripMetadata } from "./metadata";

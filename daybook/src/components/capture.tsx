@@ -194,6 +194,7 @@ export function CaptureScreen({
         Product budget, $0 is fine
         <input value={budget} onChange={(event) => setBudget(event.target.value)} inputMode="decimal"  />
       </label>
+      {modelOn ? <p className="note">Reading sends these photos and notes off this phone.</p> : null}
       {problem ? <p className="warn">{problem}</p> : null}
       {reading ? <p className="empty">Reading their photos.</p> : null}
 

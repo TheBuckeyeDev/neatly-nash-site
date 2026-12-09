@@ -10,6 +10,9 @@ test("privacy and terms name the camera, photos, and a helper, and invent no pri
   assert.match(privacy, /photo/i);
   assert.match(privacy, /Neatly OS/);
   assert.match(privacy, /hash/);
+  assert.match(privacy, /uploads that copy/i);
+  assert.match(privacy, /reading service/);
+  assert.match(terms, /pay handles/);
   assert.match(terms, /helper/i);
   assert.match(terms, /free/i);
   assert.match(terms, /apple\.com\/legal/);

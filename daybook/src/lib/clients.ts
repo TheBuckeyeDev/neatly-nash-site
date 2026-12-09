@@ -1,4 +1,4 @@
-// One person, and the work attached to them. The book stays on this phone.
+// One person, and the work attached to them. The book stays on this phone until it is shared.
 
 import { planDay } from "./day";
 

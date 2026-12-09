@@ -284,7 +284,7 @@ test("another phone opens the same book and keeps a client this phone does not h
   const here = openBook(memory());
   here.startOwn({ businessName: "Tidy Nest", dayRateCents: 60000, username: "krista", ...(await sealPassword("tidy-nest-book")) });
   const code = here.beginShare();
-  assert.match(code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  assert.match(code, /^[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8}$/);
   assert.equal(here.beginShare(), code);
   here.saveClient({ name: "Sam Reyes", phone: "615-555-0100", town: "Franklin" });
   const there = openBook(memory());
