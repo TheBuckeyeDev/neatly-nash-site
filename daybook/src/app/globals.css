@@ -1017,7 +1017,7 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
 body:has(.app.gate)::before { background: var(--paper); }
 .app.gate { padding-bottom: 48px; }
 .gate-screen { max-width: 24rem; }
-.gate-screen .mark.large { margin: 8px 0 34px; }
+.gate-screen .mark.large { margin: 8px auto 34px; }
 .gate-screen h2 {
   margin: 0;
   letter-spacing: -0.01em;
