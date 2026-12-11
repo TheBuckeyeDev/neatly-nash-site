@@ -848,7 +848,8 @@ button.client-row p { margin: 4px 0 0; color: var(--muted); }
 
 /* One hand on site: every tap target is at least 44pt. */
 .primary, .secondary { min-height: 48px; padding: 12px 24px; font-weight: 500; }
-.primary.wide { display: flex; width: 100%; justify-content: center; align-items: center; margin-top: 4px; }
+.primary.wide, .secondary.wide { display: flex; width: 100%; justify-content: center; align-items: center; margin-top: 4px; min-height: 48px; }
+.visit-finish input { min-height: 44px; }
 .text-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0; text-align: left; }
 .chips button, .preset { min-height: 44px; padding: 8px 16px; }
 .chips button, .choices label, .preset, .space-picks button, .fullness button, .stepper button { background: var(--card); }
@@ -864,6 +865,10 @@ button.client-row p { margin: 4px 0 0; color: var(--muted); }
 h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
 .today { gap: 12px; }
 .day-card { padding: 16px 0; gap: 8px 12px; }
+.visit-day { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.visit-day > * { min-width: 0; }
+.visit-day .chips { width: 100%; }
+.visit-day textarea { min-height: 52px; }
 .day-act { margin-top: 8px; }
 .day-quiet { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 24px; }
 .day-quiet .text-btn { text-decoration: none; }

@@ -26,9 +26,11 @@ test("a first open already has a next step", () => {
     reached: person.reached,
   }));
   const plan = planDay(shelf.jobs, "2026-12-07", leads);
-  assert.equal(plan.next?.clientName, "Maya Ellis");
+  assert.equal(plan.next?.clientName, "Casey Nguyen");
   assert.equal(plan.next?.statusText, "Booked");
   assert.equal(plan.next?.label, "On the books");
+  assert.equal(plan.next?.action, "done");
+  assert.equal(plan.waiting.some((card) => card.clientName === "Maya Ellis" && card.statusText === "Booked" && card.label === "On the books"), true);
   assert.equal(plan.waiting.some((card) => card.clientName === "Sam Reyes" && card.action === "call" && card.label === "Call them"), true);
   assert.equal(plan.waiting.some((card) => card.clientName === "Jordan Hale" && card.label === "Nudge them" && card.statusText === "Estimate out"), true);
 });
@@ -75,7 +77,7 @@ test("the first sample day picks up the rest of the business", () => {
     from: person.source === "instagram" ? "From Instagram" : "",
     reached: person.reached,
   }));
-  assert.equal(planDay(next.jobs, "2026-12-07", leads).next?.clientName, "Maya Ellis");
+  assert.equal(planDay(next.jobs, "2026-12-07", leads).next?.clientName, "Casey Nguyen");
 });
 
 test("the sample says it's a sample, and Start my own opens her empty book with her name and day rate", async () => {

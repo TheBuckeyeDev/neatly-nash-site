@@ -25,7 +25,7 @@ import {
   suppliesFromLines,
   type Connections,
 } from "../lib/connections";
-import { planDay, type DayAction, type DayCard } from "../lib/day";
+import { nextVisitAfter, nothingToday, planDay, todayStops, type DayAction, type DayCard } from "../lib/day";
 import { jobFace } from "../lib/jobstate";
 import type { HomeNext } from "../lib/home";
 import { InvoiceScreen, MonthScreen, PostsScreen, ReviewsScreen, ThreadScreen } from "./desk";
@@ -33,7 +33,7 @@ import { LedgerScreen } from "./ledger";
 import { TeamScreen } from "./team";
 import { PlanPanel } from "./plan";
 import { InstallList } from "./checklist";
-import { elapsedDays, type SpaceCheck } from "../lib/install";
+import { INSTALL_STEPS, checklistFor, elapsedDays, toggleStep, withAfter, withBefore, type InstallStep, type SpaceCheck } from "../lib/install";
 import { networkOutbox } from "../lib/outbox";
 import { HelperScreen, visitWhen as helperWhen } from "./helper";
 import { EstimateScreen } from "./estimate";
@@ -821,6 +821,12 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     if (action === "mail") {
       setBanner(`The note to ${job.clientName} is ready.`);
       window.location.href = mailtoQuote(handoffOf(job));
+      return;
+    }
+    if (action === "done") {
+      setTool(null);
+      setTab("flat");
+      setFace("today");
       return;
     }
     const saved =
@@ -1700,6 +1706,8 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           onUndo={undoAnswer}
           requests={requests}
           onCapture={() => openCapture(null)}
+          onQuote={priceARoom}
+          onNew={(note) => void takeLead(note)}
           onDraft={draftStep}
         />
       ) : null}
@@ -1884,196 +1892,187 @@ function Today({
   onBack: () => void;
 }) {
   const today = localToday();
-  const [dates, setDates] = useState<Record<string, string>>({});
-  const [line, setLine] = useState("");
-  const [writing, setWriting] = useState(jobs.length === 0 && clients.length === 0);
-  const leads = useMemo(
-    () => clients.map((person) => ({ id: person.id, name: person.name, phone: person.phone, town: person.town, from: sourceLabel(person.source), reached: person.reached })),
-    [clients],
-  );
-  const plan = useMemo(() => planDay(jobs, today, leads), [jobs, today, leads]);
-  const glance = !plan.next
-    ? jobs.length === 0 && clients.length === 0
-      ? EMPTY.today
-      : "Nothing waiting."
-    : `${plan.next.statusText}. ${plan.next.label}.`;
+  const stops = useMemo(() => todayStops(jobs, today), [jobs, today]);
+  const empty = nothingToday(nextVisitAfter(jobs, today));
+  const [openFinish, setOpenFinish] = useState<string | null>(null);
+  const [amount, setAmount] = useState("");
+  const [depositApplies, setDepositApplies] = useState(false);
 
-  function act(job: Job, action: DayAction) {
-    const when = job.scheduledOn || dates[job.id] || dayAfter(today);
-    if (action === "book" && !job.depositOn) return steps.onDeposit(job);
-    if (action === "text" && job.nudge) return steps.onNudge(job);
-    if (action === "text") {
-      const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
-      if (!person) {
-        onResult("Add them as a client first.");
+  function saveChecklist(job: Job, checklist: SpaceCheck[]) {
+    const saved = openBook().updateJob(job.id, { checklist, ...(job.startedAt ? {} : { startedAt: new Date().toISOString() }) });
+    if (!saved || "error" in saved) {
+      onResult(!saved ? "That job isn't in the book." : saved.error);
+      return;
+    }
+    onRefresh();
+  }
+
+  function saveNotes(job: Job, notes: string) {
+    if (notes === job.notes) return;
+    const saved = openBook().updateJob(job.id, { notes });
+    if (!saved || "error" in saved) {
+      onResult(!saved ? "That job isn't in the book." : saved.error);
+      return;
+    }
+    onRefresh();
+  }
+
+  function savePhoto(job: Job, spaceId: SpaceCheck["spaceId"], file: File) {
+    void shrinkPhoto(file).then((url) => {
+      const kept = openPhotos().keep(url);
+      if (!("id" in kept)) {
+        onResult(kept.error);
         return;
       }
-      onReachPerson(person, "text");
-      return;
-    }
-    if (action === "mail") {
-      onResult(`The note to ${job.clientName} is ready.`);
-      window.location.href = mailtoQuote(handoffOf(job));
-      return;
-    }
-    const saved =
-      action === "calendar"
-        ? openBook().updateJob(job.id, { onCalendar: true })
-        : action === "pay"
-          ? openBook().updateJob(job.id, { paidOn: today })
-          : action === "done"
-            ? openBook().updateJob(job.id, { status: "done" })
-            : openBook().updateJob(job.id, { status: "booked", scheduledOn: when });
-    if (!saved || "error" in saved) {
-      onResult(!saved ? "That job isn't in the book." : saved.error);
-      return;
-    }
-    if (action === "book") onRemember("booking", job.clientName, `Booked for ${spokenDate(saved.job.scheduledOn ?? when)}.`, job.clientId, job.id);
-    else if (action === "done") onRemember("invoice", job.clientName, `Invoice open for ${formatMoney(job.totalCents)}.`, job.clientId, job.id);
-    else if (action === "pay") onRemember("invoice", job.clientName, `Paid ${formatMoney(job.totalCents)}.`, job.clientId, job.id);
-    onRefresh();
-    if (action === "done") {
-      onResult(`${job.clientName} is done.`);
-      onDone(saved.job);
-    } else if (action === "pay") onResult(`${job.clientName} paid.`);
-    else if (action === "calendar") onResult(`The visit for ${job.clientName} is ready for the calendar.`);
-    else onResult(`${job.clientName} is booked for ${spokenDate(saved.job.scheduledOn ?? when)}.`);
-  }
-
-  function savePhone(job: Job, phone: string) {
-    const trimmed = phone.trim();
-    if (trimmed === "") {
-      onResult("Add a phone number first.");
-      return;
-    }
-    const saved = openBook().updateJob(job.id, { phone: trimmed });
-    if (!saved || "error" in saved) {
-      onResult(!saved ? "That job isn't in the book." : saved.error);
-      return;
-    }
-    const person = clients.find((item) => item.id === saved.job.clientId || item.name === saved.job.clientName);
-    if (!person) {
-      onResult("Add them as a client first.");
-      return;
-    }
-    onReachPerson(person, "text");
-  }
-
-  function reach(person: Person, kind: "text" | "call") {
-    onReachPerson(person, kind);
-  }
-
-  function saveLeadPhone(person: Person, phone: string) {
-    const trimmed = phone.trim();
-    if (trimmed === "") {
-      onResult("Add a phone number first.");
-      return;
-    }
-    const saved = openBook().saveClient({
-      id: person.id,
-      name: person.name,
-      phone: trimmed,
-      email: person.email,
-      town: person.town,
-      notes: person.notes,
-      source: person.source,
+      const list = checklistFor(job.visit?.spaceIds ?? [], job.checklist ?? [], job.assigneeId ?? "");
+      const row = list.find((item) => item.spaceId === spaceId);
+      const next = row?.beforeId ? withAfter(list, spaceId, kept.id) : withBefore(list, spaceId, kept.id);
+      saveChecklist(job, next);
     });
-    if ("error" in saved) {
-      onResult(saved.error);
-      return;
-    }
-    onRefresh();
-    onResult(`Saved. Call ${person.name}.`);
   }
 
-  function row(card: DayCard, featured: boolean) {
-    if (card.kind === "lead") {
-      const person = clients.find((item) => item.id === card.id);
-      if (!person) return null;
-      return (
-        <LeadRow
-          key={card.id}
-          card={card}
-          person={person}
-          featured={featured}
-          onReach={reach}
-          onQuote={onQuote}
-          onPhone={saveLeadPhone}
-        />
-      );
+  function finish(job: Job) {
+    const dollars = Number(amount.replace(/[^0-9.]/g, ""));
+    if (!Number.isFinite(dollars) || dollars < 0) {
+      onResult("Enter the final amount.");
+      return;
     }
-    const job = jobs.find((item) => item.id === card.id) ?? null;
-    return (
-      <DayRow
-        key={card.id}
-        card={card}
-        job={job}
-        connections={connections}
-        date={dates[card.id] ?? job?.scheduledOn ?? dayAfter(today)}
-        onDate={(value) => setDates((current) => ({ ...current, [card.id]: value }))}
-        onAct={act}
-        onPhone={savePhone}
-        onEstimate={steps.onEstimate}
-        lead={featured}
-      />
-    );
+    const cents = Math.round(dollars * 100);
+    const saved = openBook().updateJob(job.id, {
+      status: "done",
+      totalCents: cents,
+      depositOn: depositApplies ? job.depositOn || today : null,
+      reviewOn: dayAfter(dayAfter(today)),
+    });
+    if (!saved || "error" in saved) {
+      onResult(!saved ? "That job isn't in the book." : saved.error);
+      return;
+    }
+    onRemember("invoice", job.clientName, `Invoice open for ${formatMoney(cents)}.`, job.clientId, job.id);
+    onRefresh();
+    setOpenFinish(null);
+    onResult(`${job.clientName} is done. The invoice and the review ask are queued.`);
+    onDone(saved.job);
   }
 
   return (
     <section className="today banded">
       <h2>Today</h2>
       <div className="band">
-        {jobs.flatMap((job) =>
-          (job.checklist ?? []).flatMap((row) =>
-            row.tally && row.tally.aside > 0 && row.tally.asideOn
-              ? [
-                  <p className="note-line" key={`${job.id}-${row.spaceId}`}>
-                    Check back with {job.clientName.split(" ")[0]} on {row.tally.asideOn} about what you set aside.
-                  </p>,
-                ]
-              : [],
-          ),
-        )}
-        <p className="say">{glance}</p>
-        {plan.owedCents > 0 && plan.next?.action !== "pay" ? <p className="say say-next">{bookTotals(jobs).line}.</p> : null}
-        {plan.next ? row(plan.next, true) : null}
-      </div>
-      {plan.waiting.length > 0 ? (
-        <div className="band">
-          <h3 className="today-wait">Also</h3>
-          <div className="band-rows">{plan.waiting.map((card) => row(card, false))}</div>
-        </div>
-      ) : null}
-      <div className="band">
-      {writing ? (
-        <form
-          className="intake"
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSentence(line);
-            setLine("");
-          }}
-        >
-          <input
-            value={line}
-            onChange={(event) => setLine(event.target.value)}
-            aria-label="Someone new"
-          />
-          <button className="primary" type="submit">
-            Read it
-          </button>
-        </form>
-      ) : (
-        <button className="text-btn" type="button" onClick={() => setWriting(true)}>
-          Someone new
-        </button>
-      )}
-      <button className="primary today-new" type="button" onClick={() => onQuote()}>
-        Price a room
-      </button>
+        {stops.length === 0 ? <p className="say">{empty}</p> : null}
+        {stops.map((stop) => {
+          const job = jobs.find((item) => item.id === stop.id);
+          if (!job) return null;
+          const rooms = checklistFor(job.visit?.spaceIds ?? [], job.checklist ?? [], job.assigneeId ?? "");
+          return (
+            <article className="day-card day-next visit-day" key={stop.id}>
+              <p className="step-label">
+                {clockLabel(stop.startsAt)}
+                {clockLabel(stop.startsAt) ? " · " : ""}
+                {stop.statusText} · {stop.nextAction}
+              </p>
+              <h3>{stop.clientName}</h3>
+              <a className="primary wide" href={stop.mapsUrl} target="_blank" rel="noopener noreferrer">
+                {stop.town}
+              </a>
+              <p>
+                {stop.driveMinutes} min from {stop.from}
+              </p>
+              <p>
+                {stop.serviceName}
+                {stop.rooms.length > 0 ? ` · ${stop.rooms.join(", ")}` : ""}
+              </p>
+              {rooms.map((room) => (
+                <div key={room.spaceId}>
+                  <p className="step-label">{stop.rooms[(job.visit?.spaceIds ?? []).indexOf(room.spaceId)] ?? room.spaceId}</p>
+                  <div className="chips" role="group" aria-label={`${stop.clientName} checklist`}>
+                    {INSTALL_STEPS.map((step) => (
+                      <button
+                        key={step.id}
+                        type="button"
+                        aria-pressed={room.done.includes(step.id)}
+                        onClick={() => saveChecklist(job, toggleStep(rooms, room.spaceId, step.id as InstallStep))}
+                      >
+                        {step.name}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="secondary wide file-btn">
+                    {room.beforeId && room.afterId ? "Before and after saved" : room.beforeId ? "Add the after photo" : "Before / After"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      aria-label={`Before / After for ${stop.clientName}`}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = "";
+                        if (file) savePhoto(job, room.spaceId, file);
+                      }}
+                    />
+                  </label>
+                </div>
+              ))}
+              <label>
+                Notes
+                <textarea
+                  aria-label={`Notes for ${stop.clientName}`}
+                  defaultValue={stop.notes}
+                  onBlur={(event) => saveNotes(job, event.target.value)}
+                />
+              </label>
+              {openFinish === job.id ? (
+                <form
+                  className="visit-finish"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    finish(job);
+                  }}
+                >
+                  <label className="run-spent">
+                    Final amount
+                    <input
+                      inputMode="decimal"
+                      aria-label="Final amount"
+                      value={amount}
+                      onChange={(event) => setAmount(event.target.value)}
+                    />
+                  </label>
+                  <label className="run-check">
+                    <input type="checkbox" checked={depositApplies} onChange={(event) => setDepositApplies(event.target.checked)} />
+                    The deposit applies
+                  </label>
+                  <button className="primary wide" type="submit">
+                    Finish visit
+                  </button>
+                </form>
+              ) : (
+                <button
+                  className="primary wide"
+                  type="button"
+                  onClick={() => {
+                    setOpenFinish(job.id);
+                    setAmount(String(Math.round(job.totalCents / 100)));
+                    setDepositApplies(Boolean(job.depositOn));
+                  }}
+                >
+                  Finish visit
+                </button>
+              )}
+            </article>
+          );
+        })}
       </div>
     </section>
   );
+}
+
+function clockLabel(value: string | null): string {
+  if (!value || !/^\d{2}:\d{2}$/.test(value)) return "";
+  const [hourText, minute] = value.split(":");
+  const hour = Number(hourText);
+  const shown = hour % 12 === 0 ? 12 : hour % 12;
+  return `${shown}:${minute} ${hour < 12 ? "AM" : "PM"}`;
 }
 
 function DayRow({

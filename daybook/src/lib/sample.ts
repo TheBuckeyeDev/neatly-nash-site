@@ -247,11 +247,12 @@ export function demoShelf(today: string): DemoShelf {
         endsAt: "14:00",
         transitions: moved("done", today, -18),
       }),
-      job(DEMO_CASEY_JOB, DEMO_CASEY, "Casey Nguyen", "615-555-0133", "Franklin", "booked", plusDays(today, 9), priced(room("pantry", "typical", "Franklin"), settings), room("pantry", "typical", "Franklin"), {
+      job(DEMO_CASEY_JOB, DEMO_CASEY, "Casey Nguyen", "615-555-0133", "Franklin", "booked", today, priced(room("pantry", "typical", "Franklin"), settings), room("pantry", "typical", "Franklin"), {
         onCalendar: true,
         startsAt: "09:00",
         endsAt: "13:00",
         assigneeId: CREW_HELPER,
+        notes: "Start with the pantry door.",
         transitions: moved("scheduled", today),
       }),
       job(DEMO_PRIYA_JOB, DEMO_PRIYA, "Priya Shah", "615-555-0128", "Brentwood", "quoted", null, priced(room("kitchen", "no-system", "Brentwood"), settings), room("kitchen", "no-system", "Brentwood"), {

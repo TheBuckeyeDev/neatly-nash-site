@@ -69,6 +69,8 @@ export type SavedJob = {
   paidOn?: string | null;
   assigneeId?: string | null;
   depositOn?: string | null;
+  /** When to ask for a review, set when the visit is finished. */
+  reviewOn?: string | null;
   sentAt?: string | null;
   nudgedAt?: string | null;
   run?: ProductRun;
@@ -520,10 +522,14 @@ export function openBook(memory: Memory = browserMemory()) {
       const assigneeId = record.assigneeId === undefined ? existing.assigneeId ?? null : cleanMember(record.assigneeId);
       const depositOn = record.depositOn === undefined ? existing.depositOn ?? null : cleanDate(record.depositOn);
       if (depositOn && typeof depositOn === "object") return depositOn;
+      const reviewOn = record.reviewOn === undefined ? existing.reviewOn ?? null : cleanDate(record.reviewOn);
+      if (reviewOn && typeof reviewOn === "object") return reviewOn;
       const sentAt = record.sentAt === undefined ? existing.sentAt ?? null : cleanStamp(record.sentAt);
       const nudgedAt = record.nudgedAt === undefined ? existing.nudgedAt ?? null : cleanStamp(record.nudgedAt);
       const checklist = record.checklist === undefined ? existing.checklist : cleanChecklist(record.checklist);
       const startedAt = record.startedAt === undefined ? existing.startedAt ?? null : cleanStamp(record.startedAt);
+      const money = record.totalCents === undefined ? existing.totalCents : wholeCents(record.totalCents);
+      if (typeof money === "object") return money;
       const job: SavedJob = {
         ...existing,
         clientName,
@@ -539,10 +545,12 @@ export function openBook(memory: Memory = browserMemory()) {
         onCalendar: record.onCalendar === undefined ? existing.onCalendar === true : record.onCalendar === true,
         paidOn: paid,
         depositOn,
+        reviewOn,
         sentAt,
         nudgedAt,
         checklist,
         startedAt,
+        totalCents: money,
       };
       job.transitions = appendTransition(existing.transitions, stateFromRecord(job), new Date().toISOString());
       shelf.jobs[index] = job;
@@ -1085,6 +1093,7 @@ function normalizeJob(job: SavedJob): SavedJob {
   const paidOn = typeof job.paidOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(job.paidOn) ? job.paidOn : null;
   const assigneeId = cleanMember(job.assigneeId);
   const depositOn = typeof job.depositOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(job.depositOn) ? job.depositOn : null;
+  const reviewOn = typeof job.reviewOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(job.reviewOn) ? job.reviewOn : null;
   const sentAt = cleanStamp(job.sentAt);
   const nudgedAt = cleanStamp(job.nudgedAt);
   const run = cleanRun(job.run);
@@ -1093,7 +1102,7 @@ function normalizeJob(job: SavedJob): SavedJob {
   const checklist = cleanChecklist(job.checklist);
   const startedAt = cleanStamp(job.startedAt);
   const transitions = cleanTransitions(job.transitions);
-  const rest: SavedJob = { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt, run, invoiceNo, plan, checklist, startedAt, transitions };
+  const rest: SavedJob = { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, reviewOn, sentAt, nudgedAt, run, invoiceNo, plan, checklist, startedAt, transitions };
   if (!plan) delete rest.plan;
   if (!checklist) delete rest.checklist;
   if (!visit) delete rest.visit;
@@ -1122,6 +1131,11 @@ function cleanStamp(value: unknown): string | null {
 
 function cleanMember(value: unknown): string | null {
   return typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value) ? value : null;
+}
+
+function wholeCents(value: unknown): number | { error: string } {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 10_000_000) return { error: "Enter the final amount." };
+  return value;
 }
 
 function readMessage(value: unknown): { message: BookMessage } | { error: string } {

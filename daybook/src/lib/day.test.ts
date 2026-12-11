@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { planDay, type DayJob } from "./day.ts";
+import { demoShelf } from "./sample.ts";
+import { nothingToday, nextVisitAfter, planDay, todayStops, type DayJob } from "./day.ts";
 
 const today = "2026-12-06";
 
@@ -94,6 +95,52 @@ test("money owed stays on the day until it is paid", () => {
   );
   assert.equal(settled.next, null);
   assert.equal(settled.owedCents, 0);
+});
+
+test("today is the visits on this date, in time order, with a drive from the last stop", () => {
+  const jobs = [
+    job({
+      id: "second",
+      clientName: "Maya Ellis",
+      status: "booked",
+      scheduledOn: today,
+      startsAt: "13:00",
+      town: "Nashville",
+      visit: { spaceIds: ["closet"] },
+    }),
+    job({
+      id: "first",
+      clientName: "Casey Nguyen",
+      status: "booked",
+      scheduledOn: today,
+      startsAt: "09:00",
+      town: "Franklin",
+      notes: "Start with the pantry door.",
+      visit: { spaceIds: ["pantry"] },
+    }),
+    job({ id: "later", clientName: "Ann", status: "booked", scheduledOn: "2026-12-08", startsAt: "09:00", town: "Franklin" }),
+  ];
+  const stops = todayStops(jobs, today);
+  assert.deepEqual(
+    stops.map((stop) => stop.clientName),
+    ["Casey Nguyen", "Maya Ellis"],
+  );
+  assert.equal(stops[0]?.from, "Mount Juliet");
+  assert.equal(stops[0]?.driveMinutes, 28);
+  assert.equal(stops[0]?.rooms[0], "Pantry");
+  assert.equal(stops[0]?.notes, "Start with the pantry door.");
+  assert.match(stops[0]?.mapsUrl ?? "", /Franklin%20TN/);
+  assert.equal(stops[0]?.statusText, "Booked");
+  assert.equal(stops[0]?.nextAction, "On the books");
+  assert.equal(stops[1]?.from, "Franklin");
+  assert.equal(stops[1]?.driveMinutes, 28);
+  const next = nextVisitAfter(jobs, today);
+  assert.equal(next?.clientName, "Ann");
+  assert.equal(nothingToday(next), `Nothing on today. Next visit is Ann on ${next?.when}.`);
+  assert.equal(nothingToday(null), "Nothing on today.");
+
+  const shelf = demoShelf(today);
+  assert.equal(todayStops(shelf.jobs, today).some((stop) => stop.clientName === "Casey Nguyen"), true);
 });
 
 test("once the visit is on the calendar, the next step is a text", () => {

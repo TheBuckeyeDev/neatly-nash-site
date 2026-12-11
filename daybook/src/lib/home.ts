@@ -4,7 +4,7 @@ import type { BookMessage, FeedItem } from "./book";
 import { sourceLabel, type Person } from "./clients";
 import { googleCalendarUrl, spokenDate } from "./connections";
 import { spokenSpan } from "./when";
-import { planDay, type DayAction } from "./day";
+import { planDay, type DayAction, type DayCard } from "./day";
 import { jobFace, personFace, scheduledThisWeek, type JobTransition } from "./jobstate";
 import { invoiceNumber } from "./invoice";
 import { deskPosts, revealPair, type DeskPost } from "./posts";
@@ -91,6 +91,8 @@ export type HomeCommand = {
   later: number;
   /** Estimates out and invoices open: the ball is in the client's court. */
   waiting: HomeRecord[];
+  /** The action queue, other than the featured next visit. */
+  todo: HomeRecord[];
   book: HomeRecord[];
   calendar: { id: string; name: string; when: string; detail: string }[];
   inbox: { id: string; name: string; kind: "text" | "call"; line: string; reply: string; clientId: string }[];
@@ -446,7 +448,25 @@ export function commandCenter(
     ...people,
   ];
 
-  return { next, drafts, due, fresh, week, later, waiting, book, calendar, inbox, history, invoices, financing, estimate, posts, social, review };
+  const todo: HomeRecord[] = plan.waiting.map((card) => ({
+    id: card.id,
+    name: card.clientName,
+    line: card.detail,
+    money: "",
+    place: todoPlace(card),
+    openId: card.id,
+    statusText: card.statusText,
+    nextAction: card.label,
+  }));
+
+  return { next, drafts, due, fresh, week, later, waiting, book, calendar, inbox, history, invoices, financing, estimate, posts, social, review, todo };
+}
+
+function todoPlace(card: DayCard): HomeRecord["place"] {
+  if (card.action === "pay") return "invoice";
+  if (card.action === "calendar" || card.state === "scheduled" || card.state === "in_progress") return "calendar";
+  if (card.state === "lead") return "thread";
+  return "estimate";
 }
 
 function capital(value: string): string {

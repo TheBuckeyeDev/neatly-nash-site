@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { BookMessage, FeedItem } from "../lib/book";
 import { commandCenter, type HomeCommand, type HomeJob, type HomeNext, type HomeRecord } from "../lib/home";
 import type { Person } from "../lib/clients";
@@ -23,6 +24,8 @@ export function HomeScreen({
   onSwitch,
   requests = [],
   onCapture,
+  onQuote,
+  onNew,
   onDraft,
   answer = null,
   onUndo,
@@ -42,6 +45,8 @@ export function HomeScreen({
   onSwitch?: () => void;
   requests?: Request[];
   onCapture?: () => void;
+  onQuote?: () => void;
+  onNew?: (note: string) => void;
   onDraft?: (requestId: string, step: "start" | "text" | "drop" | { tie: string }) => void;
   answer?: Reply | null;
   onUndo?: () => void;
@@ -147,6 +152,15 @@ export function HomeScreen({
       ) : (
         <>
           <div className="band">
+            <Rows title="To do" rows={desk.todo} onOpen={onOpen} empty="Nothing else to do." />
+            <NewPerson onNew={onNew} />
+            {onQuote ? (
+              <button className="primary wide" type="button" onClick={onQuote}>
+                Price a room
+              </button>
+            ) : null}
+          </div>
+          <div className="band">
             <Rows
               title="This week"
               rows={desk.week}
@@ -211,6 +225,34 @@ function Rows({
         </div>
       )}
     </div>
+  );
+}
+
+function NewPerson({ onNew }: { onNew?: (note: string) => void }) {
+  const [writing, setWriting] = useState(false);
+  const [line, setLine] = useState("");
+  if (!onNew) return null;
+  if (!writing) {
+    return (
+      <button className="text-btn" type="button" onClick={() => setWriting(true)}>
+        Someone new
+      </button>
+    );
+  }
+  return (
+    <form
+      className="intake"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onNew(line);
+        setLine("");
+      }}
+    >
+      <input value={line} onChange={(event) => setLine(event.target.value)} aria-label="Someone new" />
+      <button className="primary" type="submit">
+        Read it
+      </button>
+    </form>
   );
 }
 

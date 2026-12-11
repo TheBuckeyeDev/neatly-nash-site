@@ -4,13 +4,14 @@ import type { FeedItem } from "./book.ts";
 import { commandCenter } from "./home.ts";
 import { demoShelf } from "./sample.ts";
 
-test("home is the business, and the next step is still Maya", () => {
+test("home is the business, and today's visit leads", () => {
   const shelf = demoShelf("2026-12-07");
   const desk = commandCenter(shelf.jobs, shelf.clients, "2026-12-07");
   assert.equal(desk.next?.statusText, "Booked");
   assert.equal(desk.next?.nextAction, "On the books");
   assert.equal(desk.next?.line, "On the books");
-  assert.match(desk.next?.why ?? "", /booked for/);
+  assert.match(desk.next?.why ?? "", /Casey Nguyen is booked for/);
+  assert.ok(desk.todo.length > 0);
   assert.equal(desk.week.some((row) => row.name === "Maya Ellis" && row.statusText === "Booked" && row.nextAction === "On the books"), true);
   assert.equal(desk.calendar.some((row) => row.name === "Maya Ellis" && row.when === "Dec 9 · 9 AM–5 PM"), true);
   assert.equal(desk.book.some((row) => row.name === "Maya Ellis" && row.place === "invoice" && row.line.includes("9 AM")), true);
