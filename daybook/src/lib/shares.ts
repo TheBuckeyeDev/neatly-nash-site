@@ -1,3 +1,4 @@
+import { stripShelfSecrets } from "./crew";
 import { sql } from "./db";
 import { mergeShelfJson, validShareCode } from "./share";
 
@@ -7,7 +8,8 @@ export async function readShared(code: string): Promise<string | null> {
   const key = code.trim().toUpperCase();
   if (!validShareCode(key)) return null;
   const rows = await sql<{ shelf: string }>("select shelf from shared_books where code = $1", [key]);
-  return rows[0]?.shelf ?? null;
+  const shelf = rows[0]?.shelf;
+  return shelf ? stripShelfSecrets(shelf) : null;
 }
 
 export async function writeShared(code: string, shelf: string): Promise<{ shelf: string } | { error: string }> {
@@ -21,8 +23,9 @@ export async function writeShared(code: string, shelf: string): Promise<{ shelf:
     return { error: "That book didn't read." };
   }
   if (!parsed || typeof parsed !== "object") return { error: "That book didn't read." };
+  const safe = stripShelfSecrets(shelf);
   const current = await readShared(key);
-  const merged = current ? mergeShelfJson(current, shelf) : shelf;
+  const merged = stripShelfSecrets(current ? mergeShelfJson(current, safe) : safe);
   await sql(
     `insert into shared_books (code, shelf) values ($1, $2)
      on conflict (code) do update set shelf = excluded.shelf, updated_at = now()`,
