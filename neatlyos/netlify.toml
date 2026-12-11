@@ -1,0 +1,24 @@
+# Marketing site for neatlyos.com.
+# In Netlify, set the site's base directory to neatlyos.
+# Do not point this file at the book in daybook/ or the Neatly Nash site at the repo root.
+[build]
+  publish = "."
+  command = "echo neatlyos static site"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
+[[headers]]
+  for = "/fonts/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/img/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"

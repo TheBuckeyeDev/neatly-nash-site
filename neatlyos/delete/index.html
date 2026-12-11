@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Delete my account. Neatly OS</title>
+  <meta name="description" content="Ask to delete a Neatly OS account.">
+  <link rel="canonical" href="https://neatlyos.com/delete/">
+  <meta name="theme-color" content="#FBF7EE">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="stylesheet" href="../css/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="mark" href="/" aria-label="Neatly OS, home">
+        <span class="mark-neatly">neatly</span>
+        <span class="mark-os">os</span>
+      </a>
+      <nav class="nav" aria-label="Page">
+        <a href="/#how">How it works</a>
+        <a href="/#does">What it does</a>
+        <a href="/#pricing">Pricing</a>
+        <a href="/#faq">FAQ</a>
+      </nav>
+      <div class="actions">
+        <a class="login-link" href="/login/">Log in</a>
+        <a class="button button-primary" href="/#download">Get the app</a>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="wrap page-main">
+    <p class="eyebrow">Account</p>
+    <h1>Delete my account</h1>
+    <p class="placeholder">[PLACEHOLDER: delete account] The app has no delete-account screen. This form does not delete anything by itself. When a support email is set, it opens a mail message. Until then it tells you the request cannot be sent.</p>
+    <form class="stack" data-delete-form>
+      <label>Email on the account
+        <input type="email" name="email" autocomplete="email" required>
+      </label>
+      <label>What should be removed
+        <textarea name="note" required>Please delete my account and the book stored with it.</textarea>
+      </label>
+      <button type="submit">Request deletion</button>
+      <p class="form-note" data-form-status role="status"></p>
+    </form>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <a href="/privacy/">Privacy Policy</a>
+      <a href="/terms/">Terms</a>
+      <a href="/support/">Support</a>
+      <a href="/delete/" aria-current="page">Delete my account</a>
+    </div>
+  </footer>
+  <script src="../config.js"></script>
+  <script src="../js/site.js"></script>
+</body>
+</html>
