@@ -56,7 +56,7 @@ test("the client's next step is the open job", () => {
   );
   assert.equal(rows.length, 1);
   assert.equal(rows[0]?.next, "Mark paid");
-  assert.equal(rows[0]?.status, "Done, not paid");
+  assert.equal(rows[0]?.status, "Not invoiced");
   assert.equal(rows[0]?.owedCents, 60000);
   assert.equal(rows[0]?.openCents, 120000);
   assert.equal(rows[0]?.jobs.length, 2);

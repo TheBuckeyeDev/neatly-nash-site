@@ -16,7 +16,7 @@ test("home is the business, and the next step is still Maya", () => {
   assert.equal(desk.book.some((row) => row.name === "Drew Patel"), true);
   assert.equal(desk.inbox.some((row) => row.name === "Sam Reyes" && row.kind === "text" && row.line.includes("Brentwood")), true);
   assert.equal(desk.inbox.some((row) => row.name === "Drew Patel" && row.kind === "call"), true);
-  assert.equal(desk.history.some((row) => row.name === "Avery Quinn" && row.state === "Done"), true);
+  assert.equal(desk.history.some((row) => row.name === "Avery Quinn" && row.state === "Not invoiced"), true);
   assert.equal(desk.history.some((row) => row.name === "Jordan Hale" && row.state === "Estimate out"), true);
   assert.equal(desk.invoices.some((row) => row.name === "Maya Ellis" && row.paid === false), true);
   assert.equal(desk.invoices.some((row) => row.name === "Avery Quinn" && row.paid === true), true);
@@ -26,7 +26,8 @@ test("home is the business, and the next step is still Maya", () => {
   assert.match(desk.estimate?.detail ?? "", /closet/);
   assert.equal(desk.posts.length, 3);
   assert.match(desk.posts[0]?.body ?? "", /Franklin pantry/);
-  assert.match(desk.posts[2]?.body ?? "", /Jordan Hale/);
+  assert.equal(desk.posts[2]?.body, "A Nashville closet is open at $1,050. Half holds the day.");
+  assert.doesNotMatch(desk.posts.map((post) => post.body).join("\n"), /Jordan Hale|Maya Ellis/);
   assert.match(desk.invoices.find((row) => row.name === "Maya Ellis")?.detail ?? "", /SL-/);
   assert.equal(desk.social?.name, "Sam Reyes");
   assert.match(desk.social?.line ?? "", /pantry post/);

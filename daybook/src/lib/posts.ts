@@ -25,9 +25,9 @@ export function deskPosts(facts: {
   when?: string;
   reviewName?: string;
   reviewLine?: string;
-  offerName?: string;
   offerAmount?: string;
   offerRoom?: string;
+  offerTown?: string;
   /** A space has an after photo paired with the one from the walkthrough. */
   reveal?: boolean;
   /** When set, the post carries the photos instead of only saying they are ready. */
@@ -41,10 +41,11 @@ export function deskPosts(facts: {
     ? `A ${town} ${room}.${when ? ` ${when}.` : ""} One day.${named}`
     : `One day in a home. That's the work.${named}`;
   const quote = facts.reviewLine?.trim()
-    ? `"${facts.reviewLine.trim()}" ${facts.reviewName?.trim() || ""}`.trim()
+    ? `"${facts.reviewLine.trim()}"`
     : "A short note from a client helps the next person find the work.";
-  const offer = facts.offerName && facts.offerAmount
-    ? `${facts.offerName}'s ${facts.offerRoom || "room"} is ${facts.offerAmount}. Half holds the day.`
+  const place = facts.offerTown?.trim() || town || "Nashville";
+  const offer = facts.offerAmount
+    ? `A ${place} ${facts.offerRoom || "room"} is open at ${facts.offerAmount}. Half holds the day.`
     : "The price is said in the room, before the work starts.";
   return [
     {

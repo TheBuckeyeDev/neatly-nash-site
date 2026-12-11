@@ -83,6 +83,14 @@ test("two jobs never share a number, and a deleted job's number is never handed 
   const numbers = first.jobs.map((job) => job.invoiceNo);
   assert.deepEqual(numbers, [1001, 1002, undefined]);
   const kept = first.jobs.filter((job) => job.invoiceNo !== 1002);
-  const again = numberInvoices([...kept, { id: "c3333333-3333-4333-8333-333333333301", status: "done", scheduledOn: "2026-12-20" }], first.seq);
-  assert.equal(again.jobs.at(-1)?.invoiceNo, 1003);
+  const again = numberInvoices(
+    [
+      ...kept,
+      { id: "c3333333-3333-4333-8333-333333333301", status: "booked", scheduledOn: "2026-12-20" },
+      { id: "d4444444-4444-4444-8444-444444444401", status: "done", scheduledOn: "2026-12-01" },
+    ],
+    first.seq,
+  );
+  assert.equal(again.jobs.find((job) => job.id.startsWith("c"))?.invoiceNo, 1003);
+  assert.equal(again.jobs.find((job) => job.status === "done")?.invoiceNo, undefined);
 });

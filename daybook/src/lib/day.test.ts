@@ -54,7 +54,15 @@ test("a visit that is today can be marked done, and a finished job leaves the da
   );
   assert.equal(plan.next?.action, "done");
   assert.equal(plan.next?.label, "Mark it done");
-  assert.equal(plan.waiting.length, 0);
+  assert.equal(plan.waiting[0]?.status, "Not invoiced");
+  const invoiced = planDay(
+    [
+      job({ id: "today", clientName: "Sarah", status: "booked", scheduledOn: today, phone: "6155550199" }),
+      job({ id: "old", clientName: "Jo", status: "done", scheduledOn: "2026-12-01", paidOn: "2026-12-01", invoiceNo: 1001 }),
+    ],
+    today,
+  );
+  assert.equal(invoiced.waiting.length, 0);
 });
 
 test("an empty book has nothing to do", () => {

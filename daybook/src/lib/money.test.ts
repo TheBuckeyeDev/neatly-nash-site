@@ -23,15 +23,18 @@ test("the price she quoted leads, with supplies as their own line", () => {
 test("the deposit comes off what's owed", () => {
   const paidHalf = { ...jordan, materialsCents: 0, totalCents: 105000, depositOn: "2026-12-01" };
   assert.equal(owedCents(paidHalf), 52500);
-  assert.equal(owedLine(paidHalf), "Jordan owes $525, deposit $525 in.");
-  assert.equal(owedLine({ ...paidHalf, depositOn: null }), "Jordan owes $1,050.");
+  assert.equal(owedLine(paidHalf), "Jordan owes $525.");
+  assert.equal(owedLine({ ...paidHalf, depositOn: null }), "Jordan owes $525.");
+  assert.equal(owedLine({ ...paidHalf, paidOn: "2026-12-07" }), "Jordan is paid.");
   assert.equal(owedCents({ ...paidHalf, paidOn: "2026-12-07" }), 0);
 });
 
 test("booked, waiting, and due each mean one thing, and the sample book adds up the same everywhere", () => {
   const shelf = demoShelf("2026-12-07");
   const totals = bookTotals(shelf.jobs);
-  assert.equal(totals.line, "$900 booked · $3,750 waiting");
+  assert.equal(totals.line, "$1,800 booked · $3,750 waiting");
+  assert.equal(totals.bookedLabel, "Booked: 3 visits with a date.");
+  assert.equal(totals.bookedCents, 180000);
   const owed = bookTotals([{ ...jordan, status: "done", depositOn: "2026-12-01" }]);
   assert.equal(owed.dueCents, 57000);
   assert.equal(owed.line, "$570 due");

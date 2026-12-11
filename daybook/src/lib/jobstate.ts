@@ -62,6 +62,7 @@ export type StateJob = {
   email?: string;
   /** Set by withNudges: the estimate went out a while ago and nobody answered. */
   nudge?: boolean;
+  invoiceNo?: number | null;
 };
 
 export type StatePerson = { id: string; name: string; phone: string; reached: boolean };
@@ -219,11 +220,12 @@ export function jobFace(job: StateJob, today: string): Face {
     case "estimate_sent":
       return job.nudge ? step("Nudge them", "nudge") : step("Mark deposit paid", "deposit");
     case "accepted":
+      if (!job.scheduledOn) return step("Pick a date", "schedule");
       return step("Mark deposit paid", "deposit");
     case "deposit_paid":
-      return step("Pick a day", "schedule");
+      return step("Pick a date", "schedule");
     case "scheduled":
-      if (!job.scheduledOn) return step("Pick a day", "schedule");
+      if (!job.scheduledOn) return step("Pick a date", "schedule");
       if (job.scheduledOn <= today) return step("Mark it done", "done");
       if (!job.onCalendar) return step("Put it on the calendar", "calendar");
       if (phone) return step("Send a text", "text");
@@ -232,6 +234,11 @@ export function jobFace(job: StateJob, today: string): Face {
     case "in_progress":
       return step("Mark it done", "done");
     case "done":
+      if (!job.invoiceNo) {
+        return job.paidOn
+          ? { ...step("Ask for a review", "review"), statusText: "Not invoiced" }
+          : { ...step("Mark paid", "pay"), statusText: "Not invoiced" };
+      }
       if (!job.paidOn) return { ...step("Mark paid", "pay"), statusText: "Done, not paid" };
       return step("Ask for a review", "review");
     case "review_asked":

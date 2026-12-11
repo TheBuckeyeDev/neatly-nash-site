@@ -236,7 +236,10 @@ export function daysLine(quote: Pick<Quote, "laborDays" | "laborCents">, setting
 
 /** The edit's line from the priced quote, or why to keep it when it's off. */
 export function editLine(quote: Pick<Quote, "lines"> | null, on: boolean): string {
-  if (!on) return `Edit is off. Most jobs start by deciding what goes; it adds at least ${formatDays(DONATE_DAYS)}.`;
+  if (!on) {
+    const least = DONATE_DAYS === 0.25 ? "a quarter day" : formatDays(DONATE_DAYS);
+    return `Edit is off for this job. Add it if the client needs to decide what to keep, which adds at least ${least}.`;
+  }
   return quote?.lines.find((line) => line.label === "Edit")?.detail ?? "Deciding what goes comes first.";
 }
 
