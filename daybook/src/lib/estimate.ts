@@ -49,6 +49,7 @@ export type EstimateJob = {
   scheduledOn: string | null;
   visit?: { service: ServiceId; spaceIds: SpaceId[]; rooms: number; condition: string };
   depositOn?: string | null;
+  paidOn?: string | null;
   sentAt?: string | null;
   nudgedAt?: string | null;
   intakeRange?: DraftRange | null;
@@ -356,7 +357,15 @@ export function daysSinceSent(sentAt: string | null | undefined, today: string):
 
 /** Quotes still out after three days, at the quoted work total. */
 export function staleWaitingCents(
-  jobs: readonly Pick<EstimateJob, "status" | "sentAt" | "totalCents" | "laborCents" | "materialsCents" | "travelCents" | "paidOn">[],
+  jobs: readonly {
+    status: string;
+    sentAt?: string | null;
+    totalCents: number;
+    laborCents?: number;
+    materialsCents?: number;
+    travelCents?: number;
+    paidOn?: string | null;
+  }[],
   today: string,
 ): number {
   let cents = 0;

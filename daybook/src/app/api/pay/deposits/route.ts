@@ -1,5 +1,5 @@
-import { applyDepositsToShelf, clearDepositPaid, listDepositPaid } from "../../../lib/pay-deposit";
-import { json, ownerKey, requireViewer } from "../../../lib/viewer";
+import { applyDepositsToShelf, clearDepositPaid, listDepositPaid } from "../../../../lib/pay-deposit";
+import { json, ownerKey, requireViewer } from "../../../../lib/viewer";
 
 export const dynamic = "force-dynamic";
 

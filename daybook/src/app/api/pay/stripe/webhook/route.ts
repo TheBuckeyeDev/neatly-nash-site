@@ -1,5 +1,5 @@
-import { jobIdFromPayRef, recordDepositPaid } from "../../../../lib/pay-deposit";
-import { json } from "../../../../lib/viewer";
+import { jobIdFromPayRef, recordDepositPaid } from "../../../../../lib/pay-deposit";
+import { json } from "../../../../../lib/viewer";
 
 export const dynamic = "force-dynamic";
 

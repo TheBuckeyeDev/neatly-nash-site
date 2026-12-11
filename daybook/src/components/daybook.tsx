@@ -394,10 +394,10 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
         return;
       }
       book.remember({ kind: "text", name: saved.message.name, line: saved.message.body, clientId: saved.message.clientId });
-      const shelf = book.load();
-      setMessages(shelf.messages);
-      setWaiting(shelf.waiting);
-      setFeed(shelf.feed);
+      const next = book.load();
+      setMessages(next.messages);
+      setWaiting(next.waiting);
+      setFeed(next.feed);
       setBanner(`${saved.message.name} texted. ${saved.message.body}`);
     };
     const first = window.setTimeout(arrive, 1200);
