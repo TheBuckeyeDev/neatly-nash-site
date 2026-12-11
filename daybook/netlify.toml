@@ -1,0 +1,9 @@
+# Neatly OS. Netlify uses this file when the site's base directory is daybook.
+# The netlify.toml at the repo root builds the Neatly Nash marketing site.
+
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
