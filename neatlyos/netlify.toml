@@ -1,6 +1,6 @@
 # Marketing site for neatlyos.com.
 # In Netlify, set the site's base directory to neatlyos.
-# Do not point this file at the book in daybook/ or the Neatly Nash site at the repo root.
+# Do not point this file at daybook/ or the Neatly Nash site at the repo root.
 [build]
   publish = "."
   command = "echo neatlyos static site"

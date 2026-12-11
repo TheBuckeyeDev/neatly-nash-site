@@ -41,12 +41,25 @@
 
   function fillEmail() {
     var email = (cfg.supportEmail || "").trim();
+    if (!email) return;
     document.querySelectorAll("[data-support-email]").forEach(function (node) {
-      if (!email) return;
+      if (node.tagName === "A") {
+        node.href = "mailto:" + email;
+        node.textContent = email;
+        return;
+      }
       var link = document.createElement("a");
       link.href = "mailto:" + email;
       link.textContent = email;
       node.replaceWith(link);
+    });
+  }
+
+  function fillAppLinks() {
+    var live = (cfg.currentAppUrl || "").trim();
+    if (!live) return;
+    document.querySelectorAll("[data-app-link]").forEach(function (node) {
+      node.href = live;
     });
   }
 
@@ -64,32 +77,11 @@
         return;
       }
       if (email && address) {
-        window.location.href = "mailto:" + email + "?subject=" + encodeURIComponent("Tell me when Neatly OS is in the store") + "&body=" + encodeURIComponent(address);
+        window.location.href = "mailto:" + email + "?subject=" + encodeURIComponent("Tell me when Neatly OS is in the App Store") + "&body=" + encodeURIComponent(address);
         status.textContent = "Your mail app should open with this address. Nothing is stored on this site.";
         return;
       }
-      status.textContent = "[PLACEHOLDER: launch list] This page does not store email addresses yet.";
-    });
-  }
-
-  function bindAuth() {
-    var form = document.querySelector("[data-auth-form]");
-    if (!form) return;
-    var title = document.querySelector("[data-auth-title]");
-    function setMode() {
-      if (title) title.textContent = window.location.hash === "#create" ? "Create account" : "Log in";
-    }
-    setMode();
-    window.addEventListener("hashchange", function () {
-      setMode();
-      var status = form.querySelector("[data-form-status]");
-      if (status) status.textContent = "";
-    });
-    form.addEventListener("submit", function (event) {
-      event.preventDefault();
-      var status = form.querySelector("[data-form-status]");
-      var live = (cfg.currentAppUrl || cfg.appUrl || "").trim();
-      status.textContent = "Email and password are not connected. The book that is live today signs in with a username and password kept on the phone. Open it at " + live + ".";
+      status.textContent = "This page does not store email addresses. Use the support address when you want a note at launch.";
     });
   }
 
@@ -100,12 +92,13 @@
       event.preventDefault();
       var status = form.querySelector("[data-form-status]");
       var email = (cfg.supportEmail || "").trim();
+      var who = (form.querySelector("input[name=email]") || {}).value || "";
+      var note = (form.querySelector("textarea[name=note]") || {}).value || "";
       if (!email) {
-        status.textContent = "[PLACEHOLDER: delete account] There is no delete-account flow in the app, and no support address is set on this page.";
+        status.textContent = "No support address is set. On iPhone, delete the app to remove what is stored on that phone. This site does not delete anything by itself.";
         return;
       }
-      var who = (form.querySelector("input[name=email]") || {}).value || "";
-      window.location.href = "mailto:" + email + "?subject=" + encodeURIComponent("Delete my Neatly OS account") + "&body=" + encodeURIComponent("Please delete the account for " + who + ".");
+      window.location.href = "mailto:" + email + "?subject=" + encodeURIComponent("Delete my Neatly OS account") + "&body=" + encodeURIComponent(note + "\n\nAccount email: " + who);
       status.textContent = "Your mail app should open. This site does not delete anything by itself.";
     });
   }
@@ -114,8 +107,8 @@
     fillStores();
     fillPrice();
     fillEmail();
+    fillAppLinks();
     bindNotify();
-    bindAuth();
     bindDelete();
   });
 })();

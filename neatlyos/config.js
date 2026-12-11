@@ -1,27 +1,22 @@
 /* Neatly OS marketing site config.
-   Leave a string empty when the fact is not decided.
-   The page then shows a placeholder instead of a dead link. */
+   Leave a string empty when the fact is not decided. */
 window.NEATLYOS = {
   /* App Store listing. Empty until the app is listed. */
   appStoreUrl: "",
-  /* Google Play listing. Empty until the app is listed. */
-  playStoreUrl: "",
-  /* Where "Log in" and the web app should live. */
+  /* Future home for the app, once that name points at it.
+     Do not link this until it serves the app. */
   appUrl: "https://app.neatlyos.com",
-  /* The book that is actually deployed today. The brief named
-     neatly-os.apps.grok.bot. That address is not the one in use. */
+  /* The app that is live today. */
   currentAppUrl: "https://neatly-os.netlify.app",
-  /* Public support address. Empty until you choose one.
-     The app itself currently names hello@neatlynash.com inside the product. */
-  supportEmail: "",
-  /* Where the "tell me at launch" form should post. Empty means the
-     form does not store the address anywhere. */
+  /* Public support address. Same address the app and neatlynash.com use. */
+  supportEmail: "hello@neatlynash.com",
+  /* Where the launch note should post. Empty means the form opens mail
+     and does not store the address on this site. */
   notifyEndpoint: "",
   pricing: {
-    name: "The book",
-    /* Leave blank to keep [PLACEHOLDER: pricing] on the page. */
-    price: "",
+    name: "Free while we build",
+    price: "Free",
     period: "",
-    note: ""
+    note: "No card needed. This version does not charge."
   }
 };
