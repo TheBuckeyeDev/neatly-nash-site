@@ -74,6 +74,27 @@ export function cleanExpenses(value: unknown): Expense[] {
   return expenses.slice(-80);
 }
 
+/** Income, expenses, and mileage for tax time. */
+export function taxCsv(jobs: readonly LedgerJob[], expenses: readonly Expense[]): string {
+  const rows = ["Kind,Date,Name,Amount"];
+  for (const job of jobs) {
+    if (!job.paidOn || job.totalCents <= 0) continue;
+    rows.push(["Income", job.paidOn, cell(job.clientName), money(job.totalCents)].join(","));
+  }
+  for (const expense of expenses) {
+    rows.push([expense.category === "mileage" ? "Mileage" : "Expense", expense.date, cell(expense.memo), money(expense.cents)].join(","));
+  }
+  return rows.join("\r\n") + "\r\n";
+}
+
+function money(cents: number): string {
+  return (cents / 100).toFixed(2);
+}
+
+function cell(value: string): string {
+  return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+}
+
 export function cleanExpense(value: unknown): Expense | { error: string } {
   if (!value || typeof value !== "object") return { error: "Add what you spent." };
   const body = value as Record<string, unknown>;

@@ -54,14 +54,14 @@ import type { DepositMatch } from "../lib/bank";
 import { PayAccountRow, PayAccountsProvider, PayButton, canAsk, usePayAccounts, type PayAsk } from "./pay";
 import { ToolList, useToolStatus } from "./tools";
 import { LATER_SECTIONS, LEAD_SECTIONS, connectBanner } from "../lib/tools";
-import { depositCents, nudgeText, withNudges } from "../lib/estimate";
+import { bookingTerms, depositCents, nudgeText, withNudges } from "../lib/estimate";
 import { threadComplianceLine } from "../lib/sms";
 import { ProductRunPanel } from "./run";
 import { hashPassword, memberHasLogin, passwordProblem, sealPassword, usernameProblem } from "../lib/auth";
 import { recordSignInTry, signInLimited } from "../lib/signin-limit";
 import { EMPTY } from "../lib/empty";
 import { assignedTo, helperVisits, shortName, visitText, workflow, type CrewMember } from "../lib/crew";
-import type { Expense } from "../lib/ledger";
+import { taxCsv, type Expense } from "../lib/ledger";
 import type { ProductRun } from "../lib/run";
 import { DEMO_SAM } from "../lib/sample";
 import { bookings, pipeline, type PipelineStage } from "../lib/pipeline";
@@ -1962,11 +1962,42 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           ) : null}
           {desk === "hub" ? (
             <BusinessHub
-              booked={jobs.filter((job) => isBooked(job)).length}
+              bookingsLine={(() => {
+                const visits = jobs
+                  .filter((job) => isVisit(job) && job.scheduledOn)
+                  .slice()
+                  .sort((a, b) => (a.scheduledOn ?? "").localeCompare(b.scheduledOn ?? ""));
+                const next = visits[0]?.scheduledOn ? spokenDate(visits[0].scheduledOn) : "none yet";
+                return `${visits.length} booked, next ${next}`;
+              })()}
+              invoicesLine={(() => {
+                const open = jobs.filter((job) => isFinished(job) && !job.paidOn);
+                const cents = open.reduce((sum, job) => sum + job.totalCents, 0);
+                return `${open.length} unpaid, ${formatMoney(cents)}`;
+              })()}
+              textsLine={waiting.length === 1 ? "1 to answer" : `${waiting.length} to answer`}
+              reviewsLine={(() => {
+                const asked = jobs.filter((job) => stateOf(job) === "review_asked" || stateOf(job) === "rebook_offered").length;
+                const ready = jobs.filter((job) => stateOf(job) === "done" && job.paidOn).length;
+                return `${asked} asked, ${ready} not asked`;
+              })()}
+              showTeam={crew.length > 1}
               onOpen={(place) => openTool(place)}
               onBookings={() => setDesk("book")}
               onRates={() => setDesk("rates")}
               onConnections={openConnections}
+              onTax={() => {
+                const shelf = openBook().load();
+                const csv = taxCsv(shelf.jobs, shelf.expenses);
+                const blob = new Blob([csv], { type: "text/csv" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = "tax-time.csv";
+                link.click();
+                URL.revokeObjectURL(url);
+                setBanner("Tax time export downloaded.");
+              }}
               onHome={showHome}
               onBack={goBack}
               onLegal={setLegal}
@@ -3917,20 +3948,30 @@ function reachPerson(
 }
 
 function BusinessHub({
-  booked,
+  bookingsLine,
+  invoicesLine,
+  reviewsLine,
+  textsLine,
+  showTeam,
   onOpen,
   onBookings,
   onRates,
   onConnections,
+  onTax,
   onHome,
   onBack,
   onLegal,
 }: {
-  booked: number;
+  bookingsLine: string;
+  invoicesLine: string;
+  reviewsLine: string;
+  textsLine: string;
+  showTeam: boolean;
   onOpen: (place: "calendar" | "thread" | "invoice" | "reviews" | "posts" | "team" | "ledger") => void;
   onBookings: () => void;
   onRates: () => void;
   onConnections: () => void;
+  onTax: () => void;
   onHome: () => void;
   onBack: () => void;
   onLegal: (kind: "privacy" | "terms") => void;
@@ -3940,63 +3981,87 @@ function BusinessHub({
       <h2>The business</h2>
       <div className="band">
         <h3 className="band-label">Visits</h3>
-        <div className="home-board">
-          <button className="home-tile" type="button" onClick={onBookings}>
-            <h3>Bookings</h3>
-            <p>{booked} booked</p>
-          </button>
-          <button className="home-tile" type="button" onClick={() => onOpen("calendar")}>
-            <h3>Calendar</h3>
-            <p>The month</p>
-          </button>
-        </div>
+        <button className="book-row" type="button" onClick={onBookings}>
+          <span>
+            <strong>Bookings</strong>
+            <em>{bookingsLine}</em>
+          </span>
+        </button>
+        <button className="book-row" type="button" onClick={() => onOpen("calendar")}>
+          <span>
+            <strong>Calendar</strong>
+            <em>The month</em>
+          </span>
+        </button>
       </div>
       <div className="band">
         <h3 className="band-label">Money</h3>
-        <div className="home-board">
-          <button className="home-tile" type="button" onClick={() => onOpen("invoice")}>
-            <h3>Invoices</h3>
-            <p>Open a bill</p>
-          </button>
-          <button className="home-tile" type="button" onClick={() => onOpen("ledger")}>
-            <h3>Books</h3>
-            <p>Money in and out</p>
-          </button>
-        </div>
+        <button className="book-row" type="button" onClick={() => onOpen("invoice")}>
+          <span>
+            <strong>Invoices</strong>
+            <em>{invoicesLine}</em>
+          </span>
+        </button>
+        <button className="book-row" type="button" onClick={() => onOpen("ledger")}>
+          <span>
+            <strong>Books</strong>
+            <em>Money in and out</em>
+          </span>
+        </button>
+        <button className="book-row" type="button" onClick={onTax}>
+          <span>
+            <strong>Tax time export</strong>
+            <em>Income, expenses, mileage</em>
+          </span>
+        </button>
       </div>
       <div className="band">
         <h3 className="band-label">In touch</h3>
-        <div className="home-board">
-          <button className="home-tile" type="button" onClick={() => onOpen("thread")}>
-            <h3>Texts and calls</h3>
-            <p>Stay in {PRODUCT_NAME}</p>
-          </button>
-          <button className="home-tile" type="button" onClick={() => onOpen("posts")}>
-            <h3>Marketing</h3>
-            <p>Post from the book</p>
-          </button>
-          <button className="home-tile" type="button" onClick={() => onOpen("reviews")}>
-            <h3>Reviews</h3>
-            <p>Ask and keep them</p>
-          </button>
-        </div>
+        <button className="book-row" type="button" onClick={() => onOpen("thread")}>
+          <span>
+            <strong>Texts and calls</strong>
+            <em>{textsLine}</em>
+          </span>
+        </button>
+        <button className="book-row" type="button" onClick={() => onOpen("posts")}>
+          <span>
+            <strong>Marketing</strong>
+            <em>Post from the book</em>
+          </span>
+        </button>
+        <button className="book-row" type="button" onClick={() => onOpen("reviews")}>
+          <span>
+            <strong>Reviews</strong>
+            <em>{reviewsLine}</em>
+          </span>
+        </button>
       </div>
       <div className="band">
         <h3 className="band-label">How you work</h3>
-        <div className="home-board">
-          <button className="home-tile" type="button" onClick={() => onOpen("team")}>
-            <h3>Team</h3>
-            <p>Pass the visit</p>
+        <p className="note-line">{showTeam ? "More than one organizer." : "One organizer."}</p>
+      </div>
+      <div className="band">
+        <h3 className="band-label">Settings</h3>
+        {showTeam ? (
+          <button className="book-row" type="button" onClick={() => onOpen("team")}>
+            <span>
+              <strong>Team</strong>
+              <em>Pass the visit</em>
+            </span>
           </button>
-          <button className="home-tile" type="button" onClick={onConnections}>
-            <h3>Connections</h3>
-            <p>Pay, phone, the books</p>
-          </button>
-          <button className="home-tile" type="button" onClick={onRates}>
-            <h3>Rates and settings</h3>
-            <p>Your day rate, materials, towns</p>
-          </button>
-        </div>
+        ) : null}
+        <button className="book-row" type="button" onClick={onConnections}>
+          <span>
+            <strong>Connections</strong>
+            <em>Pay, phone, the books</em>
+          </span>
+        </button>
+        <button className="book-row" type="button" onClick={onRates}>
+          <span>
+            <strong>Rates and settings</strong>
+            <em>Your day rate, materials, towns</em>
+          </span>
+        </button>
         <LegalLinks onPick={onLegal} />
       </div>
     </section>
@@ -4858,6 +4923,9 @@ function RatesPanel({
           />
           Business line registered for A2P texting
         </label>
+        <p className="note-line" style={{ gridColumn: "1 / -1", margin: 0 }}>
+          {bookingTerms(draft)}
+        </p>
         <label>
           Towns with no travel fee
           <textarea value={towns} onChange={(event) => setTowns(event.target.value)} />
