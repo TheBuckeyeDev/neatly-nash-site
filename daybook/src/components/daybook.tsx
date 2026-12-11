@@ -26,6 +26,7 @@ import {
   type Connections,
 } from "../lib/connections";
 import { planDay, type DayAction, type DayCard } from "../lib/day";
+import { jobFace } from "../lib/jobstate";
 import type { HomeNext } from "../lib/home";
 import { InvoiceScreen, MonthScreen, PostsScreen, ReviewsScreen, ThreadScreen } from "./desk";
 import { LedgerScreen } from "./ledger";
@@ -1891,17 +1892,7 @@ function Today({
     ? jobs.length === 0 && clients.length === 0
       ? EMPTY.today
       : "Nothing waiting."
-    : plan.next.action === "call"
-      ? `Call ${plan.next.clientName}.`
-      : plan.next.action === "price"
-        ? `Price a room for ${plan.next.clientName}.`
-        : plan.next.action === "calendar"
-          ? `Put ${plan.next.clientName} on the calendar.`
-          : plan.next.action === "pay"
-            ? owedLine(jobs.find((job) => job.id === plan.next?.id) ?? { clientName: plan.next.clientName, status: "done", totalCents: plan.next.cents })
-            : plan.next.when !== "No date"
-              ? `Next is ${plan.next.clientName}.`
-              : "No day picked yet.";
+    : `${plan.next.statusText}. ${plan.next.label}.`;
 
   function act(job: Job, action: DayAction) {
     const when = job.scheduledOn || dates[job.id] || dayAfter(today);
@@ -2115,7 +2106,8 @@ function DayRow({
       <div>
         <h3>{card.clientName}</h3>
         <p>
-          {card.detail}
+          {card.statusText} · {card.label}
+          {card.detail ? ` · ${card.detail}` : ""}
           {card.when === "No date" ? "" : ` · ${card.when}`}
         </p>
       </div>
@@ -2126,7 +2118,7 @@ function DayRow({
       {card.action === "calendar" && calendarHref ? (
         <div className="day-act one">
           <a className="primary" href={calendarHref} target="_blank" rel="noopener noreferrer" onClick={() => onAct(job, "calendar")}>
-            Put it on the calendar
+            {card.label}
           </a>
         </div>
       ) : card.action === "pay" ? (
@@ -2142,13 +2134,13 @@ function DayRow({
         onEstimate ? (
           <div className="day-act one">
             <button className="primary" type="button" onClick={() => onEstimate(job)}>
-              Send the estimate
+              {card.label}
             </button>
           </div>
         ) : (
           <div className="day-act one">
             <button className="primary" type="button" onClick={() => onAct(job, "book")}>
-              The deposit is in
+              {card.label}
             </button>
           </div>
         )
@@ -2171,7 +2163,7 @@ function DayRow({
             </button>
           )}
           <button className="primary" type="submit">
-            Book {spokenDate(date)}
+            {card.label}
           </button>
         </form>
       ) : card.action ? (
@@ -2205,11 +2197,6 @@ function DayRow({
       ) : null}
       {card.action === "book" && !(addPhone && !job.phone.trim()) ? (
         <div className="day-quiet">
-          {!job.depositOn && onEstimate ? (
-            <button className="text-btn" type="button" onClick={() => onAct(job, "book")}>
-              The deposit is in
-            </button>
-          ) : null}
           {job.phone.trim() ? (
             <button className="text-btn" type="button" onClick={() => onAct(job, "text")}>
               Send a text
@@ -2269,12 +2256,15 @@ function LeadRow({
     <article className={featured ? "day-card day-next" : "day-card"}>
       <div>
         <h3>{person.name}</h3>
-        <p>{card.detail}</p>
+        <p>
+          {card.statusText} · {card.label}
+          {card.detail ? ` · ${card.detail}` : ""}
+        </p>
       </div>
       {card.action === "price" ? (
         <div className="day-act one">
           <button className="primary" type="button" onClick={() => onQuote(person)}>
-            Price a room
+            {card.label}
           </button>
         </div>
       ) : href ? (
@@ -2283,7 +2273,7 @@ function LeadRow({
             Text
           </button>
           <button className="primary" type="button" onClick={() => onReach(person, "call")}>
-            Call them
+            {card.label}
           </button>
         </div>
       ) : (
@@ -3381,15 +3371,6 @@ function QuotePanel({
   );
 }
 
-const STAGE: Record<string, string> = {
-  walkthrough: "Walkthrough",
-  quoted: "Waiting on a yes",
-  booked: "Booked",
-  in_progress: "Working",
-  done: "Done",
-  tune_up: "Tune-up",
-};
-
 function Clients({
   steps,
   clients,
@@ -3543,7 +3524,7 @@ function Clients({
         </div>
         <h2>{open.person.name}</h2>
         <div className="band">
-        <p className="say">{[sourceLabel(open.person.source), open.person.town, open.next].filter(Boolean).join(" · ")}</p>
+        <p className="say">{[sourceLabel(open.person.source), open.person.town, open.statusText, open.next].filter(Boolean).join(" · ")}</p>
         <div className="row-actions">
           {phone ? (
             <button className="secondary" type="button" onClick={() => onReach(open.person, "call")}>
@@ -3633,7 +3614,7 @@ function Clients({
                 <article className="job" key={job.id}>
                   <h3>{job.serviceName}</h3>
                   <p>
-                    {STAGE[job.status] ?? job.status}
+                    {jobFace(job).statusText} · {jobFace(job).nextAction}
                     {job.scheduledOn ? ` · ${spokenDate(job.scheduledOn)}` : ""}
                   </p>
                   <strong>{priceLine(job)}</strong>
@@ -3691,7 +3672,7 @@ function Clients({
           <span>
             <h3>{row.person.name}</h3>
             <p>
-              {[sourceLabel(row.person.source), row.person.town, row.next].filter(Boolean).join(" · ")}
+              {[sourceLabel(row.person.source), row.person.town, row.statusText, row.next].filter(Boolean).join(" · ")}
             </p>
           </span>
           {(() => {
@@ -3985,7 +3966,8 @@ function JobsPanel({
               <span>
                 <h3>{job.clientName}</h3>
                 <p>
-                  {job.serviceName}
+                  {jobFace(job).statusText} · {jobFace(job).nextAction}
+                  {job.serviceName ? ` · ${job.serviceName}` : ""}
                   {job.town ? ` · ${job.town}` : ""}
                   {job.scheduledOn ? ` · ${spokenDate(job.scheduledOn)}` : ""}
                 </p>

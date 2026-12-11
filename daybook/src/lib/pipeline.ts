@@ -1,5 +1,7 @@
 // The book of people, grouped by where the work stands. More than the day on Home.
 
+import { jobFace, personFace } from "./jobstate";
+
 export type PipelinePerson = {
   id: string;
   name: string;
@@ -73,11 +75,6 @@ function stageOf(person: PipelinePerson, job: PipelineJob | null): PipelineStage
 }
 
 function nextOf(person: PipelinePerson, job: PipelineJob | null): string {
-  if (!job) return person.reached ? "Price a room" : "Call them";
-  if (job.status === "lead") return "Price it";
-  if (job.paidOn) return "Past";
-  if (job.status === "done") return "Collect";
-  if (job.status === "booked" || job.status === "in_progress") return "On the books";
-  if (job.status === "quoted" || job.status === "walkthrough") return "Book a day";
-  return "Follow up";
+  if (!job) return personFace(person).nextAction;
+  return jobFace(job).nextAction;
 }

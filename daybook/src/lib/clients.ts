@@ -1,6 +1,7 @@
 // One person, and the work attached to them. The book stays on this phone until it is shared.
 
 import { planDay } from "./day";
+import { jobFace, personFace, type JobFace, type JobTransition } from "./jobstate";
 
 export const LEAD_SOURCES = [
   { id: "text", name: "A text" },
@@ -36,6 +37,8 @@ export type ClientJob = {
   email: string;
   onCalendar?: boolean;
   paidOn?: string | null;
+  depositOn?: string | null;
+  transitions?: JobTransition[] | null;
 };
 
 export type Account = {
@@ -43,6 +46,7 @@ export type Account = {
   jobs: ClientJob[];
   openCents: number;
   owedCents: number;
+  statusText: string;
   next: string;
 };
 
@@ -174,26 +178,18 @@ export function accounts(people: readonly Person[], jobs: readonly ClientJob[], 
       const own = jobs.filter((job) => job.clientId === person.id || (!job.clientId && personKey(job.clientName) === personKey(person.name)));
       const openCents = own.filter((job) => OPEN.has(job.status)).reduce((sum, job) => sum + job.totalCents, 0);
       const owedCents = own.filter((job) => job.status === "done" && !job.paidOn).reduce((sum, job) => sum + job.totalCents, 0);
-      return { person, jobs: own, openCents, owedCents, next: nextLine(person, own, today) };
+      const face = faceFor(person, own, today);
+      return { person, jobs: own, openCents, owedCents, statusText: face.statusText, next: face.nextAction };
     })
     .sort((a, b) => a.person.name.localeCompare(b.person.name));
 }
 
-function nextLine(person: Person, jobs: readonly ClientJob[], today: string): string {
-  if (jobs.length === 0) {
-    if (!person.phone.trim()) return "Add a phone";
-    if (!person.reached) return "Call them";
-    return "Price a room";
-  }
+function faceFor(person: Person, jobs: readonly ClientJob[], today: string): JobFace {
+  if (jobs.length === 0) return personFace(person);
   const plan = planDay(jobs, today);
-  if (!plan.next) return "Finished";
-  if (plan.next.action === "book") return "Pick a day";
-  if (plan.next.action === "calendar") return "Put it on the calendar";
-  if (plan.next.action === "pay") return "Ask them to pay";
-  if (plan.next.action === "text") return "Send a text";
-  if (plan.next.action === "mail") return "Send an email";
-  if (plan.next.action === "done") return "Mark it done";
-  return plan.next.when;
+  const chosen = plan.next?.kind === "job" ? jobs.find((job) => job.id === plan.next?.id) : undefined;
+  const job = chosen ?? jobs.find((item) => !(item.status === "done" && item.paidOn)) ?? jobs[0];
+  return job ? jobFace(job) : personFace(person);
 }
 
 function cleanSource(value: unknown): LeadSource | "" {

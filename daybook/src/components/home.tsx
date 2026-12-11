@@ -105,8 +105,8 @@ export function HomeScreen({
         {answer ? <Answer answer={answer} onUndo={onUndo} /> : null}
         {desk.next ? (
           <article className="home-next">
-            <p className="step-label">Next</p>
-            <p className="say">{desk.next.line}</p>
+            <p className="step-label">Next · {desk.next.statusText}</p>
+            <p className="say">{desk.next.nextAction}</p>
             <p className="note-line">{desk.next.why}</p>
             {desk.next.href ? (
               <a
@@ -203,7 +203,7 @@ function Rows({
                   {row.name}
                   {row.who ? <i className="who-tag">{row.who}</i> : null}
                 </strong>
-                <em>{row.line}</em>
+                <em>{[row.statusText, row.nextAction, row.line].filter(Boolean).join(" · ")}</em>
               </span>
               {row.money ? <b>{row.money}</b> : null}
             </button>

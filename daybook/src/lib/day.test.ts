@@ -19,7 +19,9 @@ function job(patch: Partial<DayJob> & Pick<DayJob, "id" | "clientName" | "status
 test("a quote with no date is the work, and booking is the step", () => {
   const plan = planDay([job({ id: "a", clientName: "Sarah", status: "quoted" })], today);
   assert.equal(plan.next?.clientName, "Sarah");
-  assert.equal(plan.next?.action, "book");
+  assert.equal(plan.next?.action, "text");
+  assert.equal(plan.next?.label, "Nudge them");
+  assert.equal(plan.next?.statusText, "Estimate out");
   assert.equal(plan.next?.when, "No date");
   assert.equal(plan.waiting.length, 0);
 });
@@ -34,8 +36,9 @@ test("the soonest visit leads, and a quote waits behind it", () => {
     today,
   );
   assert.equal(plan.next?.clientName, "Sarah");
-  assert.equal(plan.next?.action, "calendar");
-  assert.equal(plan.next?.label, "Put it on the calendar");
+  assert.equal(plan.next?.action, "text");
+  assert.equal(plan.next?.label, "On the books");
+  assert.equal(plan.next?.statusText, "Booked");
   assert.deepEqual(
     plan.waiting.map((card) => card.clientName),
     ["Maya", "Ann"],
@@ -51,8 +54,10 @@ test("a visit that is today can be marked done, and a finished job leaves the da
     today,
   );
   assert.equal(plan.next?.action, "done");
-  assert.equal(plan.next?.label, "It's done");
-  assert.equal(plan.waiting.length, 0);
+  assert.equal(plan.next?.label, "On the books");
+  assert.equal(plan.next?.statusText, "Booked");
+  assert.equal(plan.waiting[0]?.statusText, "Done");
+  assert.equal(plan.waiting[0]?.label, "Ask for a review");
 });
 
 test("an empty book has nothing to do", () => {
@@ -71,7 +76,8 @@ test("a new lead comes before a quote, and a visit that is not on the calendar s
     today,
     [lead],
   );
-  assert.equal(booked.next?.action, "calendar");
+  assert.equal(booked.next?.action, "text");
+  assert.equal(booked.next?.label, "On the books");
   assert.equal(booked.waiting[0]?.clientName, "Alex");
 });
 

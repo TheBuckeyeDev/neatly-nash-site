@@ -1,6 +1,7 @@
 // What she does with a job today. One next step, not a list of tools.
 
 import { spokenDate } from "./connections";
+import { jobFace, personFace, type JobState } from "./jobstate";
 
 export type DayJob = {
   id: string;
@@ -16,6 +17,7 @@ export type DayJob = {
   onCalendar?: boolean;
   paidOn?: string | null;
   depositOn?: string | null;
+  transitions?: { state: JobState; at: string }[] | null;
   /** Set by withNudges: the estimate went out two days ago and nobody answered. */
   nudge?: boolean;
 };
@@ -40,6 +42,8 @@ export type DayCard = {
   cents: number;
   action: DayAction | null;
   label: string;
+  statusText: string;
+  state: JobState;
 };
 
 const OPEN = new Set(["walkthrough", "quoted"]);
@@ -71,12 +75,12 @@ export function planDay(
     null;
   const rest = active.filter((job) => job.id !== nextJob?.id);
   let next: DayCard | null = nextJob ? toCard(nextJob, today) : null;
-  let waiting = rest.map((job) => toCard(job, today));
+  let waiting = [...rest.map((job) => toCard(job, today)), ...jobs.filter(settled).map((job) => toCard(job, today))];
 
   const fresh = leads.filter((lead) => !lead.reached && lead.phone.trim() !== "" && !hasWork(lead, jobs));
   const toPrice = leads.filter((lead) => (lead.reached || lead.phone.trim() === "") && !hasWork(lead, jobs));
   const leadCards = [...fresh.map(callCard), ...toPrice.map(priceCard)];
-  const hold = next?.action === "done" || next?.action === "pay" || next?.action === "calendar";
+  const hold = next?.state === "scheduled" || next?.state === "in_progress" || next?.action === "done" || next?.action === "pay";
   if (!hold && leadCards[0]) {
     if (next) waiting = [next, ...waiting];
     next = leadCards[0];
@@ -85,11 +89,11 @@ export function planDay(
     waiting = [...leadCards, ...waiting];
   }
 
-  return { next, waiting: waiting.slice(0, 6), owedCents };
+  return { next, waiting, owedCents };
 }
 
 function toCard(job: DayJob, today: string): DayCard {
-  const step = actionFor(job, today);
+  const face = jobFace(job);
   return {
     id: job.id,
     kind: "job",
@@ -97,25 +101,24 @@ function toCard(job: DayJob, today: string): DayCard {
     detail: [job.serviceName, job.town].filter(Boolean).join(" · "),
     when: job.scheduledOn ? spokenDate(job.scheduledOn) : "No date",
     cents: job.totalCents,
-    action: step?.action ?? null,
-    label: step?.label ?? "",
+    action: actionFor(job, today, face.state),
+    label: face.nextAction,
+    statusText: face.statusText,
+    state: face.state,
   };
 }
 
 function callCard(lead: DayLead): DayCard {
-  return {
-    id: lead.id,
-    kind: "lead",
-    clientName: lead.name,
-    detail: [lead.from, lead.town].filter(Boolean).join(" · ") || "New lead",
-    when: "No date",
-    cents: 0,
-    action: "call",
-    label: "Call them",
-  };
+  return leadCard(lead, "call");
 }
 
 function priceCard(lead: DayLead): DayCard {
+  const face = personFace(lead);
+  return leadCard(lead, face.nextAction === "Price a room" ? "price" : "call");
+}
+
+function leadCard(lead: DayLead, action: DayAction): DayCard {
+  const face = personFace(lead);
   return {
     id: lead.id,
     kind: "lead",
@@ -123,21 +126,24 @@ function priceCard(lead: DayLead): DayCard {
     detail: [lead.from, lead.town].filter(Boolean).join(" · ") || "New lead",
     when: "No date",
     cents: 0,
-    action: lead.phone.trim() ? "price" : "call",
-    label: lead.phone.trim() ? "Price a room" : "Add a phone",
+    action,
+    label: face.nextAction,
+    statusText: face.statusText,
+    state: face.state,
   };
 }
 
-function actionFor(job: DayJob, today: string): { action: DayAction; label: string } | null {
-  if (job.status === "lead") return { action: "price", label: "Start the estimate" };
-  if (OPEN.has(job.status) && job.nudge && job.phone.trim()) return { action: "text", label: "Send a nudge" };
-  if (OPEN.has(job.status) && !job.depositOn) return { action: "book", label: "Deposit in" };
-  if (OPEN.has(job.status)) return { action: "book", label: "Book" };
-  if (ON_CALENDAR.has(job.status) && job.scheduledOn && job.scheduledOn <= today) return { action: "done", label: "It's done" };
-  if (ON_CALENDAR.has(job.status) && job.scheduledOn && !job.onCalendar) return { action: "calendar", label: "Put it on the calendar" };
-  if (job.status === "done" && !job.paidOn) return { action: "pay", label: "They paid" };
-  if (job.phone.trim()) return { action: "text", label: "Send a text" };
-  if (job.email.trim()) return { action: "mail", label: "Send an email" };
+function actionFor(job: DayJob, today: string, state: JobState): DayAction | null {
+  if (state === "lead" || state === "estimate_drafted") return "price";
+  if (state === "estimate_sent") return job.phone.trim() ? "text" : job.email.trim() ? "mail" : "text";
+  if (state === "accepted" || state === "deposit_paid") return "book";
+  if (state === "scheduled" && job.scheduledOn && job.scheduledOn <= today) return "done";
+  if (state === "scheduled") return job.phone.trim() ? "text" : "calendar";
+  if (state === "in_progress") return "done";
+  if (state === "done" && !job.paidOn) return "pay";
+  if (state === "review_asked" || state === "rebook_offered") return job.phone.trim() ? "text" : null;
+  if (job.phone.trim()) return "text";
+  if (job.email.trim()) return "mail";
   return null;
 }
 

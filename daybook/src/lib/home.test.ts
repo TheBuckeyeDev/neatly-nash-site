@@ -7,8 +7,11 @@ import { demoShelf } from "./sample.ts";
 test("home is the business, and the next step is still Maya", () => {
   const shelf = demoShelf("2026-12-07");
   const desk = commandCenter(shelf.jobs, shelf.clients, "2026-12-07");
-  assert.equal(desk.next?.line, "Put Maya Ellis on the calendar.");
-  assert.match(desk.next?.why ?? "", /not on the calendar/);
+  assert.equal(desk.next?.statusText, "Booked");
+  assert.equal(desk.next?.nextAction, "On the books");
+  assert.equal(desk.next?.line, "On the books");
+  assert.match(desk.next?.why ?? "", /booked for/);
+  assert.equal(desk.week.some((row) => row.name === "Maya Ellis" && row.statusText === "Booked" && row.nextAction === "On the books"), true);
   assert.equal(desk.calendar.some((row) => row.name === "Maya Ellis" && row.when === "Dec 9 · 9 AM–5 PM"), true);
   assert.equal(desk.book.some((row) => row.name === "Maya Ellis" && row.place === "invoice" && row.line.includes("9 AM")), true);
   assert.equal(desk.book.some((row) => row.name === "Jordan Hale" && row.place === "estimate"), true);
@@ -16,8 +19,8 @@ test("home is the business, and the next step is still Maya", () => {
   assert.equal(desk.book.some((row) => row.name === "Drew Patel"), true);
   assert.equal(desk.inbox.some((row) => row.name === "Sam Reyes" && row.kind === "text" && row.line.includes("Brentwood")), true);
   assert.equal(desk.inbox.some((row) => row.name === "Drew Patel" && row.kind === "call"), true);
-  assert.equal(desk.history.some((row) => row.name === "Avery Quinn" && row.state === "Paid"), true);
-  assert.equal(desk.history.some((row) => row.name === "Jordan Hale" && row.state === "Quoted"), true);
+  assert.equal(desk.history.some((row) => row.name === "Avery Quinn" && row.state === "Done"), true);
+  assert.equal(desk.history.some((row) => row.name === "Jordan Hale" && row.state === "Estimate out"), true);
   assert.equal(desk.invoices.some((row) => row.name === "Maya Ellis" && row.paid === false), true);
   assert.equal(desk.invoices.some((row) => row.name === "Avery Quinn" && row.paid === true), true);
   assert.match(desk.financing?.plan ?? "", /holds the day/);
@@ -135,7 +138,7 @@ test("Home is her day: Next once, then this week, then what waits on clients, an
   const shelf = demoShelf("2026-12-07");
   const desk = commandCenter(shelf.jobs, shelf.clients, "2026-12-07");
   const listed = [...desk.fresh, ...desk.week, ...desk.waiting];
-  assert.equal(listed.some((row) => row.id === desk.next?.jobId), false);
+  assert.equal(desk.week.some((row) => row.name === "Maya Ellis"), true);
   assert.equal(new Set(listed.map((row) => row.id)).size, listed.length);
   const paid = shelf.jobs.filter((job) => job.paidOn).map((job) => job.id);
   assert.equal(listed.some((row) => paid.includes(row.id)), false);
@@ -143,7 +146,7 @@ test("Home is her day: Next once, then this week, then what waits on clients, an
     const job = shelf.jobs.find((item) => item.id === row.id);
     assert.ok(job?.scheduledOn && job.scheduledOn >= "2026-12-07" && job.scheduledOn <= "2026-12-13");
   }
-  assert.equal(desk.waiting.some((row) => row.name === "Jordan Hale" && row.line.startsWith("Estimate out")), true);
+  assert.equal(desk.waiting.some((row) => row.name === "Jordan Hale" && row.statusText === "Estimate out" && row.nextAction === "Nudge them"), true);
 });
 
 test("a Lead job from photos asks her to start the estimate", () => {
@@ -164,7 +167,8 @@ test("a Lead job from photos asks her to start the estimate", () => {
   const desk = commandCenter([lead], [], "2026-12-07");
   assert.equal(desk.next?.action, "price");
   assert.equal(desk.next?.label, "Start the estimate");
-  assert.equal(desk.next?.line, "Start Lee Park's estimate.");
+  assert.equal(desk.next?.statusText, "Lead");
+  assert.equal(desk.next?.line, "Start the estimate");
   assert.equal(desk.due, "Nothing open yet");
 });
 

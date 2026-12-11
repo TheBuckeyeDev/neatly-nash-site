@@ -6,6 +6,7 @@ import type { Expense } from "./ledger";
 import type { Person } from "./clients";
 import type { SavedJob } from "./book";
 import { DEFAULT_SETTINGS, priceQuote, serviceName, type Quote, type QuoteInput, type Settings } from "./pricing";
+import type { JobState, JobTransition } from "./jobstate";
 
 export const DEMO_MAYA = "a1111111-1111-4111-8111-111111111111";
 export const DEMO_MAYA_JOB = "a1111111-1111-4111-8111-111111111101";
@@ -90,6 +91,7 @@ function job(
     startsAt?: string | null;
     endsAt?: string | null;
     assigneeId?: string | null;
+    transitions?: JobTransition[];
   } = {},
 ): SavedJob {
   return {
@@ -117,6 +119,7 @@ function job(
     onCalendar: extra.onCalendar === true,
     paidOn: extra.paidOn ?? null,
     assigneeId: extra.assigneeId ?? null,
+    transitions: extra.transitions,
     visit: {
       service: input.service,
       spaceIds: input.spaceIds,
@@ -231,37 +234,55 @@ export function demoShelf(today: string): DemoShelf {
         startsAt: "09:00",
         endsAt: "17:00",
         assigneeId: CREW_HELPER,
+        transitions: moved("scheduled", today),
       }),
       job(DEMO_JORDAN_JOB, DEMO_JORDAN, "Jordan Hale", "615-555-0188", "Nashville", "quoted", null, jordan, jordanInput, {
         notes: "Estimated from a photo of the closet.",
+        transitions: moved("estimate_sent", today, -4),
       }),
       job(DEMO_AVERY_JOB, DEMO_AVERY, "Avery Quinn", "615-555-0160", "Franklin", "done", finishedOn, avery, averyInput, {
         paidOn: finishedOn,
         onCalendar: true,
         startsAt: "10:00",
         endsAt: "14:00",
+        transitions: moved("done", today, -18),
       }),
       job(DEMO_CASEY_JOB, DEMO_CASEY, "Casey Nguyen", "615-555-0133", "Franklin", "booked", plusDays(today, 9), priced(room("pantry", "typical", "Franklin"), settings), room("pantry", "typical", "Franklin"), {
         onCalendar: true,
         startsAt: "09:00",
         endsAt: "13:00",
         assigneeId: CREW_HELPER,
+        transitions: moved("scheduled", today),
       }),
-      job(DEMO_PRIYA_JOB, DEMO_PRIYA, "Priya Shah", "615-555-0128", "Brentwood", "quoted", null, priced(room("kitchen", "no-system", "Brentwood"), settings), room("kitchen", "no-system", "Brentwood")),
+      job(DEMO_PRIYA_JOB, DEMO_PRIYA, "Priya Shah", "615-555-0128", "Brentwood", "quoted", null, priced(room("kitchen", "no-system", "Brentwood"), settings), room("kitchen", "no-system", "Brentwood"), {
+        transitions: moved("estimate_sent", today, -9),
+      }),
       job(DEMO_HELEN_JOB, DEMO_HELEN, "Helen Brooks", "615-555-0119", "Nashville", "done", plusDays(today, -40), priced(room("closet", "typical", "Nashville"), settings), room("closet", "typical", "Nashville"), {
         paidOn: plusDays(today, -40),
         onCalendar: true,
+        transitions: moved("done", today, -40),
       }),
-      job(DEMO_NOAH_JOB, DEMO_NOAH, "Noah Kim", "615-555-0155", "Franklin", "walkthrough", null, priced(room("office", "typical", "Franklin"), settings), room("office", "typical", "Franklin")),
-      job(DEMO_ROBIN_JOB, DEMO_ROBIN, "Robin Blake", "615-555-0181", "Mount Juliet", "quoted", null, priced(room("garage", "packed", "Mount Juliet"), settings), room("garage", "packed", "Mount Juliet")),
+      job(DEMO_NOAH_JOB, DEMO_NOAH, "Noah Kim", "615-555-0155", "Franklin", "walkthrough", null, priced(room("office", "typical", "Franklin"), settings), room("office", "typical", "Franklin"), {
+        transitions: moved("estimate_drafted", today, -1),
+      }),
+      job(DEMO_ROBIN_JOB, DEMO_ROBIN, "Robin Blake", "615-555-0181", "Mount Juliet", "quoted", null, priced(room("garage", "packed", "Mount Juliet"), settings), room("garage", "packed", "Mount Juliet"), {
+        transitions: moved("estimate_sent", today, -1),
+      }),
       job(DEMO_SASHA_JOB, DEMO_SASHA, "Sasha Ortiz", "615-555-0148", "Nolensville", "booked", plusDays(today, 11), priced(room("playroom", "typical", "Nolensville"), settings), room("playroom", "typical", "Nolensville"), {
         onCalendar: true,
         startsAt: "13:00",
         endsAt: "17:00",
+        transitions: moved("scheduled", today),
       }),
-      job(DEMO_QUINN_JOB, DEMO_QUINN, "Quinn Harper", "615-555-0166", "Lebanon", "quoted", null, priced(room("linen", "typical", "Lebanon"), settings), room("linen", "typical", "Lebanon")),
+      job(DEMO_QUINN_JOB, DEMO_QUINN, "Quinn Harper", "615-555-0166", "Lebanon", "quoted", null, priced(room("linen", "typical", "Lebanon"), settings), room("linen", "typical", "Lebanon"), {
+        transitions: moved("estimate_sent", today, -4),
+      }),
     ],
   };
+}
+
+function moved(state: JobState, today: string, days = 0): JobTransition[] {
+  return [{ state, at: `${plusDays(today, days)}T15:00:00.000Z` }];
 }
 
 function person(id: string, name: string, phone: string, town: string, source: Person["source"], reached: boolean, notes: string): Person {

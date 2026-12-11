@@ -5,12 +5,13 @@ import { sourceLabel, type Person } from "./clients";
 import { googleCalendarUrl, spokenDate } from "./connections";
 import { spokenSpan } from "./when";
 import { planDay, type DayAction } from "./day";
+import { jobFace, personFace, scheduledThisWeek, type JobTransition } from "./jobstate";
 import { invoiceNumber } from "./invoice";
 import { deskPosts, revealPair, type DeskPost } from "./posts";
 import { formatMoney, SPACES } from "./pricing";
 import { latestThreads } from "./thread";
 import { RANGE_LABEL, isOpen, rangePrice, type Request } from "./capture";
-import { bookTotals, owedCents, owedLine, workCents } from "./money";
+import { bookTotals, owedCents, workCents } from "./money";
 
 const WRITTEN = new Set(["instagram", "facebook", "text", "google"]);
 
@@ -33,6 +34,7 @@ export type HomeJob = {
   paidOn?: string | null;
   visit?: { spaceIds: string[] };
   depositOn?: string | null;
+  transitions?: JobTransition[] | null;
   nudge?: boolean;
   invoiceNo?: number | null;
   laborCents?: number;
@@ -47,6 +49,8 @@ export type HomeNext = {
   line: string;
   why: string;
   label: string;
+  statusText: string;
+  nextAction: string;
   action: DayAction;
   jobId: string | null;
   clientId: string | null;
@@ -60,6 +64,8 @@ export type HomeRecord = {
   money: string;
   place: "calendar" | "thread" | "invoice" | "estimate" | "lead";
   openId: string;
+  statusText: string;
+  nextAction: string;
   /** The helper going, when it isn't her. */
   who?: string;
 };
@@ -107,11 +113,7 @@ function firstName(name: string): string {
 }
 
 function stage(job: HomeJob): string {
-  if (job.paidOn) return "Paid";
-  if (job.status === "done") return "Done";
-  if (job.status === "booked" || job.status === "in_progress") return "Booked";
-  if (job.status === "quoted" || job.status === "walkthrough") return "Quoted";
-  return job.status;
+  return jobFace(job).statusText;
 }
 
 function whyFor(action: DayAction, name: string, when: string): string {
@@ -148,31 +150,17 @@ export function commandCenter(
   const nudging = plan.next?.action === "text" && plan.next.label === "Send a nudge";
   const next: HomeNext | null = plan.next
     ? {
-        line: waitsOnDeposit
-          ? `Half holds the day for ${plan.next.clientName}.`
-          : nudging
-            ? `Nudge ${plan.next.clientName} about the estimate.`
-            : plan.next.action === "calendar"
-            ? `Put ${plan.next.clientName} on the calendar.`
-            : plan.next.action === "call"
-              ? `Call ${plan.next.clientName}.`
-              : plan.next.action === "price"
-                ? nextJob?.status === "lead"
-                  ? `Start ${plan.next.clientName}'s estimate.`
-                  : `Price a room for ${plan.next.clientName}.`
-                : plan.next.action === "pay"
-                  ? nextJob
-                    ? owedLine(nextJob)
-                    : `${plan.next.clientName} still owes ${formatMoney(plan.next.cents)}.`
-                  : plan.next.action === "book"
-                    ? `Book a day for ${plan.next.clientName}.`
-                    : plan.next.label || `Next is ${plan.next.clientName}.`,
-        why: (nextJob?.helperName ? `${nextJob.helperName} has this visit. ` : "") + (waitsOnDeposit
+        line: plan.next.label,
+        why: (nextJob?.helperName ? `${nextJob.helperName} has this visit. ` : "") + (plan.next.state === "scheduled"
+          ? `${plan.next.clientName} is booked for ${plan.next.when}.`
+          : waitsOnDeposit
           ? `${plan.next.clientName} has a price. The day waits on the deposit.`
           : nudging
             ? `${plan.next.clientName} hasn't answered the estimate in two days.`
             : whyFor(plan.next.action ?? "book", plan.next.clientName, plan.next.when)),
         label: plan.next.label || "Do this",
+        statusText: plan.next.statusText,
+        nextAction: plan.next.label,
         action: plan.next.action ?? "book",
         jobId: nextJob?.id ?? null,
         clientId: plan.next.kind === "lead" ? plan.next.id : nextJob?.clientId ?? null,
@@ -356,6 +344,7 @@ export function commandCenter(
       const request = requests.find((item) => item.jobId === job.id);
       const photos = request?.imageIds.length ?? 0;
       const from = photos > 0 ? `${photos} ${photos === 1 ? "photo" : "photos"}` : "their words";
+      const face = jobFace(job);
       return {
         id: job.id,
         name: job.clientName,
@@ -363,36 +352,42 @@ export function commandCenter(
         money: request?.draft ? `About ${rangePrice(request.draft)}` : "",
         place: "lead" as const,
         openId: request?.id ?? job.id,
+        statusText: face.statusText,
+        nextAction: face.nextAction,
       };
     });
-  const weekEnd = addDays(today, 6);
-  const booked = jobs
-    .filter((job) => (job.status === "booked" || job.status === "in_progress") && !job.paidOn && job.scheduledOn && job.scheduledOn >= today)
+  const visits = jobs
+    .filter((job) => scheduledThisWeek(job, today) || (job.scheduledOn && job.scheduledOn > today && (job.status === "booked" || job.status === "in_progress") && !job.paidOn))
     .slice()
     .sort((a, b) => `${a.scheduledOn}${a.startsAt ?? ""}`.localeCompare(`${b.scheduledOn}${b.startsAt ?? ""}`));
-  const week: HomeRecord[] = booked
-    .filter((job) => (job.scheduledOn ?? "") <= weekEnd && job.id !== shownId)
-    .map((job) => ({
-      id: job.id,
-      name: job.clientName,
-      line: [visitWhen(job), room(job)].filter(Boolean).join(" · "),
-      money: formatMoney(owedCents(job)),
-      place: "calendar" as const,
-      openId: job.id,
-      who: job.helperName,
-    }));
-  const later = booked.filter((job) => (job.scheduledOn ?? "") > weekEnd).length;
+  const week: HomeRecord[] = visits
+    .filter((job) => scheduledThisWeek(job, today))
+    .map((job) => {
+      const face = jobFace(job);
+      return {
+        id: job.id,
+        name: job.clientName,
+        line: [visitWhen(job), room(job)].filter(Boolean).join(" · "),
+        money: formatMoney(owedCents(job)),
+        place: "calendar" as const,
+        openId: job.id,
+        who: job.helperName,
+        statusText: face.statusText,
+        nextAction: face.nextAction,
+      };
+    });
+  const later = visits.filter((job) => job.scheduledOn && !scheduledThisWeek(job, today)).length;
   const waiting: HomeRecord[] = jobs
-    .filter(
-      (job) =>
-        job.id !== shownId &&
-        !job.paidOn &&
-        (job.status === "quoted" || job.status === "walkthrough" || job.status === "done"),
-    )
+    .filter((job) => {
+      if (job.id === shownId || job.paidOn) return false;
+      const state = jobFace(job).state;
+      return state === "estimate_sent" || state === "estimate_drafted" || state === "done" || state === "accepted";
+    })
     .slice()
     .sort((a, b) => (a.status === "done" ? 0 : 1) - (b.status === "done" ? 0 : 1))
-    .map((job) =>
-      job.status === "done"
+    .map((job) => {
+      const face = jobFace(job);
+      return job.status === "done"
         ? {
             id: job.id,
             name: job.clientName,
@@ -401,39 +396,53 @@ export function commandCenter(
             place: "invoice" as const,
             openId: job.id,
             who: job.helperName,
+            statusText: face.statusText,
+            nextAction: face.nextAction,
           }
         : {
             id: job.id,
             name: job.clientName,
-            line: [job.nudge ? "Estimate out, no answer yet" : "Estimate out", room(job)].filter(Boolean).join(" · "),
+            line: [room(job)].filter(Boolean).join(" · "),
             money: formatMoney(workCents(job)),
             place: "estimate" as const,
             openId: job.id,
-          },
-    );
+            statusText: face.statusText,
+            nextAction: face.nextAction,
+          };
+    });
   const named = new Set(jobs.map((job) => job.clientId).filter((id): id is string => Boolean(id)));
   const people: HomeRecord[] = clients
     .filter((person) => !named.has(person.id) && !jobs.some((job) => job.clientName === person.name))
-    .map((person) => ({
-      id: person.id,
-      name: person.name,
-      line: person.notes.trim() || "New",
-      money: "",
-      place: "thread" as const,
-      openId: person.id,
-    }));
+    .map((person) => {
+      const face = personFace(person);
+      return {
+        id: person.id,
+        name: person.name,
+        line: person.notes.trim() || "New",
+        money: "",
+        place: "thread" as const,
+        openId: person.id,
+        statusText: face.statusText,
+        nextAction: face.nextAction,
+      };
+    });
   const book = [
     ...jobs
       .slice()
       .sort((a, b) => recordRank(a, today) - recordRank(b, today) || (a.scheduledOn ?? "9999").localeCompare(b.scheduledOn ?? "9999"))
-      .map((job) => ({
-        id: job.id,
-        name: job.clientName,
-        line: [stage(job), job.scheduledOn ? visitWhen(job) : room(job) || job.town].filter(Boolean).join(" · "),
-        money: formatMoney(workCents(job)),
-        place: recordPlace(job),
-        openId: recordPlace(job) === "thread" ? job.clientId || job.id : job.id,
-      })),
+      .map((job) => {
+        const face = jobFace(job);
+        return {
+          id: job.id,
+          name: job.clientName,
+          line: [job.scheduledOn ? visitWhen(job) : room(job) || job.town].filter(Boolean).join(" · "),
+          money: formatMoney(workCents(job)),
+          place: recordPlace(job),
+          openId: recordPlace(job) === "thread" ? job.clientId || job.id : job.id,
+          statusText: face.statusText,
+          nextAction: face.nextAction,
+        };
+      }),
     ...people,
   ];
 
@@ -442,12 +451,6 @@ export function commandCenter(
 
 function capital(value: string): string {
   return value ? `${value.charAt(0).toUpperCase()}${value.slice(1)}` : value;
-}
-
-function addDays(day: string, count: number): string {
-  const date = new Date(`${day}T12:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + count);
-  return date.toISOString().slice(0, 10);
 }
 
 function visitWhen(job: HomeJob): string {

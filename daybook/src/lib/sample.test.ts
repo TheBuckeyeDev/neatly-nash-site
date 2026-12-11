@@ -27,9 +27,10 @@ test("a first open already has a next step", () => {
   }));
   const plan = planDay(shelf.jobs, "2026-12-07", leads);
   assert.equal(plan.next?.clientName, "Maya Ellis");
-  assert.equal(plan.next?.action, "calendar");
-  assert.equal(plan.waiting.some((card) => card.clientName === "Sam Reyes" && card.action === "call"), true);
-  assert.equal(plan.waiting.some((card) => card.clientName === "Jordan Hale" && card.action === "book"), true);
+  assert.equal(plan.next?.statusText, "Booked");
+  assert.equal(plan.next?.label, "On the books");
+  assert.equal(plan.waiting.some((card) => card.clientName === "Sam Reyes" && card.action === "call" && card.label === "Call them"), true);
+  assert.equal(plan.waiting.some((card) => card.clientName === "Jordan Hale" && card.label === "Nudge them" && card.statusText === "Estimate out"), true);
 });
 
 test("sample data is planted once and does not replace her book", () => {

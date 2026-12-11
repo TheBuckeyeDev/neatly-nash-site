@@ -24,6 +24,7 @@ import { cleanExpense, cleanExpenses, type Expense } from "./ledger";
 import { billedCents, cleanRun, runFromMaterials, spentCents, type ProductRun } from "./run";
 import { demoCrew, demoExpenses, demoMessages, demoShelf, demoWaiting, looksLikeSample, untouchedDemo, DEMO_SAM } from "./sample";
 import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } from "./records";
+import { appendTransition, cleanTransitions, stateFromRecord, type JobTransition } from "./jobstate";
 import { cleanClock, clocksInOrder } from "./when";
 import { cleanRequests, newRequest, type Request, type RequestStatus } from "./capture";
 import { FIRST_INVOICE, numberInvoices } from "./invoice";
@@ -72,6 +73,8 @@ export type SavedJob = {
   nudgedAt?: string | null;
   run?: ProductRun;
   invoiceNo?: number | null;
+  /** Each time the job moved, newest last. Screens read the latest one. */
+  transitions?: JobTransition[];
 };
 
 export type Visit = {
@@ -541,6 +544,7 @@ export function openBook(memory: Memory = browserMemory()) {
         checklist,
         startedAt,
       };
+      job.transitions = appendTransition(existing.transitions, stateFromRecord(job), new Date().toISOString());
       shelf.jobs[index] = job;
       const linked = upsertPerson(shelf.clients, {
         id: job.clientId,
@@ -1088,12 +1092,14 @@ function normalizeJob(job: SavedJob): SavedJob {
   const plan = cleanPlan(job.plan);
   const checklist = cleanChecklist(job.checklist);
   const startedAt = cleanStamp(job.startedAt);
-  const rest: SavedJob = { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt, run, invoiceNo, plan, checklist, startedAt };
+  const transitions = cleanTransitions(job.transitions);
+  const rest: SavedJob = { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt, run, invoiceNo, plan, checklist, startedAt, transitions };
   if (!plan) delete rest.plan;
   if (!checklist) delete rest.checklist;
   if (!visit) delete rest.visit;
   if (!visit && !clientId) delete rest.clientId;
   if (!run) delete rest.run;
+  if (!transitions) delete rest.transitions;
   return rest;
 }
 
