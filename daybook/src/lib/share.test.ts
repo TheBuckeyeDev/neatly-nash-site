@@ -49,3 +49,33 @@ test("a second phone keeps a job the first phone does not have, and a newer edit
   assert.notEqual(shelfCore(local), shelfCore(mergeShelfJson(local, remote)));
   assert.equal(shelfCore(mergeShelfJson(local, local)), shelfCore(local));
 });
+
+test("a newer shared crew row keeps this phone's password fields", () => {
+  const local = JSON.stringify({
+    savedAt: "2026-12-07T12:00:00.000Z",
+    crew: [
+      {
+        id: "owner",
+        name: "You",
+        role: "owner",
+        username: "krista",
+        passwordSalt: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        passwordHash: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        passcode: "4411",
+      },
+    ],
+    touches: { owner: "2026-12-07T12:00:00.000Z" },
+  });
+  const remote = JSON.stringify({
+    savedAt: "2026-12-07T18:00:00.000Z",
+    crew: [{ id: "owner", name: "Krista", role: "owner", username: "krista" }],
+    touches: { owner: "2026-12-07T18:00:00.000Z" },
+  });
+  const merged = JSON.parse(mergeShelfJson(local, remote)) as {
+    crew: { name: string; passwordSalt?: string; passwordHash?: string; passcode?: string }[];
+  };
+  assert.equal(merged.crew[0]?.name, "Krista");
+  assert.equal(merged.crew[0]?.passwordSalt, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+  assert.equal(merged.crew[0]?.passwordHash, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+  assert.equal(merged.crew[0]?.passcode, "4411");
+});

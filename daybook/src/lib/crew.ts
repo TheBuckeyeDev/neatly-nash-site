@@ -57,6 +57,28 @@ export function defaultCrew(): CrewMember[] {
   ];
 }
 
+/** Drops password hashes, salts, and passcodes from a shelf JSON string. */
+export function stripShelfSecrets(raw: string): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw) as unknown;
+  } catch {
+    return raw;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return raw;
+  const shelf = { ...(parsed as Record<string, unknown>) };
+  if (!Array.isArray(shelf.crew)) return JSON.stringify(shelf);
+  shelf.crew = shelf.crew.map((item) => {
+    if (!item || typeof item !== "object") return item;
+    const member = { ...(item as Record<string, unknown>) };
+    delete member.passwordSalt;
+    delete member.passwordHash;
+    delete member.passcode;
+    return member;
+  });
+  return JSON.stringify(shelf);
+}
+
 /** What a helper needs to do the visit, and nothing about the money or how to reach the client. */
 export type HelperVisit = {
   id: string;

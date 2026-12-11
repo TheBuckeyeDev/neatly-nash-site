@@ -19,7 +19,7 @@ import {
 } from "./pricing";
 import { cleanPeople, ensurePeople, upsertPerson, type Person } from "./clients";
 import { DEFAULT_CONNECTIONS, cleanConnections, connectionProblem, type Connections } from "./connections";
-import { CREW_OWNER, MAX_CREW, cleanCrew, type CrewMember } from "./crew";
+import { CREW_OWNER, MAX_CREW, cleanCrew, stripShelfSecrets, type CrewMember } from "./crew";
 import { cleanExpense, cleanExpenses, type Expense } from "./ledger";
 import { billedCents, cleanRun, runFromMaterials, spentCents, type ProductRun } from "./run";
 import { demoCrew, demoExpenses, demoMessages, demoShelf, demoWaiting, looksLikeSample, untouchedDemo, DEMO_SAM } from "./sample";
@@ -677,8 +677,9 @@ export function openBook(memory: Memory = bookMemory()) {
       write(memory, shelf);
       return { job };
     },
+    /** Share, backup, and server posts carry book data without phone locks. */
     exportJson(): string {
-      return JSON.stringify(read(memory));
+      return stripShelfSecrets(JSON.stringify(read(memory)));
     },
     importJson(raw: string): { jobs: number } | { error: string } {
       let parsed: unknown;

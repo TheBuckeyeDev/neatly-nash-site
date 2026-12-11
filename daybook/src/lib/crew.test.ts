@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEMO_ORGANIZER, hashPassword, memberHasLogin, sealPassword } from "./auth.ts";
+import { hashPassword, memberHasLogin, sealPassword } from "./auth.ts";
 import { openBook } from "./book.ts";
-import { assignedTo, CREW_HELPER, CREW_OWNER, helperVisits, shortName, visitText, workflow } from "./crew.ts";
+import { assignedTo, CREW_HELPER, CREW_OWNER, helperVisits, shortName, stripShelfSecrets, visitText, workflow } from "./crew.ts";
 
 async function seat(username: string, password = "visit-only") {
   return { username, ...(await sealPassword(password)) };
@@ -156,14 +156,14 @@ test("the sample book can get a phone lock, and her own sign-in replaces it", as
   assert.equal(memberHasLogin(owner), false);
   assert.equal(book.ensureDemo("2026-12-08").clients.length, planted.clients.length);
 
-  const login = await sealPassword(DEMO_ORGANIZER.password);
-  const loginSet = book.setOrganizerLogin({ username: DEMO_ORGANIZER.username, ...login });
+  const login = await sealPassword("sample-lock-pass");
+  const loginSet = book.setOrganizerLogin({ username: "organizer", ...login });
   assert.ok(!("error" in loginSet));
-  const hash = await hashPassword(DEMO_ORGANIZER.password, book.saltFor(DEMO_ORGANIZER.username));
-  const signed = book.signInWith(DEMO_ORGANIZER.username, hash);
+  const hash = await hashPassword("sample-lock-pass", book.saltFor("organizer"));
+  const signed = book.signInWith("organizer", hash);
   assert.ok(!("error" in signed));
   assert.equal(signed.signedIn, CREW_OWNER);
-  assert.equal("error" in book.signInWith(DEMO_ORGANIZER.username, "a".repeat(64)), true);
+  assert.equal("error" in book.signInWith("organizer", "a".repeat(64)), true);
 
   const helperSeal = await sealPassword("visit-only");
   const added = book.addHelper({ name: "Jo Park", phone: "615-555-0199", username: "jopark", ...helperSeal });
@@ -189,11 +189,32 @@ test("the sample book can get a phone lock, and her own sign-in replaces it", as
   assert.equal(own.jobs.length, 0);
   assert.equal(own.crew[0]?.username, "krista");
   book.signIn(null);
-  assert.equal("error" in book.signInWith(DEMO_ORGANIZER.username, hash), true);
+  assert.equal("error" in book.signInWith("organizer", hash), true);
   const back = book.signInWith("Krista", hers.passwordHash);
   assert.ok(!("error" in back));
   assert.equal(back.signedIn, CREW_OWNER);
   assert.equal(book.ensureDemo("2026-12-09").crew[0]?.username, "krista");
+});
+
+test("a shared or backed-up shelf drops password salts, hashes, and passcodes", async () => {
+  const book = openBook(memory());
+  const sealed = await sealPassword("tidy-nest-book");
+  book.startOwn({ businessName: "Tidy Nest", dayRateCents: 60000, username: "krista", ...sealed });
+  assert.ok(!("error" in book.setPasscode(CREW_OWNER, "4411")));
+  const raw = book.exportJson();
+  assert.equal(raw.includes(sealed.passwordSalt), false);
+  assert.equal(raw.includes(sealed.passwordHash), false);
+  assert.equal(raw.includes("4411"), false);
+  assert.equal(raw.includes("krista"), true);
+  const stripped = stripShelfSecrets(
+    JSON.stringify({
+      crew: [{ id: CREW_OWNER, name: "You", role: "owner", username: "krista", passwordSalt: sealed.passwordSalt, passwordHash: sealed.passwordHash, passcode: "4411" }],
+    }),
+  );
+  assert.equal(stripped.includes(sealed.passwordSalt), false);
+  assert.equal(stripped.includes(sealed.passwordHash), false);
+  assert.equal(stripped.includes("4411"), false);
+  assert.equal(memberHasLogin(book.load().crew[0]), true);
 });
 
 test("short names keep the first name and an initial", () => {

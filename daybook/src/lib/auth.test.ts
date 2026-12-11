@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { DEMO_ORGANIZER, hashPassword, memberHasLogin, passwordProblem, sealPassword, usernameProblem } from "./auth.ts";
+import { hashPassword, memberHasLogin, passwordProblem, sealPassword, usernameProblem } from "./auth.ts";
 
 test("a username starts with a letter, and a password is at least 8 characters", () => {
   assert.equal(usernameProblem("ab"), "Use at least 3 letters or numbers.");
@@ -20,14 +20,16 @@ test("the stored password is a hash, not the password", async () => {
   assert.equal(memberHasLogin({ username: "krista" }), false);
 });
 
-test("legacy demo hash still checks for tests, and the sign-in screen shows no public password", async () => {
-  assert.equal(await hashPassword(DEMO_ORGANIZER.password, DEMO_ORGANIZER.passwordSalt), DEMO_ORGANIZER.passwordHash);
+test("no shared demo password ships, and the sign-in screen shows Look around only", () => {
+  const auth = readFileSync(new URL("./auth.ts", import.meta.url), "utf8");
   const screen = readFileSync(new URL("../components/daybook.tsx", import.meta.url), "utf8");
   const signIn = screen.slice(screen.indexOf("function SignIn("), screen.indexOf("function ForgotPassword("));
+  assert.doesNotMatch(auth, /DEMO_ORGANIZER/);
+  assert.doesNotMatch(auth, /neatly-os/);
   assert.match(signIn, /Look around/);
   assert.match(signIn, /Forgot password/);
   assert.doesNotMatch(signIn, /Demo organizer/);
   assert.doesNotMatch(signIn, /neatly-os/);
-  assert.doesNotMatch(screen, /DEMO_ORGANIZER\.password/);
+  assert.doesNotMatch(screen, /DEMO_ORGANIZER/);
   assert.doesNotMatch(screen, /Fill and sign in/);
 });

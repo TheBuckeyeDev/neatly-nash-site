@@ -40,6 +40,20 @@ function stamp(shelf: Row, id: string): string {
   return typeof shelf.savedAt === "string" ? shelf.savedAt : "";
 }
 
+/** Keeps this phone's password fields when the other copy left them out. */
+function withLocalLogin(local: unknown, remote: unknown): unknown {
+  if (!remote || typeof remote !== "object") return remote;
+  if (!local || typeof local !== "object") return remote;
+  const left = local as Row;
+  const right = { ...(remote as Row) };
+  if (typeof right.passwordSalt !== "string" && typeof left.passwordSalt === "string") {
+    right.passwordSalt = left.passwordSalt;
+    if (typeof left.passwordHash === "string") right.passwordHash = left.passwordHash;
+  }
+  if (typeof right.passcode !== "string" && typeof left.passcode === "string") right.passcode = left.passcode;
+  return right;
+}
+
 function union(local: Row, remote: Row, key: string): unknown[] {
   const left = Array.isArray(local[key]) ? (local[key] as unknown[]) : [];
   const right = Array.isArray(remote[key]) ? (remote[key] as unknown[]) : [];
@@ -52,7 +66,9 @@ function union(local: Row, remote: Row, key: string): unknown[] {
     const id = idOf(item);
     if (!id) continue;
     const have = map.get(id);
-    if (!have || stamp(remote, id) > stamp(local, id)) map.set(id, item);
+    if (!have || stamp(remote, id) > stamp(local, id)) {
+      map.set(id, key === "crew" ? withLocalLogin(have, item) : item);
+    }
   }
   return [...map.values()];
 }
