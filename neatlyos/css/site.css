@@ -339,6 +339,13 @@ textarea { min-height: 8rem; resize: vertical; }
 .footer-links { display: flex; flex-wrap: wrap; gap: 0.55rem 1.2rem; }
 .site-footer a { color: var(--ink); }
 
+.hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
 .page-main { padding: var(--space) 0 3rem; max-width: 42rem; }
 .form-note { min-height: 1.4rem; }
 

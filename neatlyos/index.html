@@ -11,7 +11,7 @@
   <meta property="og:description" content="The book for home organizers and house cleaners. Quote a job, hold the day, run a crew, and get paid.">
   <meta property="og:url" content="https://neatlyos.com/">
   <meta property="og:image" content="https://neatlyos.com/og.png">
-  <meta property="og:image:alt" content="Neatly OS">
+  <meta property="og:image:alt" content="Neatly OS. You do the work. Neatly OS runs the book.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Neatly OS. Quote, book, and get paid.">
   <meta name="twitter:description" content="The book for home organizers and house cleaners. Quote a job, hold the day, run a crew, and get paid.">
@@ -207,17 +207,18 @@
           <div class="cta-row">
             <a class="button button-primary" href="login/#create">Use it on the web</a>
           </div>
-          <p class="note">On a phone, add it to your home screen. On iPhone: Share, then Add to Home Screen. On Android: the browser menu, then Install app or Add to Home screen.</p>
+          <p class="note">On an iPhone, add it to your home screen. Share, then Add to Home Screen.</p>
         </div>
         <div>
-          <h3>Phone apps</h3>
-          <p>The App Store and Google Play listings are not up yet.</p>
+          <h3>iPhone app</h3>
+          <p>The App Store listing is not up yet.</p>
           <div class="stores">
             <a class="button button-quiet store" data-store="appStoreUrl" data-label="App Store" href="#download">App Store</a>
-            <a class="button button-quiet store" data-store="playStoreUrl" data-label="Google Play" href="#download">Google Play</a>
           </div>
-          <form class="notify" data-notify data-notify-form>
-            <p>Leave your email for a note when the phone apps are ready.</p>
+          <form class="notify" name="notify" method="POST" action="/" data-netlify="true" netlify-honeypot="bot-field" data-notify data-notify-form data-success="You're on the list. We'll email you when the iPhone app is ready.">
+            <input type="hidden" name="form-name" value="notify">
+            <p class="hp"><label>Leave this empty<input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+            <p>Leave your email for a note when the iPhone app is ready.</p>
             <label>Email
               <input type="email" name="email" autocomplete="email" required placeholder="you@email.com">
             </label>
@@ -267,7 +268,7 @@
         </details>
         <details>
           <summary>Where does my client data live?</summary>
-          <p>On the phone, in the book. Photos are not put on a web link. A photo leaves the phone only if you send it to be read, or when you share the book file.</p>
+          <p>On the device, in the book. On the web, that is the browser you opened. Photos are not put on a web link. A photo leaves the device only if you send it to be read, or when you share the book file. A share code keeps a copy so another device can open it.</p>
         </details>
         <details>
           <summary>Do texts send from my number?</summary>
