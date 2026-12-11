@@ -47,9 +47,9 @@
     </form>
     <p><a href="/login/" id="forgot">Forgot password</a></p>
     <p><a href="/login/#create">Create account</a></p>
-    <p class="note">The book that is live today signs in with a username and password kept on the phone, not an email on a server. Open it at <a id="live-app" href="https://neatly-os.netlify.app">neatly-os.netlify.app</a>. The address this site will use once the name is pointed there is <span id="app-url">app.neatlyos.com</span>.</p>
+    <p class="note">The book that is live today signs in with a username and password kept on the device. Open it at <a id="live-app" href="https://app.neatlyos.com">app.neatlyos.com</a>.</p>
     <h2>Install on your phone</h2>
-    <p>From the browser, add Neatly OS to your home screen. On iPhone: Share, then Add to Home Screen. On Android: the browser menu, then Install app or Add to Home screen. That is the fallback while the App Store and Google Play listings are not up.</p>
+    <p>From the browser on an iPhone, add Neatly OS to your home screen. Share, then Add to Home Screen. That is the fallback while the App Store listing is not up.</p>
   </main>
   <footer class="site-footer">
     <div class="wrap">
@@ -76,7 +76,7 @@
         forgot.addEventListener("click", function (event) {
           event.preventDefault();
           var status = document.querySelector("[data-form-status]");
-          if (status) status.textContent = "Password reset is not connected. The live book keeps the password on the phone.";
+          if (status) status.textContent = "Password reset is not on this page. The live book keeps the password on the device.";
         });
       }
     })();

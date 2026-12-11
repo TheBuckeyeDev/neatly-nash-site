@@ -50,25 +50,35 @@
     });
   }
 
+  function postForm(form, fields) {
+    var status = form.querySelector("[data-form-status]");
+    var bot = form.querySelector("input[name=bot-field]");
+    if (bot && bot.value) return;
+    var body = new URLSearchParams();
+    Object.keys(fields).forEach(function (key) {
+      body.set(key, fields[key]);
+    });
+    status.textContent = "Saving.";
+    fetch("/", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: body.toString()
+    }).then(function (res) {
+      if (!res.ok) throw new Error("bad");
+      form.reset();
+      status.textContent = form.getAttribute("data-success");
+    }).catch(function () {
+      status.textContent = "That did not save. Email hello@neatlynash.com.";
+    });
+  }
+
   function bindNotify() {
     var form = document.querySelector("[data-notify-form]");
     if (!form) return;
     form.addEventListener("submit", function (event) {
       event.preventDefault();
-      var status = form.querySelector("[data-form-status]");
       var address = (form.querySelector("input[type=email]") || {}).value || "";
-      var endpoint = (cfg.notifyEndpoint || "").trim();
-      var email = (cfg.supportEmail || "").trim();
-      if (endpoint) {
-        status.textContent = "This form is set to post to " + endpoint + ". That connection is not built on this page yet.";
-        return;
-      }
-      if (email && address) {
-        window.location.href = "mailto:" + email + "?subject=" + encodeURIComponent("Tell me when Neatly OS is in the store") + "&body=" + encodeURIComponent(address);
-        status.textContent = "Your mail app should open with this address. Nothing is stored on this site.";
-        return;
-      }
-      status.textContent = "This page does not store email addresses yet.";
+      postForm(form, { "form-name": "notify", email: address });
     });
   }
 
@@ -89,7 +99,7 @@
       event.preventDefault();
       var status = form.querySelector("[data-form-status]");
       var live = (cfg.currentAppUrl || cfg.appUrl || "").trim();
-      status.textContent = "Email and password are not connected. The book that is live today signs in with a username and password kept on the phone. Open it at " + live + ".";
+      status.textContent = "This page does not sign you in. The book keeps its own username and password on the device. Open it at " + live + ".";
     });
   }
 
@@ -98,15 +108,9 @@
     if (!form) return;
     form.addEventListener("submit", function (event) {
       event.preventDefault();
-      var status = form.querySelector("[data-form-status]");
-      var email = (cfg.supportEmail || "").trim();
-      if (!email) {
-        status.textContent = "There is no delete-account screen in the app, and no support address is set on this page.";
-        return;
-      }
       var who = (form.querySelector("input[name=email]") || {}).value || "";
-      window.location.href = "mailto:" + email + "?subject=" + encodeURIComponent("Delete my Neatly OS account") + "&body=" + encodeURIComponent("Please delete the account for " + who + ".");
-      status.textContent = "Your mail app should open. This site does not delete anything by itself.";
+      var note = (form.querySelector("textarea[name=note]") || {}).value || "";
+      postForm(form, { "form-name": "delete", email: who, note: note });
     });
   }
 

@@ -33,8 +33,10 @@
   <main id="main" class="wrap page-main">
     <p class="eyebrow">Account</p>
     <h1>Delete my account</h1>
-    <p>The app has no delete-account screen. This form opens an email to hello@neatlynash.com. It does not delete anything by itself.</p>
-    <form class="stack" data-delete-form>
+    <p>The book on your device is removed when you delete it there. This form saves a request for a share code, a pay-link key, or an email you left on this site. It does not delete the book on your phone by itself.</p>
+    <form class="stack" name="delete" method="POST" action="/" data-netlify="true" netlify-honeypot="bot-field" data-delete-form data-success="Request saved. We'll reply at the address you gave. The book on your device stays until you delete it there.">
+      <input type="hidden" name="form-name" value="delete">
+      <p class="hp"><label>Leave this empty<input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
       <label>Email on the account
         <input type="email" name="email" autocomplete="email" required>
       </label>
