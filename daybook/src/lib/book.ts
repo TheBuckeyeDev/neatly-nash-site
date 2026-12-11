@@ -27,7 +27,7 @@ import { cleanDate, cleanPerson, cleanPhotoRelease, isJobStatus, parseSettings, 
 import { addTransition, canMove, cleanTransitions, stateFromLegacy, stateName, stateOf, type JobState, type Transition } from "./jobstate";
 import { cleanClock, clocksInOrder } from "./when";
 import { cleanDraft, cleanRequests, newRequest, type DraftRange, type Request, type RequestStatus } from "./capture";
-import { FIRST_INVOICE, numberInvoices } from "./invoice";
+import { FIRST_INVOICE, issueInvoiceNumber, numberInvoices } from "./invoice";
 import { cleanUsername, looksLikeHash, looksLikeSalt, nameFromUsername, usernameProblem, DECOY_SALT } from "./auth";
 import { PRODUCT_NAME } from "./product";
 import { cleanChecklist, type SpaceCheck } from "./install";
@@ -677,6 +677,17 @@ export function openBook(memory: Memory = bookMemory()) {
       write(memory, shelf);
       return { job };
     },
+    /** Numbers a done job when she sends the invoice. Until then it stays not invoiced. */
+    issueInvoice(id: string): { job: SavedJob } | null {
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+      const shelf = read(memory);
+      const existing = shelf.jobs.find((job) => job.id === id);
+      if (!existing) return null;
+      const issued = issueInvoiceNumber(shelf.jobs, shelf.invoiceSeq ?? 0, id);
+      write(memory, { ...shelf, jobs: issued.jobs, invoiceSeq: issued.seq });
+      const job = issued.jobs.find((item) => item.id === id);
+      return job ? { job } : null;
+    },
     /** Share, backup, and server posts carry book data without phone locks. */
     exportJson(): string {
       return stripShelfSecrets(JSON.stringify(read(memory)));
@@ -848,18 +859,24 @@ export function openBook(memory: Memory = bookMemory()) {
       if (shelf.crew.length >= MAX_CREW) return { error: `The book holds ${MAX_CREW} people.` };
       const same = shelf.crew.find((member) => member.name.toLowerCase() === name.toLowerCase());
       if (same) return { error: `${same.name} is already on the crew.` };
-      const login = readLogin(value);
-      if ("error" in login) return { error: login.message };
-      if (shelf.crew.some((member) => member.username === login.username)) return { error: "That username is already on the crew." };
+      const wantsLogin =
+        (typeof value.username === "string" && value.username.trim() !== "") ||
+        typeof value.passwordSalt === "string" ||
+        typeof value.passwordHash === "string";
+      const login = wantsLogin ? readLogin(value) : null;
+      if (login && "error" in login) return { error: login.message };
+      if (login && "username" in login && shelf.crew.some((member) => member.username === login.username)) {
+        return { error: "That username is already on the crew." };
+      }
       const code = typeof value.code === "string" ? value.code.trim() : "";
       if (code !== "" && !/^\d{4}$/.test(code)) return { error: "Use 4 numbers for the code." };
       const member: CrewMember = {
         id: crypto.randomUUID(),
         name,
         role: "helper",
-        username: login.username,
-        passwordSalt: login.passwordSalt,
-        passwordHash: login.passwordHash,
+        ...(login && "username" in login
+          ? { username: login.username, passwordSalt: login.passwordSalt, passwordHash: login.passwordHash }
+          : {}),
         ...(phone ? { phone } : {}),
         ...(code ? { passcode: code } : {}),
       };
@@ -940,7 +957,7 @@ function moveState(
   if (asked !== null) {
     const to = stateFromLegacy({ ...existing, ...facts, status: asked });
     if (!canMove(from, to)) return { error: `${stateName(from)} can't go straight to ${stateName(to).toLowerCase()}.` };
-    if (to === "scheduled" && !facts.scheduledOn) return { error: "Pick a day first." };
+    if (to === "scheduled" && !facts.scheduledOn) return { error: "Pick a date first." };
     return { state: to, transitions: to === from ? log : addTransition(log, to, at) };
   }
   let state = from;

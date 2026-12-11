@@ -2,6 +2,7 @@
 
 import type { BookMessage, FeedItem } from "../lib/book";
 import { commandCenter, type HomeCommand, type HomeJob, type HomeNext, type HomeRecord } from "../lib/home";
+import { stateOf } from "../lib/jobstate";
 import type { Person } from "../lib/clients";
 import type { Request } from "../lib/capture";
 import { EMPTY } from "../lib/empty";
@@ -53,8 +54,8 @@ export function HomeScreen({
       <div className="back-row">
         <h2>Home</h2>
         {who ? (
-          <button className="text-btn" type="button" onClick={onSwitch} aria-label={`Signed in as ${who}. Switch`}>
-            Switch
+          <button className="text-btn" type="button" onClick={onSwitch} aria-label={`Signed in as ${who}. Change who is signed in`}>
+            Change who is signed in
           </button>
         ) : null}
       </div>
@@ -106,6 +107,17 @@ export function HomeScreen({
 
       <div className="band">
         {answer ? <Answer answer={answer} onUndo={onUndo} /> : null}
+        {jobs
+          .filter((job) => stateOf(job) === "accepted" && !job.scheduledOn && job.id !== desk.next?.jobId)
+          .slice(0, 1)
+          .map((job) => (
+            <p className="note-line" key={job.id}>
+              {job.clientName} said yes.{" "}
+              <button className="text-btn" type="button" onClick={() => onNext({ line: "", why: "", label: "Pick a date", action: "schedule", jobId: job.id, clientId: job.clientId ?? null, href: null })}>
+                Pick a date
+              </button>
+            </p>
+          ))}
         {desk.next ? (
           <article className="home-next">
             <p className="step-label">Next</p>
@@ -147,36 +159,13 @@ export function HomeScreen({
             </button>
           </div>
         ) : null
-      ) : (
-        <>
-          <div className="band">
-            <Rows
-              title="This week"
-              rows={desk.week}
-              onOpen={onOpen}
-              empty={EMPTY.week}
-            />
-            {desk.later > 0 ? (
-              <button className="text-btn" type="button" onClick={() => onOpen("calendar")}>
-                {desk.later} more booked after this week
-              </button>
-            ) : null}
-          </div>
-          <div className="band">
-            <Rows
-              title="Waiting on them"
-              rows={desk.waiting}
-              onOpen={onOpen}
-              empty={EMPTY.waiting}
-            />
-            {waiting > 0 ? (
-              <button className="text-btn" type="button" onClick={onCheck}>
-                {waiting === 1 ? "1 new text" : `${waiting} new texts`}
-              </button>
-            ) : null}
-          </div>
-        </>
-      )}
+      ) : waiting > 0 ? (
+        <div className="band">
+          <button className="text-btn" type="button" onClick={onCheck}>
+            {waiting === 1 ? "1 new text" : `${waiting} new texts`}
+          </button>
+        </div>
+      ) : null}
     </section>
   );
 }

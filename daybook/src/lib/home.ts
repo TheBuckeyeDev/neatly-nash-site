@@ -125,7 +125,7 @@ export function lineFor(action: DayAction, name: string, lead: boolean, label: s
   if (action === "send") return `Send ${name} the estimate.`;
   if (action === "nudge") return `Nudge ${name} about the estimate.`;
   if (action === "deposit") return `Half holds the day for ${name}.`;
-  if (action === "schedule") return `Pick a day for ${name}.`;
+  if (action === "schedule") return `Pick a date for ${name}.`;
   if (action === "done") return `Finish ${name}'s visit.`;
   if (action === "review") return `Ask ${name} for a review.`;
   if (action === "rebook") return `Offer ${name} a Reset.`;
@@ -138,7 +138,7 @@ function whyFor(action: DayAction, name: string, when: string): string {
   if (action === "send") return `${name} has a price that hasn't gone out.`;
   if (action === "nudge") return `${name} hasn't answered the estimate.`;
   if (action === "deposit") return `${name} has a price. The day waits on the deposit.`;
-  if (action === "schedule") return `${name}'s deposit is in. No day yet.`;
+  if (action === "schedule") return `${name} said yes. No date yet.`;
   if (action === "pay") return `${name} is finished and the invoice is still open.`;
   if (action === "done") return `${name}'s visit is ${when === "No date" ? "today" : when}.`;
   if (action === "price") return `${name} is waiting for a price.`;
@@ -193,6 +193,12 @@ export function commandCenter(
             : null,
       }
     : null;
+  if (next && next.action === "calendar" && nextJob?.helperName && nextJob.scheduledOn) {
+    const helper = nextJob.helperName.split(/\s+/)[0] || nextJob.helperName;
+    next.line = `${nextJob.clientName} is booked for ${spokenDate(nextJob.scheduledOn)} with ${helper}. Add it to the calendar so ${helper} sees it.`;
+    next.why = "The visit is not on the calendar yet.";
+    next.label = "Add to calendar";
+  }
 
   const drafts: HomeDraft[] = requests
     .filter((request) => isOpen(request) && !jobs.some((job) => job.id === request.jobId) && (request.draft || !request.clientId))
@@ -344,9 +350,9 @@ export function commandCenter(
     when: visit?.scheduledOn ? spokenDate(visit.scheduledOn) : "",
     reviewName: review?.name ?? "",
     reviewLine: review?.line ?? "",
-    offerName: financing?.name ?? "",
-    offerAmount: financing?.amount ?? "",
+    offerAmount: quoted ? formatMoney(workCents(quoted)) : "",
     offerRoom: quoted ? room(quoted).toLowerCase() : "",
+    offerTown: quoted?.town ?? "",
     reveal: jobs.some((job) => job.checklist?.some((row) => row.afterId)),
     photos: revealPair(jobs, requests),
   });

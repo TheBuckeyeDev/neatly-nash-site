@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { MAX_CREW, workflow, type CrewMember } from "../lib/crew";
+import { assignedTo, MAX_CREW, workflow, type CrewMember } from "../lib/crew";
+import { textOnPhone } from "../lib/handoff";
+import { PRODUCT_NAME } from "../lib/product";
 import { EMPTY } from "../lib/empty";
 import { bookTotals, workCents } from "../lib/money";
 import { formatMoney } from "../lib/pricing";
@@ -37,7 +39,7 @@ export function TeamScreen({
   passText: (jobId: string, memberId: string) => { href: string | null; body: string };
   onAssign: (jobId: string, memberId: string) => void;
   onUndo: () => void;
-  onAdd: (name: string, phone: string, username: string, password: string) => Promise<string | null>;
+  onAdd: (name: string, phone: string) => Promise<string | null>;
   onCopy: (line: string) => void;
   onBack: () => void;
   onHome: () => void;
@@ -45,27 +47,37 @@ export function TeamScreen({
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
   const [problem, setProblem] = useState("");
+  const totals = bookTotals(jobs, crew, (job) => assignedTo(job, crew));
   const board = workflow(
     jobs.map((job) => ({ ...job, totalCents: workCents(job) })),
     crew,
   );
-  const owner = board.people.find((person) => person.role === "owner") ?? board.people[0];
-  const helpers = board.people.filter((person) => person.role === "helper");
+  const people = board.people.map((person) => {
+    const open = totals.people.find((row) => row.id === person.id);
+    return open ? { ...person, open: open.open, cents: open.cents } : person;
+  });
+  const owner = people.find((person) => person.role === "owner") ?? people[0];
+  const helpers = people.filter((person) => person.role === "helper");
   const stages = board.stages.filter((stage) => stage.rows.length > 0 && stage.id === "booked");
 
   async function add() {
-    const error = await onAdd(name, phone, username, password);
+    const error = await onAdd(name, phone);
     if (error) {
       setProblem(error);
       return;
     }
+    const first = name.trim().split(/\s+/)[0] || "there";
+    const link = typeof window !== "undefined" ? window.location.origin : "";
+    const invite = `Hi ${first}, you're invited to ${PRODUCT_NAME}. Open ${link} and make your own login.`;
+    const sms = textOnPhone(phone, invite);
+    const phoneDevice = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    if (phoneDevice && sms) window.location.href = sms;
+    else if (typeof navigator !== "undefined" && navigator.clipboard) {
+      await navigator.clipboard.writeText(`${invite}\n${phone.trim()}`);
+    }
     setName("");
     setPhone("");
-    setUsername("");
-    setPassword("");
     setProblem("");
     setAdding(false);
   }
@@ -81,9 +93,11 @@ export function TeamScreen({
         </button>
       </div>
       <h2>The crew</h2>
-      <p className="say">{bookTotals(jobs).line}.</p>
+      <p className="say">{totals.line}.</p>
+      <p className="note-line">{totals.bookedLabel}</p>
+      <p className="note-line">{totals.waitingLabel}</p>
       <div className="home-board">
-        {board.people.map((person) => (
+        {people.map((person) => (
           <article key={person.id}>
             <h3>{person.name}</h3>
             <p>
@@ -106,27 +120,19 @@ export function TeamScreen({
             <span>Their name</span>
             <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" autoFocus />
           </label>
-          <label className={`field${problem.includes("phone") ? " bad" : ""}`}>
-            <span>Their cell, for visit texts</span>
-            <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" autoComplete="off" />
-          </label>
-          <label className={`field${problem.includes("username") || problem.includes("letter") ? " bad" : ""}`}>
-            <span>Their username</span>
-            <input value={username} onChange={(event) => setUsername(event.target.value)} autoCapitalize="none" autoComplete="off" aria-label="Their username" />
-          </label>
-          <label className={`field${problem.includes("password") || problem.includes("characters") ? " bad" : ""}`}>
-            <span>Their password</span>
-            <input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete="new-password" aria-label="Their password" />
+          <label className={`field${problem.includes("phone") || problem.includes("number") ? " bad" : ""}`}>
+            <span>Their cell</span>
+            <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" autoComplete="off" aria-label="Their cell" />
           </label>
           {problem ? (
             <p className="field-error" role="alert">
               {problem}
             </p>
           ) : null}
-          <p className="note-line">They sign in with these and see only the visit you pass, never the prices.</p>
+          <p className="note-line">This texts them a link to make their own login. They see only the visit you assign, never the prices.</p>
           <div className="gate-choices">
             <button className="primary" type="submit">
-              Add to the crew
+              Send an invite
             </button>
             <button className="text-btn" type="button" onClick={() => setAdding(false)}>
               Cancel
@@ -148,8 +154,8 @@ export function TeamScreen({
           <div key={stage.id}>
             <p className="step-label">Booked visits</p>
             {stage.rows.map((row) => {
-              const who = board.people.find((person) => person.id === row.assigneeId);
-              const others = board.people.filter((person) => person.id !== row.assigneeId && (person.role === "helper" || person.id === owner?.id));
+              const who = people.find((person) => person.id === row.assigneeId);
+              const others = people.filter((person) => person.id !== row.assigneeId && (person.role === "helper" || person.id === owner?.id));
               const justPassed = passed?.jobId === row.id;
               const text = justPassed && passed ? passText(row.id, passed.memberId) : null;
               const to = who?.name.split(" ")[0] ?? "them";
@@ -184,7 +190,7 @@ export function TeamScreen({
                   ) : (
                     others.map((other) => (
                       <button className="secondary" type="button" key={other.id} onClick={() => onAssign(row.id, other.id)}>
-                        {other.id === owner?.id ? "Take it back" : `Pass to ${other.name.split(" ")[0]}`}
+                        {other.id === owner?.id ? "Reassign to me" : `Assign to ${other.name.split(" ")[0]}`}
                       </button>
                     ))
                   )}

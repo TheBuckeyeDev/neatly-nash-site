@@ -163,7 +163,8 @@ export function draftRange(
 /**
  * A low-to-high band for each space, from the same pricing as the estimate.
  * The low end is this fullness, the high end is one step fuller, because a room hides things.
- * The most likely number is the one she says out loud.
+ * A single price is shown alone. When the band is real, most likely is the estimate,
+ * or the midpoint when that estimate would land on the top of the range.
  */
 export function spaceRanges(
   visit: { service: string; spaceIds: readonly string[]; rooms: number; condition: string; donate?: boolean; colorOrder?: boolean; organizers?: number },
@@ -205,9 +206,17 @@ export function spaceRanges(
     if (!low.ok || !high.ok || !likely.ok) continue;
     const bottom = Math.min(low.quote.laborCents, high.quote.laborCents);
     const top = Math.max(low.quote.laborCents, high.quote.laborCents);
-    const band = bottom === top ? formatMoney(likely.quote.laborCents) : `${formatMoney(bottom)} to ${formatMoney(top)}`;
     const supplies = likely.quote.materialsCents > 0 ? `, plus about ${formatMoney(likely.quote.materialsCents)} supplies` : "";
-    lines.push(`${capitalRange(slice.name)}: ${band}, most likely ${formatMoney(likely.quote.laborCents)}${supplies}.`);
+    if (bottom === top) {
+      lines.push(`${capitalRange(slice.name)}: ${formatMoney(bottom)}${supplies}.`);
+      continue;
+    }
+    let spoken = likely.quote.laborCents;
+    if (spoken >= top) {
+      spoken = Math.round((bottom + top) / 2);
+      if (spoken >= top) spoken = bottom;
+    }
+    lines.push(`${capitalRange(slice.name)}: ${formatMoney(bottom)} to ${formatMoney(top)}, most likely ${formatMoney(spoken)}${supplies}.`);
   }
   return lines;
 }

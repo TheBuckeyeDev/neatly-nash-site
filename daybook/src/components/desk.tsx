@@ -1,6 +1,7 @@
 "use client";
 
 import { isFinished, isVisit, stateOf } from "../lib/jobstate";
+import type { Totals } from "../lib/money";
 import { useState } from "react";
 import { invoiceDocument, type InvoiceJob } from "../lib/invoice";
 import { monthOf } from "../lib/month";
@@ -22,9 +23,11 @@ export function MonthScreen({
   onHome,
   onBack,
   onBook,
+  totals,
 }: {
   today: string;
-  jobs: { id: string; clientName: string; scheduledOn: string | null; startsAt?: string | null; endsAt?: string | null; status: string; town: string; serviceName: string }[];
+  jobs: { id: string; clientName: string; scheduledOn: string | null; startsAt?: string | null; endsAt?: string | null; status: string; town: string; serviceName: string; totalCents?: number; laborCents?: number; materialsCents?: number; travelCents?: number; paidOn?: string | null; depositOn?: string | null }[];
+  totals: Totals;
   onHome: () => void;
   onBack: () => void;
   onBook: (jobId: string, date: string, startsAt: string, endsAt: string) => void;
@@ -38,7 +41,8 @@ export function MonthScreen({
   const nextVisit = jobs.find((job) => isVisit(job) && (job.scheduledOn ?? "") >= today);
   const [selected, setSelected] = useState(nextVisit?.scheduledOn || today);
   const visiting = jobs.filter((job) => job.scheduledOn === selected && (isVisit(job) || isFinished(job)));
-  const waiting = jobs.filter((job) => stateOf(job) === "deposit_paid" && !job.scheduledOn);
+  const waiting = jobs.filter((job) => (stateOf(job) === "deposit_paid" || stateOf(job) === "accepted") && !job.scheduledOn);
+  const picture = totals;
   return (
     <section className="today">
       <div className="back-row">
@@ -50,6 +54,9 @@ export function MonthScreen({
         </button>
       </div>
       <h2>{month.title}</h2>
+      <p className="say">{picture.line}</p>
+      <p className="note-line">{picture.bookedLabel}</p>
+      <p className="note-line">{picture.waitingLabel}</p>
       <div className="month-grid" role="grid" aria-label={month.title}>
         {WEEKDAYS.map((label, index) => (
           <span className="month-dow" key={`${label}-${index}`}>
@@ -197,9 +204,12 @@ export function ThreadScreen({
         className="intake"
         onSubmit={(event) => {
           event.preventDefault();
-          if (draft.trim() === "") return;
+          const words = draft.trim().split(/\s+/).filter(Boolean);
+          if (words.length < 3) return;
           const body = draft.trim();
           onSend(person.id, body);
+          const phoneDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+          if (!phoneDevice) return;
           const link = textOnPhone(person.phone, body);
           if (link) window.location.href = link;
         }}
@@ -211,10 +221,25 @@ export function ThreadScreen({
           aria-label="Write a text"
           rows={draft.length > 60 ? 4 : 2}
         />
-        <button className="primary" type="submit">
+        <button className="primary" type="submit" disabled={draft.trim().split(/\s+/).filter(Boolean).length < 3}>
           Send
         </button>
       </form>
+      {/Android|iPhone|iPad|iPod/i.test(typeof navigator === "undefined" ? "" : navigator.userAgent) ? null : (
+        <div className="row-actions">
+          <button
+            className="secondary"
+            type="button"
+            onClick={() => {
+              if (draft.trim() === "") return;
+              void navigator.clipboard?.writeText(draft.trim());
+            }}
+          >
+            Copy message
+          </button>
+          {person.phone.trim() ? <p className="note-line">{person.phone}</p> : null}
+        </div>
+      )}
       <p className="send-state" role="status">
         {draft.trim() ? (
           <span className="ready">Ready to send. Read it over, then tap Send.</span>
@@ -467,9 +492,10 @@ export function ReviewsScreen({
           setLine("");
         }}
       >
+        <p className="step-label">Enter a review you already have</p>
         <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Name" aria-label="Review name" />
         <input value={line} onChange={(event) => setLine(event.target.value)} placeholder="What they said" aria-label="What they said" />
-        <button className="primary" type="submit">
+        <button className="secondary" type="submit">
           Save the review
         </button>
       </form>
@@ -499,7 +525,9 @@ export function PostsScreen({
   photoUrl?: (id: string) => string | null;
 }) {
   const [sheet, setSheet] = useState<DeskPost | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
   const lookup = photoUrl ?? (() => null);
+  const where = [instagram ? "Instagram" : "", facebook ? "Facebook" : ""].filter(Boolean);
   async function publish(post: DeskPost) {
     onPost(post.title);
     const share = navigator.share?.bind(navigator);
@@ -542,12 +570,27 @@ export function PostsScreen({
             ) : null}
             {live ? <p className="note-line">Posted.</p> : null}
             <div className="row-actions">
-              <button className="primary" type="button" onClick={() => void publish(post)}>
-                {live ? "Share it" : "Post it"}
-              </button>
-              <button className="text-btn" type="button" onClick={() => onCopy(post.body)}>
-                Copy
-              </button>
+              {where.length === 0 ? (
+                <button className="primary" type="button" onClick={() => onCopy(post.body)}>
+                  Copy
+                </button>
+              ) : preview === post.title ? (
+                <>
+                  <p className="note-line">This will post to {where.join(" and ")}.</p>
+                  <button className="primary" type="button" onClick={() => void publish(post)}>
+                    {live ? "Share it" : "Post it"}
+                  </button>
+                </>
+              ) : (
+                <button className="primary" type="button" onClick={() => setPreview(post.title)}>
+                  Preview
+                </button>
+              )}
+              {where.length > 0 ? (
+                <button className="text-btn" type="button" onClick={() => onCopy(post.body)}>
+                  Copy
+                </button>
+              ) : null}
             </div>
             {sheet?.title === post.title ? (
               <div className="publish-sheet row-actions">

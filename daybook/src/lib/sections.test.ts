@@ -92,7 +92,7 @@ test("Today, Clients, and Business use the same section break", () => {
 
   const business = between(screen, "function BusinessHub", "function JobsPanel");
   assert.match(business, /className="today banded"/);
-  ownBands(business, ["Visits", "Money", "In touch", "How you work", "Settings"]);
+  ownBands(business, ["Visits", "Money", "In touch", "Team size", "Settings"]);
   const howYouWork = business.slice(business.indexOf("Settings"));
   assert.match(howYouWork, /onClick=\{onConnections\}[\s\S]*<strong>Connections<\/strong>/);
   assert.match(screen, /onConnections=\{openConnections\}/);
@@ -103,10 +103,12 @@ test("Today, Clients, and Business use the same section break", () => {
   assert.match(links, /onClick=\{onOpenConnections\}/);
 });
 
-test("Home keeps New from photos, the money line, Next, This week, and Waiting on them apart", () => {
+test("Home keeps New from photos, the money line, and Next apart", () => {
   const home = between(readFileSync(new URL("../components/home.tsx", import.meta.url), "utf8"), "export function HomeScreen", "function Rows");
   assert.match(home, /className="home banded"/);
-  ownBands(home, ["New from photos", 'className="book-total"', "Next", "This week", "Waiting on them"]);
+  ownBands(home, ["New from photos", 'className="book-total"', "Next"]);
+  assert.equal(home.includes("This week"), false);
+  assert.equal(home.includes("Waiting on them"), false);
 });
 
 test("the wordmark and the phone tab bar padding stay as they are", () => {

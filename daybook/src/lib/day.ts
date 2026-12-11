@@ -1,7 +1,7 @@
 // What she does with a job today. One next step, not a list of tools.
 
 import { spokenDate } from "./connections";
-import { byRank, isSettled, jobFace, ownJobs, personFace, stateOf, type JobAction } from "./jobstate";
+import { byRank, isFinished, isSettled, jobFace, ownJobs, personFace, stateOf, type JobAction } from "./jobstate";
 import { SPACES } from "./pricing";
 
 export type DayJob = {
@@ -24,6 +24,7 @@ export type DayJob = {
   visit?: { spaceIds: readonly string[] };
   /** Set by withNudges: the estimate went out a while ago and nobody answered. */
   nudge?: boolean;
+  invoiceNo?: number | null;
 };
 
 export type DayLead = {
@@ -69,6 +70,14 @@ export function planDay(
   const loose = leads.filter((lead) => !hasWork(lead, jobs));
   const fresh = loose.filter((lead) => !lead.reached && lead.phone.trim() !== "");
   const toPrice = loose.filter((lead) => lead.reached || lead.phone.trim() === "");
+  const missingInvoice = jobs.filter((job) => isFinished(job) && !job.invoiceNo && !active.some((item) => item.id === job.id));
+  const needsDate = jobs.filter((job) => stateOf(job) === "accepted" && !job.scheduledOn && nextJob?.id !== job.id);
+  waiting = [
+    ...needsDate.map((job) => dayCard(job, today)),
+    ...missingInvoice.map((job) => dayCard(job, today)),
+    ...waiting.filter((card) => !needsDate.some((job) => job.id === card.id)),
+  ];
+
   const leadCards = [...fresh, ...toPrice].map(leadCard);
   const hold = next?.action === "done" || next?.action === "pay" || next?.action === "calendar";
   if (!hold && leadCards[0]) {

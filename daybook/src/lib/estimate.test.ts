@@ -165,7 +165,7 @@ test("A day waits on the deposit, then she picks one", () => {
   assert.equal(waiting.next?.label, "Mark deposit paid");
   const held = planDay([{ ...base, status: "deposit_paid", depositOn: today }], today);
   assert.equal(held.next?.action, "schedule");
-  assert.equal(held.next?.label, "Pick a day");
+  assert.equal(held.next?.label, "Pick a date");
   assert.equal(held.next?.status, "Deposit in");
 });
 

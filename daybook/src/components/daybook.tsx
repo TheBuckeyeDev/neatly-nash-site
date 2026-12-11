@@ -39,7 +39,7 @@ import {
 import { dayCard, planDay, todayStops, type DayAction, type DayCard } from "../lib/day";
 import { VisitDayMode } from "./visit-day";
 import { lineFor, type HomeNext } from "../lib/home";
-import { clientFace, isBooked, isFinished, isQuote, isVisit, jobFace, movesFrom, stateName, stateOf, type Transition } from "../lib/jobstate";
+import { clientFace, inThisWeek, isBooked, isFinished, isQuote, isVisit, jobFace, movesFrom, stateName, stateOf, type Transition } from "../lib/jobstate";
 import { InvoiceScreen, MonthScreen, PostsScreen, ReviewsScreen, ThreadScreen } from "./desk";
 import { LedgerScreen } from "./ledger";
 import { TeamScreen } from "./team";
@@ -171,6 +171,7 @@ type Job = {
   transitions?: Transition[];
   photoRelease?: import("../lib/records").PhotoRelease;
   photoReleaseAt?: string | null;
+  invoiceNo?: number | null;
 };
 
 /** Every screen runs a job's next step through this one handler. */
@@ -843,7 +844,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     }
     remember("estimate", job.clientName, `Deposit in, ${formatMoney(depositCents(job.totalCents))}.`, job.clientId ?? "", job.id);
     refreshBook();
-    answerWith(`The deposit from ${job.clientName} is in. Pick a day.`, restore(job));
+    answerWith(`The deposit from ${job.clientName} is in. Pick a date.`, restore(job));
   }
 
   function recordBankMatch(match: DepositMatch) {
@@ -1042,6 +1043,12 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   function runNext(step: HomeNext) {
+    if (step.action === "schedule") {
+      setTool(null);
+      setTab("flat");
+      setFace("today");
+      return;
+    }
     if (step.jobId) {
       const job = dayJobs.find((item) => item.id === step.jobId) ?? jobs.find((item) => item.id === step.jobId);
       if (job) runStep(job, step.action);
@@ -1142,30 +1149,16 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   function askReview() {
-    const job = jobs.find((item) => isVisit(item) && item.clientId);
+    const job = jobs.find((item) => isVisit(item) && item.clientId) ?? jobs.find((item) => isFinished(item) && item.clientId);
     if (!job?.clientId) return;
     const person = clients.find((item) => item.id === job.clientId);
     if (!person) return;
-    const revealed = job.checklist?.some((row) => row.afterId);
-    const ask = revealed
-      ? `Hi ${person.name.split(" ")[0]}, the after photo is with the before. If the visit helps, tell me in a line.`
-      : `Hi ${person.name.split(" ")[0]}, if the visit helps, tell me in a line.`;
-    const answer = "The visit helped. The room is easy to use now.";
-    openBook().appendMessage({ clientId: person.id, name: person.name, kind: "text", who: "her", body: ask });
-    openBook().appendMessage({ clientId: person.id, name: person.name, kind: "text", who: "them", body: answer });
-    openBook().saveClient({
-      id: person.id,
-      name: person.name,
-      phone: person.phone,
-      email: person.email,
-      town: person.town,
-      notes: person.notes,
-      source: person.source,
-      reached: true,
-    });
-    remember("review", person.name, answer, person.id, job.id);
-    refreshBook();
-    setBanner(`${person.name} answered. The review is saved.`);
+    const first = person.name.split(" ")[0];
+    const ask = `Hi ${first}, if the visit helps, a short line I can share would mean a lot. No names or prices in it.`;
+    setThreadFor(person.id);
+    setThreadDraft(ask);
+    setTool("thread");
+    setTab("desk");
   }
 
   function postIt(title: string) {
@@ -1574,6 +1567,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
         <MonthScreen
           today={localToday()}
           jobs={jobs}
+          totals={bookTotals(jobs)}
           onHome={showHome}
           onBack={goBack}
           onBook={(jobId, date, startsAt, endsAt) => {
@@ -1667,7 +1661,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           onHome={showHome}
           onBack={goBack}
           onPhotos={openCapture}
-          complianceLine={threadComplianceLine(settings.smsA2pRegistered)}
+          complianceLine={threadComplianceLine(false)}
         />
       ) : null}
       {tool === "invoice" ? (
@@ -1684,8 +1678,10 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
               setBanner("Add them as a client first.");
               return;
             }
+            openBook().issueInvoice(jobId);
             remember("invoice", person.name, `Invoice ready for ${job.clientName}.`, person.id, jobId);
             textClient(person.id, text);
+            refreshBook();
           }}
           onPaid={(jobId) => {
             const job = jobs.find((item) => item.id === jobId);
@@ -1750,10 +1746,10 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           }}
           onAssign={passJob}
           onUndo={undoPass}
-          onAdd={async (name, phone, username, password) => {
-            const problem = usernameProblem(username) ?? passwordProblem(password);
-            if (problem) return problem;
-            const added = openBook().addHelper({ name, phone, username, ...(await sealPassword(password)) });
+          onAdd={async (name, phone) => {
+            const digits = phone.replace(/\D/g, "");
+            if (digits.length < 10 || digits.length > 15) return "Enter a real cell number.";
+            const added = openBook().addHelper({ name, phone });
             if ("error" in added) return added.error;
             refreshBook();
             setBanner(`${added.member.name} is on the crew.`);
@@ -1790,13 +1786,13 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
               const day = jobs.find((job) => job.scheduledOn)?.scheduledOn;
               return day ? spokenDate(day) : "";
             })(),
-            reviewName: feed.find((item) => item.kind === "review")?.name ?? "",
             reviewLine: feed.find((item) => item.kind === "review")?.line ?? "",
-            offerName: jobs.find((job) => isQuote(job))?.clientName ?? "",
             offerAmount: (() => {
               const quoted = jobs.find((job) => isQuote(job));
-              return quoted ? formatMoney(quoted.totalCents) : "";
+              return quoted ? formatMoney(workCents(quoted)) : "";
             })(),
+            offerTown: jobs.find((job) => isQuote(job))?.town ?? "",
+            offerRoom: "",
             photos: revealPair(jobs, requests),
           })}
           photoUrl={(id) => openPhotos().get(id)}
@@ -1856,10 +1852,10 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           waiting={waiting.length}
           who={who?.name ?? ""}
           business={rates.businessName}
-          report={{
-            open: bookTotals(jobs).line,
-            lines: crew.length > 1 ? ["Everyone's work"] : [],
-          }}
+          report={(() => {
+            const totals = bookTotals(jobs);
+            return { open: totals.line, lines: [totals.bookedLabel, totals.waitingLabel] };
+          })()}
           onSwitch={() => signAs(null)}
           answer={answer}
           onUndo={undoAnswer}
@@ -1963,17 +1959,15 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           {desk === "hub" ? (
             <BusinessHub
               bookingsLine={(() => {
-                const visits = jobs
-                  .filter((job) => isVisit(job) && job.scheduledOn)
-                  .slice()
-                  .sort((a, b) => (a.scheduledOn ?? "").localeCompare(b.scheduledOn ?? ""));
-                const next = visits[0]?.scheduledOn ? spokenDate(visits[0].scheduledOn) : "none yet";
-                return `${visits.length} booked, next ${next}`;
+                const totals = bookTotals(jobs);
+                return `${totals.line}. ${totals.bookedLabel} ${totals.waitingLabel}`;
               })()}
               invoicesLine={(() => {
-                const open = jobs.filter((job) => isFinished(job) && !job.paidOn);
-                const cents = open.reduce((sum, job) => sum + job.totalCents, 0);
-                return `${open.length} unpaid, ${formatMoney(cents)}`;
+                const done = jobs.filter((job) => isFinished(job));
+                const invoiced = done.filter((job) => job.invoiceNo).length;
+                const paid = done.filter((job) => job.paidOn).length;
+                const notYet = done.filter((job) => !job.invoiceNo).length;
+                return `${invoiced} invoiced, ${paid} paid, ${notYet} not invoiced`;
               })()}
               textsLine={waiting.length === 1 ? "1 to answer" : `${waiting.length} to answer`}
               reviewsLine={(() => {
@@ -2213,10 +2207,35 @@ function Today({
           ),
         )}
         <p className="say">{glance}</p>
-        {plan.owedCents > 0 && plan.next?.action !== "pay" ? <p className="say say-next">{bookTotals(jobs).line}.</p> : null}
+        <p className="say say-next">{bookTotals(jobs).line}.</p>
+        <p className="note-line">{bookTotals(jobs).bookedLabel}</p>
+        <p className="note-line">{bookTotals(jobs).waitingLabel}</p>
         {plan.next ? row(plan.next, true) : null}
       </div>
       )}
+      {!visitDay && jobs.some((job) => isVisit(job) && inThisWeek(job, today) && job.id !== plan.next?.id) ? (
+        <div className="band">
+          <h3 className="today-wait">This week</h3>
+          <div className="band-rows">
+            {jobs
+              .filter((job) => isVisit(job) && inThisWeek(job, today) && job.id !== plan.next?.id)
+              .map((job) => {
+                const card = {
+                  id: job.id,
+                  kind: "job" as const,
+                  clientName: job.clientName,
+                  detail: [job.serviceName, job.town].filter(Boolean).join(" · "),
+                  when: job.scheduledOn ? spokenDate(job.scheduledOn) : "",
+                  cents: workCents(job),
+                  action: jobFace(job, today).action,
+                  label: jobFace(job, today).nextAction,
+                  status: jobFace(job, today).statusText,
+                };
+                return row(card, false);
+              })}
+          </div>
+        </div>
+      ) : null}
       {!visitDay && plan.waiting.length > 0 ? (
         <div className="band">
           <h3 className="today-wait">Also</h3>
@@ -2324,7 +2343,7 @@ function DayRow({
         >
           <label>
             {card.label}
-            <input type="date" value={date} aria-label={`Date for ${card.clientName}`} onChange={(event) => onDate(event.target.value)} required />
+            <input type="date" value={date} aria-label={`Date for ${card.clientName}`} autoFocus onChange={(event) => onDate(event.target.value)} required />
           </label>
           <fieldset className="photo-release">
             <legend>Photos for marketing</legend>
@@ -3153,6 +3172,7 @@ function QuotePanel({
           {line}
         </p>
       ))}
+      <p className="note-line">The Reset is one space put back in order.</p>
       {priced.ok ? (
         priced.quote.paceNote && !draft.tasks ? (
           <div className="say-block">
@@ -3876,11 +3896,33 @@ function ClientForm({
   const [phone, setPhone] = useState("");
   const [town, setTown] = useState("");
   const [source, setSource] = useState("");
+  const [warning, setWarning] = useState("");
   return (
     <form
       className="today"
       onSubmit={(event) => {
         event.preventDefault();
+        const digits = phone.replace(/\D/g, "");
+        if (digits.length < 10 || digits.length > 15) {
+          setWarning("Enter a real phone number.");
+          return;
+        }
+        if (town.trim() === "") {
+          setWarning("Add a town.");
+          return;
+        }
+        const people = openBook().load().clients;
+        const sameName = people.find((person) => person.name.trim().toLowerCase() === name.trim().toLowerCase());
+        const samePhone = people.find((person) => person.phone.replace(/\D/g, "") === digits);
+        const dup = sameName
+          ? `${sameName.name} is already in the book.`
+          : samePhone
+            ? `That number is already on ${samePhone.name}.`
+            : "";
+        if (dup && warning !== dup) {
+          setWarning(dup);
+          return;
+        }
         const saved = openBook().saveClient({ name, phone, town, source });
         if ("error" in saved) {
           onResult(saved.error);
@@ -3908,8 +3950,13 @@ function ClientForm({
       </label>
       <label>
         Town
-        <input value={town} onChange={(event) => setTown(event.target.value)}  />
+        <input value={town} onChange={(event) => setTown(event.target.value)} />
       </label>
+      {warning ? (
+        <p className="warn" role="alert">
+          {warning}
+        </p>
+      ) : null}
       <p className="step-label">How they found you</p>
       <div className="chips">
         {LEAD_SOURCES.map((item) => (
@@ -4026,7 +4073,7 @@ function BusinessHub({
         <button className="book-row" type="button" onClick={() => onOpen("posts")}>
           <span>
             <strong>Marketing</strong>
-            <em>Post from the book</em>
+            <em>Draft a post from your bookings</em>
           </span>
         </button>
         <button className="book-row" type="button" onClick={() => onOpen("reviews")}>
@@ -4037,8 +4084,8 @@ function BusinessHub({
         </button>
       </div>
       <div className="band">
-        <h3 className="band-label">How you work</h3>
-        <p className="note-line">{showTeam ? "More than one organizer." : "One organizer."}</p>
+        <h3 className="band-label">Team size</h3>
+        <p className="note-line">{showTeam ? "More than one organizer" : "One organizer"}</p>
       </div>
       <div className="band">
         <h3 className="band-label">Settings</h3>
@@ -4046,14 +4093,14 @@ function BusinessHub({
           <button className="book-row" type="button" onClick={() => onOpen("team")}>
             <span>
               <strong>Team</strong>
-              <em>Pass the visit</em>
+              <em>Assign to a helper</em>
             </span>
           </button>
         ) : null}
         <button className="book-row" type="button" onClick={onConnections}>
           <span>
             <strong>Connections</strong>
-            <em>Pay, phone, the books</em>
+            <em>Payments, phone number, accounting</em>
           </span>
         </button>
         <button className="book-row" type="button" onClick={onRates}>
@@ -4148,6 +4195,8 @@ function JobsPanel({
     <section className="panel jobs">
       <h2>Bookings</h2>
       <p className="say">{bookTotals(jobs).line}.</p>
+      <p className="note-line">{bookTotals(jobs).bookedLabel}</p>
+      <p className="note-line">{bookTotals(jobs).waitingLabel}</p>
       <BookPicture jobs={jobs} />
       <Pace jobs={jobs} onUsePace={onUsePace} />
       <div className="pipeline">
@@ -4194,8 +4243,9 @@ function JobsPanel({
             </button>
             {expanded ? (
               <div>
+                <p>{priceLine(job)}.</p>
+                <p>{owedLine(job)}</p>
                 <p>
-                  {priceLine(job)}. {owedLine(job)}
                   {job.visit
                     ? spaceRanges(job.visit, settings, jobs).map((line) => (
                         <span className="note-line" key={line}>
@@ -4214,22 +4264,6 @@ function JobsPanel({
                         </option>
                       ))}
                     </select>
-                  </label>
-                  <label>
-                    Date
-                    <input
-                      type="date"
-                      defaultValue={job.scheduledOn ?? ""}
-                      onChange={(event) => void patch(job.id, { scheduledOn: event.target.value })}
-                    />
-                  </label>
-                  <label>
-                    Starts
-                    <input type="time" aria-label={`Starts for ${job.clientName}`} value={job.startsAt ?? ""} onChange={(event) => void patch(job.id, { startsAt: event.target.value })} />
-                  </label>
-                  <label>
-                    Ends
-                    <input type="time" aria-label={`Ends for ${job.clientName}`} value={job.endsAt ?? ""} onChange={(event) => void patch(job.id, { endsAt: event.target.value })} />
                   </label>
                 </div>
                 {isFinished(job) ? (
@@ -4252,6 +4286,26 @@ function JobsPanel({
                     <span>it took{typeof job.laborDays === "number" ? `, quoted at ${formatDays(job.laborDays)}` : ""}</span>
                   </div>
                 ) : null}
+                <div className="grid two" style={{ marginTop: 12 }}>
+                  <label>
+                    Date
+                    <input
+                      type="date"
+                      defaultValue={job.scheduledOn ?? ""}
+                      autoFocus={!job.scheduledOn && (face.state === "accepted" || face.state === "deposit_paid")}
+                      aria-label={`Date for ${job.clientName}`}
+                      onChange={(event) => void patch(job.id, { scheduledOn: event.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Starts
+                    <input type="time" aria-label={`Starts for ${job.clientName}`} value={job.startsAt ?? ""} onChange={(event) => void patch(job.id, { startsAt: event.target.value })} />
+                  </label>
+                  <label>
+                    Ends
+                    <input type="time" aria-label={`Ends for ${job.clientName}`} value={job.endsAt ?? ""} onChange={(event) => void patch(job.id, { endsAt: event.target.value })} />
+                  </label>
+                </div>
                 <label style={{ marginTop: 12 }}>
                   Notes
                   <textarea
@@ -4919,19 +4973,28 @@ function RatesPanel({
           Keep the deposit inside the cancel window
         </label>
         <label className="check">
-          <input
-            type="checkbox"
-            checked={draft.smsA2pRegistered}
-            onChange={(event) => setDraft({ ...draft, smsA2pRegistered: event.target.checked })}
-          />
+          <input type="checkbox" checked={false} disabled aria-describedby="a2p-note" />
           Business line registered for A2P texting
         </label>
+        <p id="a2p-note" className="note-line" style={{ gridColumn: "1 / -1", margin: 0 }}>
+          This stays off until a carrier sends back a registration status. You can't mark it yourself.
+        </p>
         <p className="note-line" style={{ gridColumn: "1 / -1", margin: 0 }}>
           {bookingTerms(draft)}
         </p>
         <label>
           Towns with no travel fee
-          <textarea value={towns} onChange={(event) => setTowns(event.target.value)} />
+          <textarea
+            value={towns}
+            rows={Math.max(towns.split("\n").length, 1)}
+            aria-label="Towns with no travel fee, one town per line"
+            onChange={(event) => {
+              const next = event.target.value;
+              setTowns(next);
+              event.target.rows = Math.max(next.split("\n").length, 1);
+            }}
+          />
+          <span className="note-line">One town per line.</span>
         </label>
       </div>
       <h2 style={{ marginTop: 22 }}>What materials cost you</h2>

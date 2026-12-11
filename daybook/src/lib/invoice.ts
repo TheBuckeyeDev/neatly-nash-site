@@ -56,7 +56,7 @@ export function numberInvoices<T extends { id: string; status: string; scheduled
   let next = Math.max(seq, taken + 1, FIRST_INVOICE);
   let changed = next !== seq;
   const waiting = jobs
-    .filter((job) => (isBooked(job) || isFinished(job)) && !job.invoiceNo)
+    .filter((job) => isBooked(job) && !isFinished(job) && !job.invoiceNo)
     .slice()
     .sort((a, b) => (a.scheduledOn ?? "9999").localeCompare(b.scheduledOn ?? "9999") || a.id.localeCompare(b.id));
   const given = new Map<string, number>();
@@ -69,6 +69,22 @@ export function numberInvoices<T extends { id: string; status: string; scheduled
     jobs: jobs.map((job) => (given.has(job.id) ? { ...job, invoiceNo: given.get(job.id) } : job)),
     seq: next,
     changed,
+  };
+}
+
+/** Gives one finished job its invoice number when she sends the invoice. A done job stays unnumbered until then. */
+export function issueInvoiceNumber<T extends { id: string; invoiceNo?: number | null }>(
+  jobs: readonly T[],
+  seq: number,
+  jobId: string,
+): { jobs: T[]; seq: number } {
+  const job = jobs.find((item) => item.id === jobId);
+  if (!job || job.invoiceNo) return { jobs: jobs.slice(), seq };
+  const taken = jobs.reduce((top, item) => Math.max(top, item.invoiceNo ?? 0), 0);
+  const next = Math.max(seq, taken + 1, FIRST_INVOICE);
+  return {
+    jobs: jobs.map((item) => (item.id === jobId ? { ...item, invoiceNo: next } : item)),
+    seq: next + 1,
   };
 }
 
