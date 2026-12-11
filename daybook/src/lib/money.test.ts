@@ -31,7 +31,7 @@ test("the deposit comes off what's owed", () => {
 test("booked, waiting, and due each mean one thing, and the sample book adds up the same everywhere", () => {
   const shelf = demoShelf("2026-12-07");
   const totals = bookTotals(shelf.jobs);
-  assert.equal(totals.line, "$1,800 booked · $3,750 waiting");
+  assert.equal(totals.line, "$900 booked · $3,750 waiting");
   const owed = bookTotals([{ ...jordan, status: "done", depositOn: "2026-12-01" }]);
   assert.equal(owed.dueCents, 57000);
   assert.equal(owed.line, "$570 due");

@@ -1,8 +1,8 @@
 // Opens the tools she already runs the business with. Nothing here signs in
 // or stores a password. A link opens the tool, with this job filled in.
 
+import { isBooked, isFinished, isQuote, stateName, stateOf } from "./jobstate";
 import { clientBusinessName, type Handoff } from "./handoff";
-import { JOB_STATUSES } from "./records";
 
 export const PAY_TOOLS = [
   { id: "venmo", name: "Venmo" },
@@ -90,9 +90,6 @@ export type SupplyLink = {
 };
 
 const CHIME_SIGN = /^[A-Za-z0-9_-]{2,30}$/;
-const OPEN = new Set(["walkthrough", "quoted"]);
-const ON_CALENDAR = new Set(["booked", "in_progress"]);
-const FINISHED = new Set(["done", "tune_up"]);
 
 export function cleanConnections(value: unknown): Connections {
   const body = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
@@ -156,10 +153,10 @@ export function connectionProblem(value: unknown): string | null {
 }
 
 export function deskPicture(jobs: readonly DeskJob[], today: string): DeskPicture {
-  const quoted = jobs.filter((job) => OPEN.has(job.status));
-  const booked = jobs.filter((job) => ON_CALENDAR.has(job.status));
+  const quoted = jobs.filter((job) => isQuote(job));
+  const booked = jobs.filter((job) => isBooked(job));
   const upcoming = jobs
-    .filter((job) => job.scheduledOn && job.scheduledOn >= today && !FINISHED.has(job.status))
+    .filter((job) => job.scheduledOn && job.scheduledOn >= today && !isFinished(job))
     .slice()
     .sort((a, b) => (a.scheduledOn ?? "").localeCompare(b.scheduledOn ?? ""));
   return {
@@ -167,7 +164,7 @@ export function deskPicture(jobs: readonly DeskJob[], today: string): DeskPictur
     quotedCents: sum(quoted),
     bookedCount: booked.length,
     bookedCents: sum(booked),
-    finishedCount: jobs.filter((job) => FINISHED.has(job.status)).length,
+    finishedCount: jobs.filter((job) => isFinished(job)).length,
     next: upcoming[0] ?? null,
   };
 }
@@ -246,7 +243,7 @@ export function booksCsv(jobs: readonly DeskJob[]): string {
       job.clientName,
       job.serviceName,
       job.town,
-      JOB_STATUSES.find((status) => status.id === job.status)?.name ?? job.status,
+      stateName(stateOf(job)),
       dollars(job.laborCents),
       dollars(job.materialsCents),
       dollars(job.travelCents),

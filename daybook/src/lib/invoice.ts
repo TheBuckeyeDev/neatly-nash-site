@@ -1,12 +1,12 @@
 // One invoice for a visit. The number stays with the job and is never handed out twice.
 
+import { isBooked, isFinished } from "./jobstate";
 import { formatMoney, SPACES } from "./pricing";
 import { spokenDate } from "./connections";
 import { clientBusinessName } from "./handoff";
 import { depositInCents, invoicePrefix, owedCents } from "./money";
 
 export const FIRST_INVOICE = 1001;
-const NUMBERED = new Set(["booked", "in_progress", "done"]);
 
 export type InvoiceJob = {
   id: string;
@@ -56,7 +56,7 @@ export function numberInvoices<T extends { id: string; status: string; scheduled
   let next = Math.max(seq, taken + 1, FIRST_INVOICE);
   let changed = next !== seq;
   const waiting = jobs
-    .filter((job) => NUMBERED.has(job.status) && !job.invoiceNo)
+    .filter((job) => (isBooked(job) || isFinished(job)) && !job.invoiceNo)
     .slice()
     .sort((a, b) => (a.scheduledOn ?? "9999").localeCompare(b.scheduledOn ?? "9999") || a.id.localeCompare(b.id));
   const given = new Map<string, number>();

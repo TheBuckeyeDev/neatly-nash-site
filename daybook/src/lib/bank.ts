@@ -1,6 +1,7 @@
 // Deposits from her bank, matched to jobs on the phone. The server keeps only money that
 // came in: no spending, no balances, no merchant names, no account numbers.
 
+import { isBooked, isFinished, isQuote } from "./jobstate";
 import { depositCents } from "./estimate";
 
 export type BankDeposit = {
@@ -76,8 +77,8 @@ export function matchDeposits(jobs: readonly MatchJob[], deposits: readonly Bank
   for (const job of jobs) {
     if (job.paidOn) continue;
     const half = depositCents(job.totalCents);
-    if ((job.status === "walkthrough" || job.status === "quoted") && !job.depositOn) expected.push({ cents: half, job, kind: "deposit" });
-    if (job.status === "booked" || job.status === "in_progress" || job.status === "done") {
+    if (isQuote(job) && !job.depositOn) expected.push({ cents: half, job, kind: "deposit" });
+    if (isBooked(job) || isFinished(job)) {
       expected.push({ cents: job.totalCents, job, kind: "paid" });
       if (job.depositOn && half > 0 && half < job.totalCents) expected.push({ cents: job.totalCents - half, job, kind: "paid" });
     }

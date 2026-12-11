@@ -1,5 +1,6 @@
 "use client";
 
+import { isFinished, isVisit, stateOf } from "../lib/jobstate";
 import { useState } from "react";
 import { invoiceDocument, type InvoiceJob } from "../lib/invoice";
 import { monthOf } from "../lib/month";
@@ -31,13 +32,13 @@ export function MonthScreen({
   const [startsAt, setStartsAt] = useState("09:00");
   const [endsAt, setEndsAt] = useState("17:00");
   const marks = jobs
-    .filter((job) => job.scheduledOn && (job.status === "booked" || job.status === "in_progress" || job.status === "done"))
+    .filter((job) => job.scheduledOn && (isVisit(job) || isFinished(job)))
     .map((job) => ({ date: job.scheduledOn ?? "", name: job.clientName }));
   const month = monthOf(today, marks);
-  const nextVisit = jobs.find((job) => job.scheduledOn && job.scheduledOn >= today && (job.status === "booked" || job.status === "in_progress"));
+  const nextVisit = jobs.find((job) => isVisit(job) && (job.scheduledOn ?? "") >= today);
   const [selected, setSelected] = useState(nextVisit?.scheduledOn || today);
-  const visiting = jobs.filter((job) => job.scheduledOn === selected && (job.status === "booked" || job.status === "in_progress" || job.status === "done"));
-  const waiting = jobs.filter((job) => (job.status === "quoted" || job.status === "walkthrough") && !job.scheduledOn);
+  const visiting = jobs.filter((job) => job.scheduledOn === selected && (isVisit(job) || isFinished(job)));
+  const waiting = jobs.filter((job) => stateOf(job) === "deposit_paid" && !job.scheduledOn);
   return (
     <section className="today">
       <div className="back-row">

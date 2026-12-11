@@ -158,14 +158,15 @@ test("smsQuote and mailtoQuote carry the terms and the deposit link", () => {
   assert.doesNotMatch(plain, /holds the day/);
 });
 
-test("Book waits on Deposit in, then offers a day", () => {
+test("A day waits on the deposit, then she picks one", () => {
   const base = { id: "a", clientName: "Sam", serviceName: "The Reset", town: "Franklin", totalCents: 129000, scheduledOn: null, phone: "", email: "" };
-  const waiting = planDay([{ ...base, status: "quoted" }], today);
-  assert.equal(waiting.next?.action, "book");
-  assert.equal(waiting.next?.label, "Deposit in");
-  const held = planDay([{ ...base, status: "quoted", depositOn: today }], today);
-  assert.equal(held.next?.action, "book");
-  assert.equal(held.next?.label, "Book");
+  const waiting = planDay([{ ...base, status: "estimate_sent" }], today);
+  assert.equal(waiting.next?.action, "deposit");
+  assert.equal(waiting.next?.label, "Mark deposit paid");
+  const held = planDay([{ ...base, status: "deposit_paid", depositOn: today }], today);
+  assert.equal(held.next?.action, "schedule");
+  assert.equal(held.next?.label, "Pick a day");
+  assert.equal(held.next?.status, "Deposit in");
 });
 
 test("one nudge after two quiet days, and never a second", () => {
@@ -182,8 +183,8 @@ test("one nudge after two quiet days, and never a second", () => {
 
   const job = { id: "a", clientName: "Sam Reyes", serviceName: "The Reset", town: "Franklin", totalCents: 129000, scheduledOn: null, phone: "615-555-0100", email: "", ...open };
   const plan = planDay(withNudges([job], [], today), today);
-  assert.equal(plan.next?.action, "text");
-  assert.equal(plan.next?.label, "Send a nudge");
+  assert.equal(plan.next?.action, "nudge");
+  assert.equal(plan.next?.label, "Nudge them");
   assert.equal(
     nudgeText(saved()),
     "Hi Sam, just checking in on the pantry estimate. If one of those days works, half holds it. No rush.",

@@ -45,11 +45,24 @@ test("a job can move through the book and then leave it", () => {
   const saved = book.saveJob({ clientName: "Sarah", input });
   assert.equal("job" in saved, true);
   if (!("job" in saved)) return;
-  const updated = book.updateJob(saved.job.id, { status: "booked", scheduledOn: "2026-12-15" });
+  assert.equal(saved.job.status, "estimate_drafted");
+  const skipped = book.updateJob(saved.job.id, { status: "scheduled", scheduledOn: "2026-12-15" });
+  assert.equal(skipped && "error" in skipped ? skipped.error : "", "Estimate drafted can't go straight to booked.");
+  const sent = book.updateJob(saved.job.id, { sentAt: "2026-12-10T15:00:00.000Z" });
+  assert.equal(sent && "job" in sent ? sent.job.status : "", "estimate_sent");
+  const updated = book.updateJob(saved.job.id, { depositOn: "2026-12-11", scheduledOn: "2026-12-15" });
   assert.equal("job" in (updated ?? {}), true);
   if (!updated || !("job" in updated)) return;
-  assert.equal(updated.job.status, "booked");
+  assert.equal(updated.job.status, "scheduled");
   assert.equal(updated.job.scheduledOn, "2026-12-15");
+  assert.deepEqual(
+    updated.job.transitions?.map((row) => row.state),
+    ["estimate_drafted", "estimate_sent", "deposit_paid", "scheduled"],
+  );
+  assert.equal(updated.job.transitions?.every((row) => /^\d{4}-\d{2}-\d{2}T/.test(row.at)), true);
+  const back = book.updateJob(saved.job.id, { status: "deposit_paid", scheduledOn: null });
+  assert.equal(back && "job" in back ? back.job.status : "", "deposit_paid");
+  assert.equal(back && "job" in back ? back.job.transitions?.at(-1)?.state : "", "deposit_paid");
   assert.equal(book.deleteJob(saved.job.id), true);
   assert.equal(book.load().jobs.length, 0);
 });
@@ -73,6 +86,7 @@ test("a finished job remembers how long it took", () => {
   assert.equal("job" in saved, true);
   if (!("job" in saved)) return;
   assert.equal(saved.job.laborDays, 1);
+  book.updateJob(saved.job.id, { depositOn: "2026-12-01", scheduledOn: "2026-12-03" });
   const updated = book.updateJob(saved.job.id, { status: "done", actualDays: 1.5 });
   assert.equal("job" in (updated ?? {}), true);
   if (!updated || !("job" in updated)) return;
@@ -150,7 +164,7 @@ test("a quote creates the client, and a second quote for that name stays one per
   assert.equal(called.person.source, "instagram");
   assert.equal(book.load().clients.length, 2);
 
-  const booked = book.updateJob(first.job.id, { status: "booked", scheduledOn: "2026-12-08", onCalendar: true });
+  const booked = book.updateJob(first.job.id, { depositOn: "2026-12-05", scheduledOn: "2026-12-08", onCalendar: true });
   assert.equal("job" in (booked ?? {}), true);
   if (!booked || !("job" in booked)) return;
   assert.equal(booked.job.onCalendar, true);
@@ -194,6 +208,7 @@ test("an older book with only jobs still opens the client", () => {
   assert.equal(shelf.clients.length, 1);
   assert.equal(shelf.clients[0]?.name, "Jordan");
   assert.equal(shelf.clients[0]?.phone, "6155550144");
+  assert.equal(shelf.jobs[0]?.status, "estimate_drafted");
 });
 
 test("a text, a call, and a review stay on the book", () => {

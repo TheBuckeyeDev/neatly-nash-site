@@ -182,6 +182,7 @@ test("the book prices a new stuffed pantry from her finished ones, and saved quo
     assert.ok("job" in saved);
     if (!("job" in saved)) return;
     ids.push(saved.job.id);
+    book.updateJob(saved.job.id, { depositOn: "2026-12-01", scheduledOn: "2026-12-02" });
     const done = book.updateJob(saved.job.id, { status: "done", actualDays });
     assert.ok(done && "job" in done);
   }

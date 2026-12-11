@@ -1,8 +1,11 @@
 // The book of people, grouped by where the work stands. More than the day on Home.
 
+import { STAGES, clientFace, jobFace, type Face, type Stage } from "./jobstate";
+
 export type PipelinePerson = {
   id: string;
   name: string;
+  phone: string;
   town: string;
   notes: string;
   reached: boolean;
@@ -16,33 +19,32 @@ export type PipelineJob = {
   totalCents: number;
   scheduledOn: string | null;
   paidOn?: string | null;
+  depositOn?: string | null;
+  sentAt?: string | null;
+  onCalendar?: boolean;
+  phone?: string;
+  email?: string;
+  nudge?: boolean;
 };
 
-export type PipelineStage = "lead" | "quoted" | "booked" | "due" | "past";
+export type PipelineStage = Stage;
 
-const STAGE_NAME: Record<PipelineStage, string> = {
-  lead: "Lead",
-  quoted: "Quoted",
-  booked: "Booked",
-  due: "Due",
-  past: "Past",
-};
-
-export function pipeline(clients: readonly PipelinePerson[], jobs: readonly PipelineJob[]) {
-  const stages = (["lead", "quoted", "booked", "due", "past"] as const).map((id) => {
-    const people = clients
-      .map((person) => ({ person, job: latestJob(person, jobs) }))
-      .filter((row) => stageOf(row.person, row.job) === id)
+export function pipeline(clients: readonly PipelinePerson[], jobs: readonly PipelineJob[], today: string) {
+  const rows = clients.map((person) => ({ person, face: clientFace(person, jobs, today) }));
+  const stages = STAGES.map(({ id, name }) => {
+    const people = rows
+      .filter((row) => row.face.stage === id)
       .map((row) => ({
         id: row.person.id,
         name: row.person.name,
-        line: row.job?.scheduledOn || row.person.town || "No day",
-        cents: row.job?.totalCents ?? 0,
-        next: nextOf(row.person, row.job),
+        line: row.face.job?.scheduledOn || row.person.town || "No day",
+        cents: row.face.job?.totalCents ?? 0,
+        status: row.face.statusText,
+        next: row.face.nextAction,
       }));
     return {
       id,
-      name: STAGE_NAME[id],
+      name,
       count: people.length,
       cents: people.reduce((sum, person) => sum + person.cents, 0),
       people,
@@ -55,29 +57,11 @@ export function pipeline(clients: readonly PipelinePerson[], jobs: readonly Pipe
   };
 }
 
-function latestJob(person: PipelinePerson, jobs: readonly PipelineJob[]): PipelineJob | null {
-  const mine = jobs.filter((job) => job.clientId === person.id || job.clientName === person.name);
-  if (mine.length === 0) return null;
-  return [...mine].sort((a, b) => (b.scheduledOn ?? "").localeCompare(a.scheduledOn ?? ""))[0];
-}
-
-function stageOf(person: PipelinePerson, job: PipelineJob | null): PipelineStage {
-  if (!job || job.status === "lead") return "lead";
-  if (job.paidOn || (job.status === "done" && job.paidOn)) return "past";
-  if (job.paidOn) return "past";
-  if (job.status === "done") return "due";
-  if (job.status === "booked" || job.status === "in_progress") return "booked";
-  if (job.status === "quoted" || job.status === "walkthrough") return "quoted";
-  if (!person.reached) return "lead";
-  return "quoted";
-}
-
-function nextOf(person: PipelinePerson, job: PipelineJob | null): string {
-  if (!job) return person.reached ? "Price a room" : "Call them";
-  if (job.status === "lead") return "Price it";
-  if (job.paidOn) return "Past";
-  if (job.status === "done") return "Collect";
-  if (job.status === "booked" || job.status === "in_progress") return "On the books";
-  if (job.status === "quoted" || job.status === "walkthrough") return "Book a day";
-  return "Follow up";
+/** Business, Bookings: every job with its stage, status, and next step, and how many sit in each stage. */
+export function bookings<T extends PipelineJob>(jobs: readonly T[], today: string) {
+  const rows = jobs.map((job) => ({ job, face: jobFace(job, today) as Face }));
+  return {
+    rows,
+    stages: STAGES.map(({ id, name }) => ({ id, name, count: rows.filter((row) => row.face.stage === id).length })).filter((stage) => stage.count > 0),
+  };
 }

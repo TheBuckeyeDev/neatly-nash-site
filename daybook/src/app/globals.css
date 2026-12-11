@@ -324,7 +324,10 @@ button.brand {
 }
 .day-card h3 { margin: 0; font-size: 1.2rem; font-weight: 500; }
 .day-card p { margin: 4px 0 0; color: var(--muted); }
+.day-card p.day-status, .job-open p.day-status { color: var(--sage-deep); font-size: 0.9rem; }
 .day-card .money { font-family: var(--font-display); font-weight: 500; font-size: 1.6rem; }
+.day-card .money-cell { display: grid; justify-items: end; align-content: start; }
+.day-card .money-cell small { color: var(--muted); font-size: 0.8rem; }
 .day-next .money { font-size: 2.25rem; }
 .day-act {
   grid-column: 1 / -1;

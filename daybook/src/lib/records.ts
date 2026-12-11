@@ -1,4 +1,5 @@
 import { clientBusinessName } from "./handoff";
+import { JOB_STATES, isJobState, stateName, type JobState } from "./jobstate";
 import { DEFAULT_HOURS_PER_DAY, DEFAULT_SETTINGS, MATERIALS, defaultMaterialCosts, type Settings } from "./pricing";
 
 export function parseSettings(value: unknown): Settings | { error: string } {
@@ -167,22 +168,15 @@ function whole(value: unknown): number {
   return Math.round(number);
 }
 
-export const JOB_STATUSES = [
-  { id: "lead", name: "Lead" },
-  { id: "walkthrough", name: "Walkthrough" },
-  { id: "quoted", name: "Quoted" },
-  { id: "booked", name: "Booked" },
-  { id: "in_progress", name: "In progress" },
-  { id: "done", name: "Done" },
-  { id: "tune_up", name: "Tune-up due" },
-] as const;
+export const JOB_STATUSES: readonly { id: JobState; name: string }[] = JOB_STATES.map((id) => ({ id, name: stateName(id) }));
 
-export type JobStatus = (typeof JOB_STATUSES)[number]["id"];
+/** Words older books saved. They still load, and are read as the state they meant. */
+const LEGACY_STATUSES = new Set(["walkthrough", "quoted", "booked", "tune_up"]);
 
-const STATUS_IDS = new Set<string>(JOB_STATUSES.map((status) => status.id));
+export type JobStatus = string;
 
 export function isJobStatus(value: string): value is JobStatus {
-  return STATUS_IDS.has(value);
+  return isJobState(value) || LEGACY_STATUSES.has(value);
 }
 
 export function cleanPerson(value: unknown, max: number): string {

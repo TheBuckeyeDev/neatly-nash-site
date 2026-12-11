@@ -11,6 +11,7 @@ import { formatMoney, SPACES } from "./pricing";
 import { latestThreads } from "./thread";
 import { RANGE_LABEL, isOpen, rangePrice, type Request } from "./capture";
 import { bookTotals, owedCents, owedLine, workCents } from "./money";
+import { inThisWeek, isBooked, isFinished, isQuote, isVisit, jobFace, stateOf, weekWindow } from "./jobstate";
 
 const WRITTEN = new Set(["instagram", "facebook", "text", "google"]);
 
@@ -25,6 +26,7 @@ export type HomeJob = {
   status: string;
   totalCents: number;
   scheduledOn: string | null;
+  sentAt?: string | null;
   startsAt?: string | null;
   endsAt?: string | null;
   notes: string;
@@ -60,6 +62,9 @@ export type HomeRecord = {
   money: string;
   place: "calendar" | "thread" | "invoice" | "estimate" | "lead";
   openId: string;
+  /** Where the work stands and what comes next, both worded by jobFace. */
+  status?: string;
+  next?: string;
   /** The helper going, when it isn't her. */
   who?: string;
 };
@@ -106,20 +111,30 @@ function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] || "there";
 }
 
-function stage(job: HomeJob): string {
-  if (job.paidOn) return "Paid";
-  if (job.status === "done") return "Done";
-  if (job.status === "booked" || job.status === "in_progress") return "Booked";
-  if (job.status === "quoted" || job.status === "walkthrough") return "Quoted";
-  return job.status;
+/** The Next card in a sentence. Today says the same words. */
+export function lineFor(action: DayAction, name: string, lead: boolean, label: string): string {
+  if (action === "calendar") return `Put ${name} on the calendar.`;
+  if (action === "call") return label === "Add a phone" ? `Add a phone for ${name}.` : `Call ${name}.`;
+  if (action === "price") return lead ? `Start ${name}'s estimate.` : `Price a room for ${name}.`;
+  if (action === "send") return `Send ${name} the estimate.`;
+  if (action === "nudge") return `Nudge ${name} about the estimate.`;
+  if (action === "deposit") return `Half holds the day for ${name}.`;
+  if (action === "schedule") return `Pick a day for ${name}.`;
+  if (action === "done") return `Finish ${name}'s visit.`;
+  if (action === "review") return `Ask ${name} for a review.`;
+  if (action === "rebook") return `Offer ${name} a Reset.`;
+  return `Next is ${name}.`;
 }
 
 function whyFor(action: DayAction, name: string, when: string): string {
   if (action === "calendar") return `${name} is booked for ${when}. The visit is not on the calendar yet.`;
   if (action === "call") return `${name} has not been called.`;
-  if (action === "book") return `${name} has a price and no day.`;
+  if (action === "send") return `${name} has a price that hasn't gone out.`;
+  if (action === "nudge") return `${name} hasn't answered the estimate.`;
+  if (action === "deposit") return `${name} has a price. The day waits on the deposit.`;
+  if (action === "schedule") return `${name}'s deposit is in. No day yet.`;
   if (action === "pay") return `${name} is finished and the invoice is still open.`;
-  if (action === "done") return `${name}'s visit is today.`;
+  if (action === "done") return `${name}'s visit is ${when === "No date" ? "today" : when}.`;
   if (action === "price") return `${name} is waiting for a price.`;
   if (action === "text") return `${name} is already on the calendar.`;
   return `${name} is next.`;
@@ -144,36 +159,17 @@ export function commandCenter(
   }));
   const plan = planDay(jobs, today, leads);
   const nextJob = plan.next?.kind === "job" ? jobs.find((job) => job.id === plan.next?.id) ?? null : null;
-  const waitsOnDeposit = plan.next?.action === "book" && plan.next.label === "Deposit in";
-  const nudging = plan.next?.action === "text" && plan.next.label === "Send a nudge";
   const next: HomeNext | null = plan.next
     ? {
-        line: waitsOnDeposit
-          ? `Half holds the day for ${plan.next.clientName}.`
-          : nudging
-            ? `Nudge ${plan.next.clientName} about the estimate.`
-            : plan.next.action === "calendar"
-            ? `Put ${plan.next.clientName} on the calendar.`
-            : plan.next.action === "call"
-              ? `Call ${plan.next.clientName}.`
-              : plan.next.action === "price"
-                ? nextJob?.status === "lead"
-                  ? `Start ${plan.next.clientName}'s estimate.`
-                  : `Price a room for ${plan.next.clientName}.`
-                : plan.next.action === "pay"
-                  ? nextJob
-                    ? owedLine(nextJob)
-                    : `${plan.next.clientName} still owes ${formatMoney(plan.next.cents)}.`
-                  : plan.next.action === "book"
-                    ? `Book a day for ${plan.next.clientName}.`
-                    : plan.next.label || `Next is ${plan.next.clientName}.`,
-        why: (nextJob?.helperName ? `${nextJob.helperName} has this visit. ` : "") + (waitsOnDeposit
-          ? `${plan.next.clientName} has a price. The day waits on the deposit.`
-          : nudging
-            ? `${plan.next.clientName} hasn't answered the estimate in two days.`
-            : whyFor(plan.next.action ?? "book", plan.next.clientName, plan.next.when)),
-        label: plan.next.label || "Do this",
-        action: plan.next.action ?? "book",
+        line:
+          plan.next.action === "pay"
+            ? nextJob
+              ? owedLine(nextJob)
+              : `${plan.next.clientName} still owes ${formatMoney(plan.next.cents)}.`
+            : lineFor(plan.next.action ?? "text", plan.next.clientName, nextJob ? stateOf(nextJob) === "lead" : false, plan.next.label),
+        why: (nextJob?.helperName ? `${nextJob.helperName} has this visit. ` : "") + whyFor(plan.next.action ?? "text", plan.next.clientName, plan.next.when),
+        label: plan.next.label,
+        action: plan.next.action ?? "text",
         jobId: nextJob?.id ?? null,
         clientId: plan.next.kind === "lead" ? plan.next.id : nextJob?.clientId ?? null,
         href:
@@ -214,7 +210,7 @@ export function commandCenter(
   }
 
   const calendar = jobs
-    .filter((job) => job.scheduledOn && job.scheduledOn >= today && (job.status === "booked" || job.status === "in_progress"))
+    .filter((job) => isVisit(job) && (job.scheduledOn ?? "") >= today)
     .slice()
     .sort((a, b) => (a.scheduledOn ?? "").localeCompare(b.scheduledOn ?? ""))
     .map((job) => ({
@@ -273,11 +269,11 @@ export function commandCenter(
       name: job.clientName,
       when: job.scheduledOn ? visitWhen(job) : "No day",
       detail: [room(job), job.town].filter(Boolean).join(" · "),
-      state: stage(job),
+      state: jobFace(job, today).statusText,
     }));
 
   const invoices = jobs
-    .filter((job) => job.status === "done" || ((job.status === "booked" || job.status === "in_progress") && !job.paidOn))
+    .filter((job) => isFinished(job) || (isBooked(job) && !job.paidOn))
     .map((job) => {
       const paid = Boolean(job.paidOn);
       const when = job.scheduledOn ? spokenDate(job.scheduledOn) : "the visit";
@@ -293,7 +289,7 @@ export function commandCenter(
     });
 
   const quoted = jobs
-    .filter((job) => job.status === "quoted" || job.status === "walkthrough")
+    .filter((job) => isQuote(job))
     .slice()
     .sort((a, b) => b.totalCents - a.totalCents)[0];
   const financing = quoted
@@ -312,7 +308,7 @@ export function commandCenter(
       })()
     : null;
 
-  const newestQuote = jobs.find((job) => job.status === "quoted" || job.status === "walkthrough");
+  const newestQuote = jobs.find((job) => isQuote(job));
   const pictured = newestQuote ?? jobs.find((job) => /photo|video/i.test(job.notes)) ?? null;
   const estimate = pictured
     ? {
@@ -324,7 +320,7 @@ export function commandCenter(
       }
     : null;
 
-  const visit = jobs.find((job) => (job.status === "booked" || job.status === "in_progress") && job.scheduledOn);
+  const visit = jobs.find((job) => isVisit(job));
 
   const posted = clients.find((person) => person.source === "instagram" || person.source === "facebook");
   const social = posted
@@ -351,7 +347,7 @@ export function commandCenter(
   const due = bookTotals(jobs).line;
   const shownId = next?.jobId ?? null;
   const fresh: HomeRecord[] = jobs
-    .filter((job) => job.status === "lead" && job.id !== shownId)
+    .filter((job) => stateOf(job) === "lead" && job.id !== shownId)
     .map((job) => {
       const request = requests.find((item) => item.jobId === job.id);
       const photos = request?.imageIds.length ?? 0;
@@ -365,34 +361,39 @@ export function commandCenter(
         openId: request?.id ?? job.id,
       };
     });
-  const weekEnd = addDays(today, 6);
-  const booked = jobs
-    .filter((job) => (job.status === "booked" || job.status === "in_progress") && !job.paidOn && job.scheduledOn && job.scheduledOn >= today)
+  const weekEnd = weekWindow(today).end;
+  const visits = jobs
+    .filter((job) => isVisit(job) && !job.paidOn)
     .slice()
     .sort((a, b) => `${a.scheduledOn}${a.startsAt ?? ""}`.localeCompare(`${b.scheduledOn}${b.startsAt ?? ""}`));
-  const week: HomeRecord[] = booked
-    .filter((job) => (job.scheduledOn ?? "") <= weekEnd && job.id !== shownId)
-    .map((job) => ({
-      id: job.id,
-      name: job.clientName,
-      line: [visitWhen(job), room(job)].filter(Boolean).join(" · "),
-      money: formatMoney(owedCents(job)),
-      place: "calendar" as const,
-      openId: job.id,
-      who: job.helperName,
-    }));
-  const later = booked.filter((job) => (job.scheduledOn ?? "") > weekEnd).length;
+  const week: HomeRecord[] = visits
+    .filter((job) => inThisWeek(job, today))
+    .map((job) => {
+      const face = jobFace(job, today);
+      return {
+        id: job.id,
+        name: job.clientName,
+        line: [visitWhen(job), room(job)].filter(Boolean).join(" · "),
+        money: formatMoney(owedCents(job)),
+        place: "calendar" as const,
+        openId: job.id,
+        who: job.helperName,
+        status: face.statusText,
+        next: face.nextAction,
+      };
+    });
+  const later = visits.filter((job) => (job.scheduledOn ?? "") > weekEnd).length;
   const waiting: HomeRecord[] = jobs
-    .filter(
-      (job) =>
-        job.id !== shownId &&
-        !job.paidOn &&
-        (job.status === "quoted" || job.status === "walkthrough" || job.status === "done"),
-    )
+    .filter((job) => {
+      if (job.id === shownId || job.paidOn) return false;
+      const state = stateOf(job);
+      return state === "estimate_sent" || state === "accepted" || state === "done";
+    })
     .slice()
-    .sort((a, b) => (a.status === "done" ? 0 : 1) - (b.status === "done" ? 0 : 1))
-    .map((job) =>
-      job.status === "done"
+    .sort((a, b) => (stateOf(a) === "done" ? 0 : 1) - (stateOf(b) === "done" ? 0 : 1))
+    .map((job) => {
+      const face = jobFace(job, today);
+      return stateOf(job) === "done"
         ? {
             id: job.id,
             name: job.clientName,
@@ -401,16 +402,20 @@ export function commandCenter(
             place: "invoice" as const,
             openId: job.id,
             who: job.helperName,
+            status: face.statusText,
+            next: face.nextAction,
           }
         : {
             id: job.id,
             name: job.clientName,
-            line: [job.nudge ? "Estimate out, no answer yet" : "Estimate out", room(job)].filter(Boolean).join(" · "),
+            line: [face.statusText, room(job)].filter(Boolean).join(" · "),
             money: formatMoney(workCents(job)),
             place: "estimate" as const,
             openId: job.id,
-          },
-    );
+            status: face.statusText,
+            next: face.nextAction,
+          };
+    });
   const named = new Set(jobs.map((job) => job.clientId).filter((id): id is string => Boolean(id)));
   const people: HomeRecord[] = clients
     .filter((person) => !named.has(person.id) && !jobs.some((job) => job.clientName === person.name))
@@ -426,14 +431,19 @@ export function commandCenter(
     ...jobs
       .slice()
       .sort((a, b) => recordRank(a, today) - recordRank(b, today) || (a.scheduledOn ?? "9999").localeCompare(b.scheduledOn ?? "9999"))
-      .map((job) => ({
-        id: job.id,
-        name: job.clientName,
-        line: [stage(job), job.scheduledOn ? visitWhen(job) : room(job) || job.town].filter(Boolean).join(" · "),
-        money: formatMoney(workCents(job)),
-        place: recordPlace(job),
-        openId: recordPlace(job) === "thread" ? job.clientId || job.id : job.id,
-      })),
+      .map((job) => {
+        const face = jobFace(job, today);
+        return {
+          id: job.id,
+          name: job.clientName,
+          line: [face.statusText, job.scheduledOn ? visitWhen(job) : room(job) || job.town].filter(Boolean).join(" · "),
+          money: formatMoney(workCents(job)),
+          place: recordPlace(job),
+          openId: recordPlace(job) === "thread" ? job.clientId || job.id : job.id,
+          status: face.statusText,
+          next: face.nextAction,
+        };
+      }),
     ...people,
   ];
 
@@ -444,12 +454,6 @@ function capital(value: string): string {
   return value ? `${value.charAt(0).toUpperCase()}${value.slice(1)}` : value;
 }
 
-function addDays(day: string, count: number): string {
-  const date = new Date(`${day}T12:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + count);
-  return date.toISOString().slice(0, 10);
-}
-
 function visitWhen(job: HomeJob): string {
   const day = spokenDate(job.scheduledOn ?? "");
   const span = spokenSpan(job.startsAt, job.endsAt);
@@ -457,15 +461,15 @@ function visitWhen(job: HomeJob): string {
 }
 
 function recordRank(job: HomeJob, today: string): number {
-  if ((job.status === "booked" || job.status === "in_progress") && job.scheduledOn && job.scheduledOn >= today) return 0;
-  if (job.status === "quoted" || job.status === "walkthrough") return 1;
-  if ((job.status === "done" || job.status === "booked" || job.status === "in_progress") && !job.paidOn) return 2;
+  if (isVisit(job) && (job.scheduledOn ?? "") >= today) return 0;
+  if (isQuote(job)) return 1;
+  if ((isFinished(job) || isBooked(job)) && !job.paidOn) return 2;
   return 3;
 }
 
 function recordPlace(job: HomeJob): HomeRecord["place"] {
-  if ((job.status === "quoted" || job.status === "walkthrough") && !job.paidOn) return "estimate";
-  if (!job.paidOn && job.totalCents > 0 && (job.status === "done" || job.status === "booked" || job.status === "in_progress")) return "invoice";
+  if (isQuote(job) && !job.paidOn) return "estimate";
+  if (!job.paidOn && job.totalCents > 0 && (isFinished(job) || isBooked(job))) return "invoice";
   if (job.scheduledOn) return "calendar";
   return "thread";
 }

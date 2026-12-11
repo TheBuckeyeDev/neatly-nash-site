@@ -179,7 +179,7 @@ test("a request lands on the client's record and Home as a Lead job, with no ope
     lead?.id,
   );
   assert.equal("job" in priced && priced.job.id, lead?.id);
-  assert.equal("job" in priced && priced.job.status, "quoted");
+  assert.equal("job" in priced && priced.job.status, "estimate_drafted");
   assert.equal(book.load().jobs.length, before.jobs.length + 1);
   const desk = commandCenter(shelf.jobs, shelf.clients, "2026-12-07", shelf.feed, shelf.messages, shelf.requests);
   const plain = commandCenter(shelf.jobs, shelf.clients, "2026-12-07", shelf.feed, shelf.messages);

@@ -1,6 +1,7 @@
 // What the client sees after the walkthrough: her name, their rooms, one number, and how to hold the day.
 // Every dollar comes from the saved quote or from priceQuote. Sentences name only what is on the quote.
 
+import { isVisit, stateOf } from "./jobstate";
 import { spaceRanges } from "./capture";
 import { MATERIALS, SPACES, formatMoney, priceQuote, type QuoteLine, type ServiceId, type Settings, type SpaceId } from "./pricing";
 
@@ -65,8 +66,6 @@ export type ClientEstimate = {
 
 const CONTAINERS = new Set<string>(["bin-small", "bin-medium", "bin-large", "basket", "dividers", "hooks", "liner"]);
 const HANGING = new Set<SpaceId>(["closet", "kids-closet"]);
-const ON_CALENDAR = new Set(["booked", "in_progress"]);
-const OPEN = new Set(["walkthrough", "quoted"]);
 
 const WHERE: Record<SpaceId, string> = {
   pantry: "the pantry",
@@ -208,7 +207,7 @@ export function addOnFor(job: Pick<EstimateJob, "visit" | "lines">, settings: Se
 
 /** The next days with nothing booked, skipping Sundays. */
 export function openDays(jobs: readonly Pick<EstimateJob, "status" | "scheduledOn">[], today: string, count = 2): string[] {
-  const taken = new Set(jobs.filter((job) => ON_CALENDAR.has(job.status) && job.scheduledOn).map((job) => job.scheduledOn));
+  const taken = new Set(jobs.filter((job) => isVisit(job)).map((job) => job.scheduledOn));
   const start = parseDay(today);
   if (!start) return [];
   const days: string[] = [];
@@ -289,13 +288,13 @@ export function estimateLines(estimate: ClientEstimate): string[] {
   ];
 }
 
-/** Open, sent, no deposit, no reply since it went out, two days on, and never nudged before. */
+/** Sent, no yes and no deposit, no reply since it went out, two days on, and never nudged before. */
 export function needsNudge(
   job: Pick<EstimateJob, "status" | "sentAt" | "nudgedAt" | "depositOn" | "clientId">,
   heard: readonly { clientId: string; who: string; at: string }[],
   today: string,
 ): boolean {
-  if (!OPEN.has(job.status) || !job.sentAt || job.nudgedAt || job.depositOn) return false;
+  if (stateOf(job) !== "estimate_sent" || !job.sentAt || job.nudgedAt || job.depositOn) return false;
   const sent = parseDay(job.sentAt.slice(0, 10));
   const now = parseDay(today);
   if (!sent || !now) return false;

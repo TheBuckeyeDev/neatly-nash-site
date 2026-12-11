@@ -23,7 +23,8 @@ import { CREW_OWNER, MAX_CREW, cleanCrew, type CrewMember } from "./crew";
 import { cleanExpense, cleanExpenses, type Expense } from "./ledger";
 import { billedCents, cleanRun, runFromMaterials, spentCents, type ProductRun } from "./run";
 import { demoCrew, demoExpenses, demoMessages, demoShelf, demoWaiting, looksLikeSample, untouchedDemo, DEMO_SAM } from "./sample";
-import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } from "./records";
+import { cleanDate, cleanPerson, isJobStatus, parseSettings } from "./records";
+import { addTransition, canMove, cleanTransitions, stateFromLegacy, stateName, stateOf, type JobState, type Transition } from "./jobstate";
 import { cleanClock, clocksInOrder } from "./when";
 import { cleanRequests, newRequest, type Request, type RequestStatus } from "./capture";
 import { FIRST_INVOICE, numberInvoices } from "./invoice";
@@ -72,6 +73,8 @@ export type SavedJob = {
   nudgedAt?: string | null;
   run?: ProductRun;
   invoiceNo?: number | null;
+  /** Every status change, oldest first. */
+  transitions?: Transition[];
 };
 
 export type Visit = {
@@ -429,8 +432,10 @@ export function openBook(memory: Memory = browserMemory()) {
       const quote = priced.quote;
       const previous =
         replaceId && /^[0-9a-f-]{36}$/i.test(replaceId)
-          ? shelf.jobs.find((job) => job.id === replaceId && (job.status === "quoted" || job.status === "lead"))
+          ? shelf.jobs.find((job) => job.id === replaceId && ["lead", "estimate_drafted", "estimate_sent", "accepted"].includes(stateOf(job)))
           : undefined;
+      const was = previous ? stateOf(previous) : null;
+      const state: JobState = was === "estimate_sent" || was === "accepted" ? was : "estimate_drafted";
       const run = keepRun(
         previous?.run,
         runFromMaterials(input.materials, input.ownedCreditCents, shelf.settings.binMarkupBps, quote.materialsCents),
@@ -443,7 +448,10 @@ export function openBook(memory: Memory = browserMemory()) {
         email,
         town: input.town,
         serviceName: serviceName(input.service),
-        status: "quoted",
+        status: state,
+        transitions: addTransition(previous?.transitions, state, new Date().toISOString()),
+        sentAt: previous?.sentAt ?? null,
+        nudgedAt: previous?.nudgedAt ?? null,
         laborCents: quote.laborCents,
         materialsCents,
         travelCents: quote.travelCents,
@@ -495,8 +503,9 @@ export function openBook(memory: Memory = browserMemory()) {
       const existing = shelf.jobs[index];
       if (!existing) return null;
       const record = body as Record<string, unknown>;
-      const status = typeof record.status === "string" ? record.status : existing.status;
-      if (!isJobStatus(status)) return { error: `That status isn't one ${PRODUCT_NAME} uses.` };
+      if (record.status !== undefined && (typeof record.status !== "string" || !isJobStatus(record.status))) {
+        return { error: `That status isn't one ${PRODUCT_NAME} uses.` };
+      }
       const clientName = record.clientName === undefined ? existing.clientName : cleanPerson(record.clientName, 120);
       if (clientName === "") return { error: "The client still needs a name." };
       const phone = record.phone === undefined ? existing.phone : cleanPerson(record.phone, 40);
@@ -521,13 +530,16 @@ export function openBook(memory: Memory = browserMemory()) {
       const nudgedAt = record.nudgedAt === undefined ? existing.nudgedAt ?? null : cleanStamp(record.nudgedAt);
       const checklist = record.checklist === undefined ? existing.checklist : cleanChecklist(record.checklist);
       const startedAt = record.startedAt === undefined ? existing.startedAt ?? null : cleanStamp(record.startedAt);
+      const moved = moveState(existing, typeof record.status === "string" ? record.status : null, { sentAt, depositOn, scheduledOn: scheduled });
+      if ("error" in moved) return moved;
       const job: SavedJob = {
         ...existing,
         clientName,
         phone,
         email,
         notes,
-        status: status satisfies JobStatus,
+        status: moved.state,
+        transitions: moved.transitions,
         assigneeId,
         scheduledOn: scheduled,
         startsAt,
@@ -803,7 +815,36 @@ export function openBook(memory: Memory = browserMemory()) {
   };
 }
 
-/** Photos tied to a client become a Lead job on her book, with no price until she estimates it. */
+/**
+ * The one way a job changes status. A step she asked for has to follow from where the job is.
+ * Facts she records move it too: a sent estimate, a deposit, a day picked or cleared.
+ */
+function moveState(
+  existing: SavedJob,
+  asked: string | null,
+  facts: { sentAt: string | null; depositOn: string | null; scheduledOn: string | null },
+): { state: JobState; transitions: Transition[] } | { error: string } {
+  const from = stateOf(existing);
+  const at = new Date().toISOString();
+  let log = cleanTransitions(existing.transitions);
+  if (asked !== null) {
+    const to = stateFromLegacy({ ...existing, ...facts, status: asked });
+    if (!canMove(from, to)) return { error: `${stateName(from)} can't go straight to ${stateName(to).toLowerCase()}.` };
+    if (to === "scheduled" && !facts.scheduledOn) return { error: "Pick a day first." };
+    return { state: to, transitions: to === from ? log : addTransition(log, to, at) };
+  }
+  let state = from;
+  const step = (to: JobState) => {
+    state = to;
+    log = addTransition(log, to, at);
+  };
+  if (facts.sentAt && !existing.sentAt && (state === "lead" || state === "estimate_drafted")) step("estimate_sent");
+  if (facts.depositOn && !existing.depositOn && ["lead", "estimate_drafted", "estimate_sent", "accepted"].includes(state)) step("deposit_paid");
+  if (facts.scheduledOn && state === "deposit_paid") step("scheduled");
+  if (!facts.scheduledOn && state === "scheduled") step("deposit_paid");
+  return { state, transitions: log };
+}
+
 /** Color order is part of the same quote. Turning it on after a save runs priceQuote again. */
 function repriceColor(existing: SavedJob, color: boolean, shelf: Shelf): SavedJob | null {
   const visit = existing.visit;
@@ -854,6 +895,7 @@ function openLead(shelf: Shelf, request: Request): void {
     town: person.town,
     serviceName: serviceName(draft?.service ?? "reset"),
     status: "lead",
+    transitions: addTransition([], "lead", new Date().toISOString()),
     laborCents: 0,
     materialsCents: 0,
     travelCents: 0,
@@ -1088,7 +1130,9 @@ function normalizeJob(job: SavedJob): SavedJob {
   const plan = cleanPlan(job.plan);
   const checklist = cleanChecklist(job.checklist);
   const startedAt = cleanStamp(job.startedAt);
-  const rest: SavedJob = { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt, run, invoiceNo, plan, checklist, startedAt };
+  const status = stateFromLegacy({ ...job, depositOn, sentAt });
+  const transitions = cleanTransitions(job.transitions);
+  const rest: SavedJob = { ...job, status, transitions, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt, run, invoiceNo, plan, checklist, startedAt };
   if (!plan) delete rest.plan;
   if (!checklist) delete rest.checklist;
   if (!visit) delete rest.visit;

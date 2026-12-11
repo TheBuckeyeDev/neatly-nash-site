@@ -16,8 +16,8 @@ test("home is the business, and the next step is still Maya", () => {
   assert.equal(desk.book.some((row) => row.name === "Drew Patel"), true);
   assert.equal(desk.inbox.some((row) => row.name === "Sam Reyes" && row.kind === "text" && row.line.includes("Brentwood")), true);
   assert.equal(desk.inbox.some((row) => row.name === "Drew Patel" && row.kind === "call"), true);
-  assert.equal(desk.history.some((row) => row.name === "Avery Quinn" && row.state === "Paid"), true);
-  assert.equal(desk.history.some((row) => row.name === "Jordan Hale" && row.state === "Quoted"), true);
+  assert.equal(desk.history.some((row) => row.name === "Avery Quinn" && row.state === "Done"), true);
+  assert.equal(desk.history.some((row) => row.name === "Jordan Hale" && row.state === "Estimate out"), true);
   assert.equal(desk.invoices.some((row) => row.name === "Maya Ellis" && row.paid === false), true);
   assert.equal(desk.invoices.some((row) => row.name === "Avery Quinn" && row.paid === true), true);
   assert.match(desk.financing?.plan ?? "", /holds the day/);
@@ -131,11 +131,13 @@ test("a new booking, text, call, estimate, invoice, and review show on home", ()
   assert.match(desk.review?.line ?? "", /closet is easy/);
 });
 
-test("Home is her day: Next once, then this week, then what waits on clients, and nothing paid", () => {
+test("Home is her day: Next, every visit this week, then what waits on clients, and nothing paid", () => {
   const shelf = demoShelf("2026-12-07");
   const desk = commandCenter(shelf.jobs, shelf.clients, "2026-12-07");
+  assert.equal(desk.next?.jobId, shelf.jobs.find((job) => job.clientName === "Maya Ellis")?.id);
+  assert.equal(desk.week.some((row) => row.name === "Maya Ellis"), true);
+  assert.equal([...desk.fresh, ...desk.waiting].some((row) => row.id === desk.next?.jobId), false);
   const listed = [...desk.fresh, ...desk.week, ...desk.waiting];
-  assert.equal(listed.some((row) => row.id === desk.next?.jobId), false);
   assert.equal(new Set(listed.map((row) => row.id)).size, listed.length);
   const paid = shelf.jobs.filter((job) => job.paidOn).map((job) => job.id);
   assert.equal(listed.some((row) => paid.includes(row.id)), false);

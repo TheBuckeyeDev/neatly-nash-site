@@ -1,5 +1,6 @@
 // One way to say a job's price, what's still owed, and how long it takes. Every screen reads from here.
 
+import { isBooked, isFinished, isQuote } from "./jobstate";
 import { depositCents } from "./estimate";
 import { formatDays, formatMoney } from "./pricing";
 import { isProductName } from "./product";
@@ -15,8 +16,6 @@ export type MoneyJob = {
   depositOn?: string | null;
 };
 
-const WAITING = new Set(["walkthrough", "quoted"]);
-const BOOKED = new Set(["booked", "in_progress"]);
 
 /** The work itself. Supplies and travel ride beside it, never folded in. */
 type Priced = Pick<MoneyJob, "totalCents" | "laborCents" | "materialsCents" | "travelCents">;
@@ -81,9 +80,9 @@ export function bookTotals(jobs: readonly MoneyJob[]): Totals {
   let dueCents = 0;
   for (const job of jobs) {
     if (job.paidOn) continue;
-    if (BOOKED.has(job.status)) bookedCents += owedCents(job);
-    else if (WAITING.has(job.status)) waitingCents += job.totalCents;
-    else if (job.status === "done") dueCents += owedCents(job);
+    if (isBooked(job)) bookedCents += owedCents(job);
+    else if (isQuote(job)) waitingCents += job.totalCents;
+    else if (isFinished(job)) dueCents += owedCents(job);
   }
   const parts = [
     ...(bookedCents > 0 ? [`${formatMoney(bookedCents)} booked`] : []),

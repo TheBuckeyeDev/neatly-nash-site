@@ -80,7 +80,7 @@ test("a helper's visits carry no price, phone, or last name, and the text says o
   const shelf = book.load();
   const helper = shelf.crew.find((member) => member.role === "helper");
   assert.ok(helper);
-  const job = shelf.jobs.find((item) => item.status === "booked");
+  const job = shelf.jobs.find((item) => item.status === "scheduled");
   assert.ok(job);
   book.updateJob(job.id, { assigneeId: helper.id, notes: "Gate code 4411. Quoted $1,200." });
   const after = book.load();
@@ -169,7 +169,7 @@ test("the demo organizer opens the sample, and her own sign-in replaces it", asy
   const asHelper = book.signInWith("jopark", helperSeal.passwordHash);
   assert.ok(!("error" in asHelper));
   assert.notEqual(asHelper.signedIn, CREW_OWNER);
-  const visit = asHelper.jobs.find((job) => job.status === "booked");
+  const visit = asHelper.jobs.find((job) => job.status === "scheduled");
   assert.ok(visit);
   book.updateJob(visit.id, { assigneeId: asHelper.signedIn, notes: "Gate code 4411. Quoted $1,200." });
   const after = book.load();

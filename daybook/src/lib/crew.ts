@@ -1,5 +1,6 @@
 // Who on the crew owns the visit. Passing work moves it to the other person.
 
+import { isBooked, isFinished, isQuote } from "./jobstate";
 import { cleanUsername, looksLikeHash, looksLikeSalt, memberHasLogin } from "./auth";
 import { INSTALL_STEPS } from "./install";
 import { spaceName } from "./plan";
@@ -104,7 +105,7 @@ export function shortName(name: string): string {
 export function helperVisits(jobs: readonly VisitJob[], crew: readonly CrewMember[], memberId: string): HelperVisit[] {
   return jobs
     .filter((job) => assignedTo(job, crew) === memberId && !job.paidOn)
-    .filter((job) => job.status === "booked" || job.status === "in_progress" || job.status === "done")
+    .filter((job) => isBooked(job) || isFinished(job))
     .slice()
     .sort((a, b) => `${a.scheduledOn ?? "9999"}${a.startsAt ?? ""}`.localeCompare(`${b.scheduledOn ?? "9999"}${b.startsAt ?? ""}`))
     .map((job) => ({
@@ -116,7 +117,7 @@ export function helperVisits(jobs: readonly VisitJob[], crew: readonly CrewMembe
       endsAt: job.endsAt ?? null,
       rooms: job.rooms ?? [],
       notes: job.notes.replace(/\$\s?[\d,]+(\.\d+)?/g, "").replace(/\s{2,}/g, " ").trim(),
-      done: job.status === "done",
+      done: isFinished(job),
       steps: (job.checklist ?? []).flatMap((row) => {
         if (!isSpaceId(row.spaceId)) return [];
         const space = spaceName(row.spaceId);
@@ -199,8 +200,8 @@ const STAGE_NAME: Record<WorkStage, string> = {
 
 function stageOf(job: WorkJob): WorkStage {
   if (job.paidOn) return "paid";
-  if (job.status === "done") return "due";
-  if (job.status === "booked" || job.status === "in_progress") return "booked";
-  if (job.status === "quoted") return "quoted";
+  if (isFinished(job)) return "due";
+  if (isBooked(job)) return "booked";
+  if (isQuote(job)) return "quoted";
   return "lead";
 }

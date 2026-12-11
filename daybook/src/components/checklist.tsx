@@ -1,5 +1,6 @@
 "use client";
 
+import { stateOf } from "../lib/jobstate";
 import { INSTALL_STEPS, checklistFor, tallyOf, toggleStep, withAfter, withTally, withWho, type InstallStep, type SpaceCheck, type Tally } from "../lib/install";
 import { spaceName } from "../lib/plan";
 import { openPhotos } from "../lib/photo";
@@ -22,7 +23,8 @@ export function InstallList({
   crew: { id: string; name: string }[];
   onChange: (body: { checklist: SpaceCheck[]; startedAt?: string }) => void;
 }) {
-  if (status !== "booked" && status !== "in_progress") return null;
+  const state = stateOf({ status });
+  if (state !== "scheduled" && state !== "in_progress") return null;
   if (spaceIds.length === 0) return null;
   const list = checklistFor(spaceIds, checklist ?? [], assigneeId ?? "");
 

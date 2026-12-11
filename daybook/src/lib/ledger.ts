@@ -1,5 +1,7 @@
 // Cash in, cash out, and what is still owed. A paid job is money in. An expense is money out.
 
+import { isBooked, isFinished } from "./jobstate";
+
 export type ExpenseCategory = "supplies" | "mileage" | "fee" | "other";
 
 export type Expense = {
@@ -57,7 +59,7 @@ export function ledger(jobs: readonly LedgerJob[], expenses: readonly Expense[])
   const receivedCents = lines.filter((line) => line.direction === "in").reduce((sum, line) => sum + line.cents, 0);
   const spentCents = lines.filter((line) => line.direction === "out").reduce((sum, line) => sum + line.cents, 0);
   const owedCents = jobs
-    .filter((job) => !job.paidOn && job.totalCents > 0 && (job.status === "booked" || job.status === "in_progress" || job.status === "done"))
+    .filter((job) => !job.paidOn && job.totalCents > 0 && (isBooked(job) || isFinished(job)))
     .reduce((sum, job) => sum + job.totalCents, 0);
   return { receivedCents, spentCents, leftCents: receivedCents - spentCents, owedCents, lines };
 }
