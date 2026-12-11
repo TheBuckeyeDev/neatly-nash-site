@@ -7,3 +7,8 @@
 
 [build.environment]
   NODE_VERSION = "22"
+
+# The app is a Next.js server, not a folder of HTML files.
+# Without this, Netlify uploads .next as a static site and every page 404s.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
