@@ -77,6 +77,8 @@ test("the wordmark copies the site logo's type, weight, color, and line", () => 
   assert.equal(app.includes(".mark-rule"), false);
   assert.equal(app.includes("width: 42%"), false);
   assert.match(app, /\.tabs \{[\s\S]*?padding: 8px 8px calc\(8px \+ env\(safe-area-inset-bottom\)\)/);
+  const top = app.match(/\.top \{([^}]+)\}/)?.[1] ?? "";
+  assert.equal(/position:\s*sticky/.test(top), false, "header logo must scroll away, not drag");
 });
 
 test("a desktop pin uses the home screen icon", () => {
