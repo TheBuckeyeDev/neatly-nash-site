@@ -47,8 +47,8 @@ export function applyDepositsToShelf(shelfRaw: string, deposits: readonly { jobI
     const row = item as { id?: string; depositOn?: string | null; status?: string; transitions?: unknown[] };
     const id = row.id ?? "";
     const paidDay = map.get(id);
-    if (!paidDay || row.depositOn) return item;
-    const state = stateOf(row as { status?: string });
+    if (!paidDay || row.depositOn || typeof row.status !== "string") return item;
+    const state = stateOf({ status: row.status, depositOn: row.depositOn });
     if (!["lead", "estimate_drafted", "estimate_sent", "accepted"].includes(state)) return item;
     const at = new Date().toISOString();
     const transitions = addTransition(cleanTransitions(row.transitions), "deposit_paid", at);

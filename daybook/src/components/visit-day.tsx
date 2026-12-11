@@ -22,6 +22,8 @@ type VisitJob = {
   clientName: string;
   clientId?: string;
   town: string;
+  phone: string;
+  email: string;
   serviceName: string;
   status: string;
   totalCents: number;
