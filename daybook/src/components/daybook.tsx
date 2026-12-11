@@ -55,6 +55,7 @@ import { PayAccountRow, PayAccountsProvider, PayButton, canAsk, usePayAccounts, 
 import { ToolList, useToolStatus } from "./tools";
 import { LATER_SECTIONS, LEAD_SECTIONS, connectBanner } from "../lib/tools";
 import { depositCents, nudgeText, withNudges } from "../lib/estimate";
+import { threadComplianceLine } from "../lib/sms";
 import { ProductRunPanel } from "./run";
 import { hashPassword, memberHasLogin, passwordProblem, sealPassword, usernameProblem } from "../lib/auth";
 import { recordSignInTry, signInLimited } from "../lib/signin-limit";
@@ -1666,6 +1667,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           onHome={showHome}
           onBack={goBack}
           onPhotos={openCapture}
+          complianceLine={threadComplianceLine(settings.smsA2pRegistered)}
         />
       ) : null}
       {tool === "invoice" ? (
@@ -4847,6 +4849,14 @@ function RatesPanel({
             onChange={(event) => setDraft({ ...draft, cancelKeepsDeposit: event.target.checked })}
           />
           Keep the deposit inside the cancel window
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={draft.smsA2pRegistered}
+            onChange={(event) => setDraft({ ...draft, smsA2pRegistered: event.target.checked })}
+          />
+          Business line registered for A2P texting
         </label>
         <label>
           Towns with no travel fee

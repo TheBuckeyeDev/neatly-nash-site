@@ -65,6 +65,7 @@ export function parseSettings(value: unknown): Settings | { error: string } {
     depositPercent,
     cancelWindowHours,
     cancelKeepsDeposit: body.cancelKeepsDeposit === false ? false : true,
+    smsA2pRegistered: body.smsA2pRegistered === true,
   };
 }
 
@@ -131,6 +132,7 @@ export function settingsFromRow(row: {
     depositPercent: DEFAULT_SETTINGS.depositPercent,
     cancelWindowHours: DEFAULT_SETTINGS.cancelWindowHours,
     cancelKeepsDeposit: DEFAULT_SETTINGS.cancelKeepsDeposit,
+    smsA2pRegistered: DEFAULT_SETTINGS.smsA2pRegistered,
   };
 }
 

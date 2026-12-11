@@ -121,6 +121,7 @@ export function ThreadScreen({
   onBack,
   onPhotos,
   sentTo = null,
+  complianceLine = "",
 }: {
   people: { id: string; name: string; phone: string }[];
   messages: ThreadMessage[];
@@ -141,6 +142,7 @@ export function ThreadScreen({
   onPhotos?: (clientId: string) => void;
   /** The client whose text just went out, for the Sent line. */
   sentTo?: string | null;
+  complianceLine?: string;
 }) {
   const person = people.find((item) => item.id === openId) ?? null;
   const thread = person ? threadFor(messages, person.id) : [];
@@ -220,6 +222,7 @@ export function ThreadScreen({
           <span className="sent">Sent to {person.name.split(" ")[0]}.</span>
         ) : null}
       </p>
+      {complianceLine ? <p className="note-line">{complianceLine}</p> : null}
       {calling ? (
         <form
           className="call-panel"

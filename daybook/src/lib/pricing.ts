@@ -139,6 +139,8 @@ export type Settings = {
   cancelWindowHours: number;
   /** When true, canceling inside the window keeps the deposit. */
   cancelKeepsDeposit: boolean;
+  /** She marked her business line registered for A2P texting. Sending still uses native sms in this version. */
+  smsA2pRegistered: boolean;
 };
 
 export const DEFAULT_HOURS_PER_DAY = 8;
@@ -159,6 +161,7 @@ export const DEFAULT_SETTINGS: Settings = {
   depositPercent: 50,
   cancelWindowHours: 48,
   cancelKeepsDeposit: true,
+  smsA2pRegistered: false,
 };
 
 export type MaterialLine = {
