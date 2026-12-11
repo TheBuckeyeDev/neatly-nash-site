@@ -288,6 +288,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [invoiceFor, setInvoiceFor] = useState<string | null>(null);
   const [threadDraft, setThreadDraft] = useState("");
   const [nudgeJobId, setNudgeJobId] = useState<string | null>(null);
+  const [reviewJobId, setReviewJobId] = useState<string | null>(null);
   const [openPerson, setOpenPerson] = useState<string | null>(null);
   const [addingClient, setAddingClient] = useState(false);
   const [draft, setDraft] = useState<Draft>(starter);
@@ -859,6 +860,21 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     setBanner(`${what} for ${job.clientName}, from the bank.`);
   }
 
+  function openReview(job: Job) {
+    const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
+    if (!person) {
+      setBanner("Add them as a client first.");
+      return;
+    }
+    const first = person.name.split(" ")[0];
+    setReviewJobId(job.id);
+    setThreadFor(person.id);
+    setThreadDraft(`Hi ${first}, if the visit helps, tell me in a line.`);
+    setSentTo(null);
+    setTool("thread");
+    setBanner("");
+  }
+
   function openNudge(job: Job) {
     const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
     if (!person) {
@@ -898,16 +914,14 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
       else setBanner("Add them as a client first.");
       return;
     }
-    if (action === "text" || action === "review") {
+    if (action === "review") return openReview(job);
+    if (action === "text") {
       if (!person) {
         setBanner("Add them as a client first.");
         return;
       }
       const first = person.name.split(" ")[0];
-      textClient(
-        person.id,
-        action === "review" ? `Hi ${first}, if the visit helps, tell me in a line.` : `Hi ${first}, I can help with that. What day works?`,
-      );
+      textClient(person.id, `Hi ${first}, I can help with that. What day works?`);
       return;
     }
     if (action === "mail") {
@@ -1616,6 +1630,14 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
               const nudged = jobs.find((item) => item.id === nudgeJobId && item.clientId === clientId);
               if (nudged) openBook().updateJob(nudged.id, { nudgedAt: new Date().toISOString() });
               setNudgeJobId(null);
+            }
+            if (reviewJobId) {
+              const asked = jobs.find((item) => item.id === reviewJobId && item.clientId === clientId);
+              if (asked && stateOf(asked) === "done") {
+                openBook().updateJob(asked.id, { status: "review_asked" });
+                remember("review", person.name, "Review asked.", clientId, asked.id);
+              }
+              setReviewJobId(null);
             }
             remember("text", person.name, body, clientId);
             refreshBook();

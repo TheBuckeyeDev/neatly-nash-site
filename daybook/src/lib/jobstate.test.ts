@@ -72,3 +72,7 @@ test("a client row speaks for the job that is up first", () => {
   assert.equal(clientFace(person, [jobs[0]!], today).nextAction, "Ask for a review");
   assert.equal(clientFace({ ...person, reached: false }, [], today).nextAction, "Call them");
 });
+
+test("a finished visit can move to review asked", () => {
+  assert.equal(canMove("done", "review_asked"), true);
+});
