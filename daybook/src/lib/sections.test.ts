@@ -81,6 +81,7 @@ test("Today, Clients, and Business use the same section break", () => {
   const today = between(screen, "function Today(", "function DayRow");
   assert.match(today, /className="today banded"/);
   ownBands(today, ["Also", "Price a room"]);
+  assert.match(today, /Finish visit/);
   const price = today.indexOf("Price a room", today.indexOf("Also"));
   const someone = today.indexOf("Someone new");
   assert.equal(today.lastIndexOf('className="band"', price), today.lastIndexOf('className="band"', someone));
@@ -91,9 +92,9 @@ test("Today, Clients, and Business use the same section break", () => {
 
   const business = between(screen, "function BusinessHub", "function JobsPanel");
   assert.match(business, /className="today banded"/);
-  ownBands(business, ["Visits", "Money", "In touch", "How you work"]);
-  const howYouWork = business.slice(business.indexOf("How you work"));
-  assert.match(howYouWork, /onClick=\{onConnections\}[\s\S]*<h3>Connections<\/h3>/);
+  ownBands(business, ["Visits", "Money", "In touch", "How you work", "Settings"]);
+  const howYouWork = business.slice(business.indexOf("Settings"));
+  assert.match(howYouWork, /onClick=\{onConnections\}[\s\S]*<strong>Connections<\/strong>/);
   assert.match(screen, /onConnections=\{openConnections\}/);
 
   const jobs = between(screen, "function JobsPanel", "function ToolLinks");

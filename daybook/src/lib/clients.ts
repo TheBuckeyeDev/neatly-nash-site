@@ -1,6 +1,6 @@
 // One person, and the work attached to them. The book stays on this phone.
 
-import { planDay } from "./day";
+import { clientFace, isBooked, isFinished, isQuote, ownJobs, type Stage } from "./jobstate";
 
 export const LEAD_SOURCES = [
   { id: "text", name: "A text" },
@@ -36,6 +36,9 @@ export type ClientJob = {
   email: string;
   onCalendar?: boolean;
   paidOn?: string | null;
+  depositOn?: string | null;
+  sentAt?: string | null;
+  nudge?: boolean;
 };
 
 export type Account = {
@@ -43,10 +46,12 @@ export type Account = {
   jobs: ClientJob[];
   openCents: number;
   owedCents: number;
+  stage: Stage;
+  status: string;
   next: string;
+  /** The job the row speaks for, when there is one. */
+  jobId: string | null;
 };
-
-const OPEN = new Set(["walkthrough", "quoted", "booked", "in_progress"]);
 
 export function personKey(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, " ");
@@ -171,29 +176,13 @@ export function upsertPerson(
 export function accounts(people: readonly Person[], jobs: readonly ClientJob[], today: string): Account[] {
   return people
     .map((person) => {
-      const own = jobs.filter((job) => job.clientId === person.id || (!job.clientId && personKey(job.clientName) === personKey(person.name)));
-      const openCents = own.filter((job) => OPEN.has(job.status)).reduce((sum, job) => sum + job.totalCents, 0);
-      const owedCents = own.filter((job) => job.status === "done" && !job.paidOn).reduce((sum, job) => sum + job.totalCents, 0);
-      return { person, jobs: own, openCents, owedCents, next: nextLine(person, own, today) };
+      const own = ownJobs(person, jobs);
+      const openCents = own.filter((job) => isQuote(job) || isBooked(job)).reduce((sum, job) => sum + job.totalCents, 0);
+      const owedCents = own.filter((job) => isFinished(job) && !job.paidOn).reduce((sum, job) => sum + job.totalCents, 0);
+      const face = clientFace(person, own, today);
+      return { person, jobs: own, openCents, owedCents, stage: face.stage, status: face.statusText, next: face.nextAction, jobId: face.job?.id ?? null };
     })
     .sort((a, b) => a.person.name.localeCompare(b.person.name));
-}
-
-function nextLine(person: Person, jobs: readonly ClientJob[], today: string): string {
-  if (jobs.length === 0) {
-    if (!person.phone.trim()) return "Add a phone";
-    if (!person.reached) return "Call them";
-    return "Price a room";
-  }
-  const plan = planDay(jobs, today);
-  if (!plan.next) return "Finished";
-  if (plan.next.action === "book") return "Pick a day";
-  if (plan.next.action === "calendar") return "Put it on the calendar";
-  if (plan.next.action === "pay") return "Ask them to pay";
-  if (plan.next.action === "text") return "Send a text";
-  if (plan.next.action === "mail") return "Send an email";
-  if (plan.next.action === "done") return "Mark it done";
-  return plan.next.when;
 }
 
 function cleanSource(value: unknown): LeadSource | "" {

@@ -23,11 +23,12 @@ import { CREW_OWNER, MAX_CREW, cleanCrew, type CrewMember } from "./crew";
 import { cleanExpense, cleanExpenses, type Expense } from "./ledger";
 import { billedCents, cleanRun, runFromMaterials, spentCents, type ProductRun } from "./run";
 import { demoCrew, demoExpenses, demoMessages, demoShelf, demoWaiting, looksLikeSample, untouchedDemo, DEMO_SAM } from "./sample";
-import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } from "./records";
+import { cleanDate, cleanPerson, cleanPhotoRelease, isJobStatus, parseSettings, type PhotoRelease } from "./records";
+import { addTransition, canMove, cleanTransitions, stateFromLegacy, stateName, stateOf, type JobState, type Transition } from "./jobstate";
 import { cleanClock, clocksInOrder } from "./when";
-import { cleanRequests, newRequest, type Request, type RequestStatus } from "./capture";
+import { cleanDraft, cleanRequests, newRequest, type DraftRange, type Request, type RequestStatus } from "./capture";
 import { FIRST_INVOICE, numberInvoices } from "./invoice";
-import { cleanUsername, looksLikeHash, looksLikeSalt, nameFromUsername, usernameProblem, DECOY_SALT, DEMO_ORGANIZER } from "./auth";
+import { cleanUsername, looksLikeHash, looksLikeSalt, nameFromUsername, usernameProblem, DECOY_SALT } from "./auth";
 import { PRODUCT_NAME } from "./product";
 import { cleanChecklist, type SpaceCheck } from "./install";
 import { cleanPlan, type SpacePlan } from "./plan";
@@ -72,6 +73,12 @@ export type SavedJob = {
   nudgedAt?: string | null;
   run?: ProductRun;
   invoiceNo?: number | null;
+  /** Every status change, oldest first. */
+  transitions?: Transition[];
+  photoRelease?: PhotoRelease;
+  photoReleaseAt?: string | null;
+  /** The signed range from their photos, kept beside the walkthrough price. */
+  intakeRange?: DraftRange | null;
 };
 
 export type Visit = {
@@ -124,6 +131,10 @@ type Shelf = {
   invoiceSeq: number;
   /** True while the book is the sample she was handed on first open. */
   sample: boolean;
+  /** Read-only sample in this tab only. Nothing saves or sends. */
+  peek?: boolean;
+  /** The calendar day this peek session started, for a nightly reset. */
+  peekDay?: string;
   /** The code another phone uses to open this same book. */
   shareCode: string | null;
   revised: number;
@@ -135,39 +146,98 @@ type Shelf = {
 type Memory = {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 };
 
-export function openBook(memory: Memory = browserMemory()) {
+let activeMemory: Memory | undefined;
+
+/** When set, the book reads and writes this memory instead of localStorage (peek session). */
+export function setBookMemory(memory: Memory | undefined): void {
+  activeMemory = memory;
+}
+
+let nodeSession: Map<string, string> | undefined;
+
+export function sessionBookMemory(): Memory {
+  if (typeof sessionStorage !== "undefined") return sessionStorage;
+  nodeSession ??= new Map<string, string>();
+  const blank = nodeSession;
+  return {
+    getItem: (key) => blank.get(key) ?? null,
+    setItem: (key, value) => {
+      blank.set(key, value);
+    },
+    removeItem: (key) => {
+      blank.delete(key);
+    },
+  };
+}
+
+export function clearSessionBook(): void {
+  const session = sessionBookMemory();
+  if (typeof session.removeItem === "function") session.removeItem(STORAGE_KEY);
+  else if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(STORAGE_KEY);
+  if (activeMemory === session) activeMemory = undefined;
+}
+
+function bookMemory(): Memory {
+  return activeMemory ?? browserMemory();
+}
+
+export function openBook(memory: Memory = bookMemory()) {
   return {
     load(): Shelf {
       return read(memory);
     },
-    /** A phone with no book yet opens the sample, signed out, as the demo organizer. */
+    memory(): Memory {
+      return memory;
+    },
+    /** Opens the read-only sample in this tab. It does not touch the real book on the phone. */
+    beginLookAround(today: string): Shelf {
+      const session = sessionBookMemory();
+      setBookMemory(session);
+      write(
+        session,
+        {
+          ...demoShelf(today),
+          feed: [],
+          messages: demoMessages(),
+          waiting: demoWaiting(),
+          posted: [],
+          crew: demoCrew(),
+          expenses: demoExpenses(today),
+          requests: [],
+          signedIn: CREW_OWNER,
+          sample: true,
+          peek: true,
+          peekDay: today,
+        },
+        true,
+      );
+      return read(session);
+    },
+    leaveLookAround(): void {
+      clearSessionBook();
+    },
+    /** A phone with no book yet can still plant a writable sample (tests and legacy). */
     ensureDemo(today: string): Shelf {
       if (memory.getItem(STORAGE_KEY)) return read(memory);
-      const crew = demoCrew().map((member) =>
-        member.role === "owner"
-          ? {
-              ...member,
-              name: nameFromUsername(DEMO_ORGANIZER.username),
-              username: DEMO_ORGANIZER.username,
-              passwordSalt: DEMO_ORGANIZER.passwordSalt,
-              passwordHash: DEMO_ORGANIZER.passwordHash,
-            }
-          : member,
+      write(
+        memory,
+        {
+          ...demoShelf(today),
+          feed: [],
+          messages: demoMessages(),
+          waiting: demoWaiting(),
+          posted: [],
+          crew: demoCrew(),
+          expenses: demoExpenses(today),
+          requests: [],
+          signedIn: null,
+          sample: true,
+        },
+        true,
       );
-      write(memory, {
-        ...demoShelf(today),
-        feed: [],
-        messages: demoMessages(),
-        waiting: demoWaiting(),
-        posted: [],
-        crew,
-        expenses: demoExpenses(today),
-        requests: [],
-        signedIn: null,
-        sample: true,
-      });
       return read(memory);
     },
     plantDemo(today: string): Shelf {
@@ -282,6 +352,24 @@ export function openBook(memory: Memory = browserMemory()) {
         name: existing.name === "You" ? nameFromUsername(login.username) : existing.name,
       };
       shelf.signedIn = existing.id;
+      write(memory, shelf);
+      return read(memory);
+    },
+    /** Sets a new phone lock without the old password. Anyone on this phone can do it. */
+    resetOrganizerPassword(value: { passwordSalt: unknown; passwordHash: unknown }): Shelf | { error: "password"; message: string } {
+      if (!looksLikeSalt(value.passwordSalt) || !looksLikeHash(value.passwordHash)) {
+        return { error: "password", message: "Use 8 or more characters." };
+      }
+      const shelf = read(memory);
+      const index = shelf.crew.findIndex((member) => member.role === "owner");
+      const owner = shelf.crew[index];
+      if (!owner) return { error: "password", message: "Open your book first." };
+      shelf.crew[index] = {
+        ...owner,
+        passwordSalt: value.passwordSalt,
+        passwordHash: value.passwordHash,
+      };
+      shelf.signedIn = owner.id;
       write(memory, shelf);
       return read(memory);
     },
@@ -429,8 +517,10 @@ export function openBook(memory: Memory = browserMemory()) {
       const quote = priced.quote;
       const previous =
         replaceId && /^[0-9a-f-]{36}$/i.test(replaceId)
-          ? shelf.jobs.find((job) => job.id === replaceId && (job.status === "quoted" || job.status === "lead"))
+          ? shelf.jobs.find((job) => job.id === replaceId && ["lead", "estimate_drafted", "estimate_sent", "accepted"].includes(stateOf(job)))
           : undefined;
+      const was = previous ? stateOf(previous) : null;
+      const state: JobState = was === "estimate_sent" || was === "accepted" ? was : "estimate_drafted";
       const run = keepRun(
         previous?.run,
         runFromMaterials(input.materials, input.ownedCreditCents, shelf.settings.binMarkupBps, quote.materialsCents),
@@ -443,7 +533,10 @@ export function openBook(memory: Memory = browserMemory()) {
         email,
         town: input.town,
         serviceName: serviceName(input.service),
-        status: "quoted",
+        status: state,
+        transitions: addTransition(previous?.transitions, state, new Date().toISOString()),
+        sentAt: previous?.sentAt ?? null,
+        nudgedAt: previous?.nudgedAt ?? null,
         laborCents: quote.laborCents,
         materialsCents,
         travelCents: quote.travelCents,
@@ -472,6 +565,8 @@ export function openBook(memory: Memory = browserMemory()) {
           ...(input.organizers && input.organizers > 1 ? { organizers: input.organizers } : {}),
         },
         run,
+        ...(previous?.intakeRange ? { intakeRange: previous.intakeRange } : {}),
+        ...(record.intakeRange !== undefined ? { intakeRange: cleanDraft(record.intakeRange) } : {}),
       };
       const linked = upsertPerson(shelf.clients, {
         id: previous?.clientId,
@@ -495,8 +590,9 @@ export function openBook(memory: Memory = browserMemory()) {
       const existing = shelf.jobs[index];
       if (!existing) return null;
       const record = body as Record<string, unknown>;
-      const status = typeof record.status === "string" ? record.status : existing.status;
-      if (!isJobStatus(status)) return { error: `That status isn't one ${PRODUCT_NAME} uses.` };
+      if (record.status !== undefined && (typeof record.status !== "string" || !isJobStatus(record.status))) {
+        return { error: `That status isn't one ${PRODUCT_NAME} uses.` };
+      }
       const clientName = record.clientName === undefined ? existing.clientName : cleanPerson(record.clientName, 120);
       if (clientName === "") return { error: "The client still needs a name." };
       const phone = record.phone === undefined ? existing.phone : cleanPerson(record.phone, 40);
@@ -519,15 +615,36 @@ export function openBook(memory: Memory = browserMemory()) {
       if (depositOn && typeof depositOn === "object") return depositOn;
       const sentAt = record.sentAt === undefined ? existing.sentAt ?? null : cleanStamp(record.sentAt);
       const nudgedAt = record.nudgedAt === undefined ? existing.nudgedAt ?? null : cleanStamp(record.nudgedAt);
+      const photoRelease = record.photoRelease === undefined ? existing.photoRelease : cleanPhotoRelease(record.photoRelease);
+      const photoReleaseAt =
+        record.photoReleaseAt === undefined ? existing.photoReleaseAt ?? null : cleanStamp(record.photoReleaseAt);
       const checklist = record.checklist === undefined ? existing.checklist : cleanChecklist(record.checklist);
       const startedAt = record.startedAt === undefined ? existing.startedAt ?? null : cleanStamp(record.startedAt);
+      const moved = moveState(existing, typeof record.status === "string" ? record.status : null, { sentAt, depositOn, scheduledOn: scheduled });
+      if ("error" in moved) return moved;
+      const intakeRange =
+        record.intakeRange === undefined ? existing.intakeRange ?? null : cleanDraft(record.intakeRange);
+      let laborCents = existing.laborCents;
+      let totalCents = existing.totalCents;
+      if (record.laborCents !== undefined || record.totalCents !== undefined) {
+        const labor = record.laborCents !== undefined ? Number(record.laborCents) : existing.laborCents;
+        const total = record.totalCents !== undefined ? Number(record.totalCents) : existing.totalCents;
+        if (!Number.isInteger(labor) || labor < 0 || !Number.isInteger(total) || total < 0) {
+          return { error: "That amount didn't save." };
+        }
+        laborCents = labor;
+        totalCents = total;
+      }
       const job: SavedJob = {
         ...existing,
         clientName,
         phone,
         email,
         notes,
-        status: status satisfies JobStatus,
+        laborCents,
+        totalCents,
+        status: moved.state,
+        transitions: moved.transitions,
         assigneeId,
         scheduledOn: scheduled,
         startsAt,
@@ -538,8 +655,11 @@ export function openBook(memory: Memory = browserMemory()) {
         depositOn,
         sentAt,
         nudgedAt,
+        photoRelease,
+        photoReleaseAt,
         checklist,
         startedAt,
+        intakeRange,
       };
       shelf.jobs[index] = job;
       const linked = upsertPerson(shelf.clients, {
@@ -684,7 +804,7 @@ export function openBook(memory: Memory = browserMemory()) {
     },
     updateRequest(
       id: string,
-      patch: { clientId?: string | null; jobId?: string | null; status?: RequestStatus },
+      patch: { clientId?: string | null; jobId?: string | null; status?: RequestStatus; rangeSignedAt?: string | null },
     ): { request: Request } | { error: string } | null {
       const shelf = read(memory);
       const index = shelf.requests.findIndex((item) => item.id === id);
@@ -699,7 +819,8 @@ export function openBook(memory: Memory = browserMemory()) {
       const estimated = shelf.jobs.some((job) => job.id === jobId && job.status !== "lead");
       if (status === "priced" && !estimated) return { error: "Save the estimate first." };
       if (status === "captured" && clientId) status = "tied";
-      const request: Request = { ...existing, clientId, jobId, status };
+      const rangeSignedAt = patch.rangeSignedAt === undefined ? existing.rangeSignedAt ?? null : patch.rangeSignedAt;
+      const request: Request = { ...existing, clientId, jobId, status, rangeSignedAt };
       const lead = shelf.jobs.find((job) => job.id === existing.jobId && job.status === "lead");
       if (lead && (status === "dropped" || jobId !== lead.id || clientId !== existing.clientId)) {
         shelf.jobs = shelf.jobs.filter((job) => job.id !== lead.id);
@@ -803,7 +924,36 @@ export function openBook(memory: Memory = browserMemory()) {
   };
 }
 
-/** Photos tied to a client become a Lead job on her book, with no price until she estimates it. */
+/**
+ * The one way a job changes status. A step she asked for has to follow from where the job is.
+ * Facts she records move it too: a sent estimate, a deposit, a day picked or cleared.
+ */
+function moveState(
+  existing: SavedJob,
+  asked: string | null,
+  facts: { sentAt: string | null; depositOn: string | null; scheduledOn: string | null },
+): { state: JobState; transitions: Transition[] } | { error: string } {
+  const from = stateOf(existing);
+  const at = new Date().toISOString();
+  let log = cleanTransitions(existing.transitions);
+  if (asked !== null) {
+    const to = stateFromLegacy({ ...existing, ...facts, status: asked });
+    if (!canMove(from, to)) return { error: `${stateName(from)} can't go straight to ${stateName(to).toLowerCase()}.` };
+    if (to === "scheduled" && !facts.scheduledOn) return { error: "Pick a day first." };
+    return { state: to, transitions: to === from ? log : addTransition(log, to, at) };
+  }
+  let state = from;
+  const step = (to: JobState) => {
+    state = to;
+    log = addTransition(log, to, at);
+  };
+  if (facts.sentAt && !existing.sentAt && (state === "lead" || state === "estimate_drafted")) step("estimate_sent");
+  if (facts.depositOn && !existing.depositOn && ["lead", "estimate_drafted", "estimate_sent", "accepted"].includes(state)) step("deposit_paid");
+  if (facts.scheduledOn && state === "deposit_paid") step("scheduled");
+  if (!facts.scheduledOn && state === "scheduled") step("deposit_paid");
+  return { state, transitions: log };
+}
+
 /** Color order is part of the same quote. Turning it on after a save runs priceQuote again. */
 function repriceColor(existing: SavedJob, color: boolean, shelf: Shelf): SavedJob | null {
   const visit = existing.visit;
@@ -854,6 +1004,7 @@ function openLead(shelf: Shelf, request: Request): void {
     town: person.town,
     serviceName: serviceName(draft?.service ?? "reset"),
     status: "lead",
+    transitions: addTransition([], "lead", new Date().toISOString()),
     laborCents: 0,
     materialsCents: 0,
     travelCents: 0,
@@ -912,6 +1063,8 @@ function read(memory: Memory): Shelf {
       signedIn?: unknown;
       invoiceSeq?: unknown;
       sample?: unknown;
+      peek?: unknown;
+      peekDay?: unknown;
       shareCode?: unknown;
       revised?: unknown;
       savedAt?: unknown;
@@ -936,6 +1089,8 @@ function read(memory: Memory): Shelf {
       signedIn: cleanMember(parsed.signedIn),
       invoiceSeq: numbered.seq,
       sample: typeof parsed.sample === "boolean" ? parsed.sample : looksLikeSample(jobs),
+      peek: parsed.peek === true,
+      peekDay: typeof parsed.peekDay === "string" ? parsed.peekDay : undefined,
       shareCode: typeof parsed.shareCode === "string" && validShareCode(parsed.shareCode) ? parsed.shareCode : null,
       revised: typeof parsed.revised === "number" && parsed.revised > 0 ? Math.floor(parsed.revised) : 0,
       savedAt: typeof parsed.savedAt === "string" ? parsed.savedAt : "",
@@ -985,19 +1140,45 @@ function cleanSeq(value: unknown): number {
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 0;
 }
 
+export function restorePeekIfFresh(today: string): boolean {
+  const session = sessionBookMemory();
+  const raw = session.getItem(STORAGE_KEY);
+  if (!raw) return false;
+  try {
+    const parsed = JSON.parse(raw) as { peek?: unknown; peekDay?: unknown };
+    if (parsed.peek !== true) {
+      if (typeof session.removeItem === "function") session.removeItem(STORAGE_KEY);
+      return false;
+    }
+    if (typeof parsed.peekDay !== "string" || parsed.peekDay !== today) {
+      if (typeof session.removeItem === "function") session.removeItem(STORAGE_KEY);
+      return false;
+    }
+    setBookMemory(session);
+    return true;
+  } catch {
+    if (typeof session.removeItem === "function") session.removeItem(STORAGE_KEY);
+    return false;
+  }
+}
+
 function write(
   memory: Memory,
   shelf: Omit<Shelf, "invoiceSeq" | "sample" | "shareCode" | "revised" | "savedAt" | "touches"> & {
     invoiceSeq?: number;
     sample?: boolean;
+    peek?: boolean;
+    peekDay?: string;
     shareCode?: string | null;
     revised?: number;
     savedAt?: string;
     touches?: Record<string, string>;
   },
+  force = false,
 ) {
-  const numbered = numberInvoices(shelf.jobs, shelf.invoiceSeq ?? 0);
   const previous = readStored(memory);
+  if (previous?.peek && !force) return;
+  const numbered = numberInvoices(shelf.jobs, shelf.invoiceSeq ?? 0);
   const now = new Date().toISOString();
   const touches = { ...(previous?.touches ?? {}), ...(shelf.touches ?? {}) };
   const before = new Map((previous?.jobs ?? []).map((job) => [job.id, JSON.stringify(job)]));
@@ -1088,7 +1269,9 @@ function normalizeJob(job: SavedJob): SavedJob {
   const plan = cleanPlan(job.plan);
   const checklist = cleanChecklist(job.checklist);
   const startedAt = cleanStamp(job.startedAt);
-  const rest: SavedJob = { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt, run, invoiceNo, plan, checklist, startedAt };
+  const status = stateFromLegacy({ ...job, depositOn, sentAt });
+  const transitions = cleanTransitions(job.transitions);
+  const rest: SavedJob = { ...job, status, transitions, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt, run, invoiceNo, plan, checklist, startedAt };
   if (!plan) delete rest.plan;
   if (!checklist) delete rest.checklist;
   if (!visit) delete rest.visit;

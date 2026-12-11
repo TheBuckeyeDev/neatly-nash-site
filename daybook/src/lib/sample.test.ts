@@ -29,7 +29,7 @@ test("a first open already has a next step", () => {
   assert.equal(plan.next?.clientName, "Maya Ellis");
   assert.equal(plan.next?.action, "calendar");
   assert.equal(plan.waiting.some((card) => card.clientName === "Sam Reyes" && card.action === "call"), true);
-  assert.equal(plan.waiting.some((card) => card.clientName === "Jordan Hale" && card.action === "book"), true);
+  assert.equal(plan.waiting.some((card) => card.clientName === "Jordan Hale" && card.action === "deposit"), true);
 });
 
 test("sample data is planted once and does not replace her book", () => {

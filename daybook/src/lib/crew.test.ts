@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEMO_ORGANIZER, hashPassword, sealPassword } from "./auth.ts";
+import { DEMO_ORGANIZER, hashPassword, memberHasLogin, sealPassword } from "./auth.ts";
 import { openBook } from "./book.ts";
 import { assignedTo, CREW_HELPER, CREW_OWNER, helperVisits, shortName, visitText, workflow } from "./crew.ts";
 
@@ -80,7 +80,7 @@ test("a helper's visits carry no price, phone, or last name, and the text says o
   const shelf = book.load();
   const helper = shelf.crew.find((member) => member.role === "helper");
   assert.ok(helper);
-  const job = shelf.jobs.find((item) => item.status === "booked");
+  const job = shelf.jobs.find((item) => item.status === "scheduled");
   assert.ok(job);
   book.updateJob(job.id, { assigneeId: helper.id, notes: "Gate code 4411. Quoted $1,200." });
   const after = book.load();
@@ -146,17 +146,19 @@ test("the organizer signs in with a username and password, and a helper does not
   assert.equal(JSON.stringify(visits).includes("120000"), false);
 });
 
-test("the demo organizer opens the sample, and her own sign-in replaces it", async () => {
+test("the sample book can get a phone lock, and her own sign-in replaces it", async () => {
   const book = openBook(memory());
   const planted = book.ensureDemo("2026-12-07");
   assert.equal(planted.sample, true);
   assert.equal(planted.signedIn, null);
   assert.ok(planted.jobs.length > 0);
   const owner = planted.crew.find((member) => member.role === "owner");
-  assert.equal(owner?.username, DEMO_ORGANIZER.username);
-  assert.equal(JSON.stringify(planted).includes(DEMO_ORGANIZER.password), false);
+  assert.equal(memberHasLogin(owner), false);
   assert.equal(book.ensureDemo("2026-12-08").clients.length, planted.clients.length);
 
+  const login = await sealPassword(DEMO_ORGANIZER.password);
+  const loginSet = book.setOrganizerLogin({ username: DEMO_ORGANIZER.username, ...login });
+  assert.ok(!("error" in loginSet));
   const hash = await hashPassword(DEMO_ORGANIZER.password, book.saltFor(DEMO_ORGANIZER.username));
   const signed = book.signInWith(DEMO_ORGANIZER.username, hash);
   assert.ok(!("error" in signed));
@@ -169,7 +171,7 @@ test("the demo organizer opens the sample, and her own sign-in replaces it", asy
   const asHelper = book.signInWith("jopark", helperSeal.passwordHash);
   assert.ok(!("error" in asHelper));
   assert.notEqual(asHelper.signedIn, CREW_OWNER);
-  const visit = asHelper.jobs.find((job) => job.status === "booked");
+  const visit = asHelper.jobs.find((job) => job.status === "scheduled");
   assert.ok(visit);
   book.updateJob(visit.id, { assigneeId: asHelper.signedIn, notes: "Gate code 4411. Quoted $1,200." });
   const after = book.load();

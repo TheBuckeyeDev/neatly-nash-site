@@ -2,7 +2,18 @@
 
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Tabs, type Section } from "./tabs";
-import { latestVisit, matchesJob, openBook, type BookMessage, type FeedItem, type FeedKind, type Visit } from "../lib/book";
+import {
+  clearSessionBook,
+  latestVisit,
+  matchesJob,
+  openBook,
+  restorePeekIfFresh,
+  setBookMemory,
+  type BookMessage,
+  type FeedItem,
+  type FeedKind,
+  type Visit,
+} from "../lib/book";
 import { PRODUCT_NAME } from "../lib/product";
 import { LEAD_SOURCES, accounts, sourceLabel, type Person } from "../lib/clients";
 import {
@@ -25,8 +36,10 @@ import {
   suppliesFromLines,
   type Connections,
 } from "../lib/connections";
-import { planDay, type DayAction, type DayCard } from "../lib/day";
-import type { HomeNext } from "../lib/home";
+import { dayCard, planDay, todayStops, type DayAction, type DayCard } from "../lib/day";
+import { VisitDayMode } from "./visit-day";
+import { lineFor, type HomeNext } from "../lib/home";
+import { clientFace, isBooked, isFinished, isQuote, isVisit, jobFace, movesFrom, stateName, stateOf, type Transition } from "../lib/jobstate";
 import { InvoiceScreen, MonthScreen, PostsScreen, ReviewsScreen, ThreadScreen } from "./desk";
 import { LedgerScreen } from "./ledger";
 import { TeamScreen } from "./team";
@@ -41,15 +54,17 @@ import type { DepositMatch } from "../lib/bank";
 import { PayAccountRow, PayAccountsProvider, PayButton, canAsk, usePayAccounts, type PayAsk } from "./pay";
 import { ToolList, useToolStatus } from "./tools";
 import { LATER_SECTIONS, LEAD_SECTIONS, connectBanner } from "../lib/tools";
-import { depositCents, nudgeText, withNudges } from "../lib/estimate";
+import { bookingTerms, depositCents, nudgeText, withNudges } from "../lib/estimate";
+import { threadComplianceLine } from "../lib/sms";
 import { ProductRunPanel } from "./run";
-import { DEMO_ORGANIZER, hashPassword, memberHasLogin, passwordProblem, sealPassword, usernameProblem } from "../lib/auth";
+import { hashPassword, memberHasLogin, passwordProblem, sealPassword, usernameProblem } from "../lib/auth";
+import { recordSignInTry, signInLimited } from "../lib/signin-limit";
 import { EMPTY } from "../lib/empty";
 import { assignedTo, helperVisits, shortName, visitText, workflow, type CrewMember } from "../lib/crew";
-import type { Expense } from "../lib/ledger";
+import { taxCsv, type Expense } from "../lib/ledger";
 import type { ProductRun } from "../lib/run";
 import { DEMO_SAM } from "../lib/sample";
-import { pipeline, type PipelineStage } from "../lib/pipeline";
+import { bookings, pipeline, type PipelineStage } from "../lib/pipeline";
 import { deskPosts, revealPair } from "../lib/posts";
 import { Answer, HomeScreen } from "./home";
 import { LegalLinks, LegalScreen } from "./legal";
@@ -110,7 +125,6 @@ import {
   type Settings,
   type SpaceId,
 } from "../lib/pricing";
-import { JOB_STATUSES } from "../lib/records";
 import { longDate } from "../lib/tuneup";
 import { bookTotals, extrasLine, owedCents, owedLine, priceLine, workCents } from "../lib/money";
 
@@ -154,13 +168,13 @@ type Job = {
   run?: ProductRun;
   checklist?: SpaceCheck[];
   startedAt?: string | null;
+  transitions?: Transition[];
+  photoRelease?: import("../lib/records").PhotoRelease;
+  photoReleaseAt?: string | null;
 };
 
-type QuoteSteps = {
-  onDeposit: (job: Job) => void;
-  onNudge: (job: Job) => void;
-  onEstimate: (job: Job) => void;
-};
+/** Every screen runs a job's next step through this one handler. */
+type RunStep = (job: Job, action: DayAction, day?: string) => void;
 
 type Draft = {
   clientName: string;
@@ -261,8 +275,11 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [passed, setPassed] = useState<{ jobId: string; memberId: string; from: string | null } | null>(null);
   const [signedIn, setSignedIn] = useState<string | null>(null);
   const [sample, setSample] = useState(false);
+  const [peek, setPeek] = useState(false);
   const [legal, setLegal] = useState<null | "privacy" | "terms">(null);
   const [creating, setCreating] = useState(false);
+  const [forgotting, setForgotting] = useState(false);
+  const [ribbonHidden, setRibbonHidden] = useState(false);
   const [ready, setReady] = useState(false);
   const [posted, setPosted] = useState<string[]>([]);
   const [calling, setCalling] = useState<string | null>(null);
@@ -271,6 +288,8 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [threadFor, setThreadFor] = useState<string | null>(null);
   const [invoiceFor, setInvoiceFor] = useState<string | null>(null);
   const [threadDraft, setThreadDraft] = useState("");
+  const [nudgeJobId, setNudgeJobId] = useState<string | null>(null);
+  const [reviewJobId, setReviewJobId] = useState<string | null>(null);
   const [openPerson, setOpenPerson] = useState<string | null>(null);
   const [addingClient, setAddingClient] = useState(false);
   const [draft, setDraft] = useState<Draft>(starter);
@@ -334,7 +353,9 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }, [draft, savedMark]);
 
   useEffect(() => {
-    const shelf = openBook().ensureDemo(utcToday());
+    const today = utcToday();
+    restorePeekIfFresh(today);
+    const shelf = openBook().load();
     setSettings(shelf.settings);
     setConnections(shelf.connections);
     setJobs(shelf.jobs);
@@ -348,6 +369,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     setRequests(shelf.requests);
     setSignedIn(shelf.signedIn);
     setSample(shelf.sample);
+    setPeek(shelf.peek === true);
     setReady(true);
   }, []);
 
@@ -355,7 +377,8 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     let sentNew = false;
     const arrive = () => {
       const book = openBook();
-      if (!book.load().sample) return;
+      const shelf = book.load();
+      if (!shelf.sample || shelf.peek) return;
       const saved = book.deliver();
       if ("error" in saved) {
         if (!sentNew) {
@@ -401,6 +424,23 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
       .then((body: { model?: boolean } | null) => setModelOn(Boolean(body?.model)))
       .catch(() => setModelOn(false));
   }, []);
+
+  useEffect(() => {
+    if (!signedIn || peek) return;
+    const shelf = openBook().exportJson();
+    void fetch("/api/pay/deposits", {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ shelf }),
+    })
+      .then(async (response) => {
+        const body = (await response.json().catch(() => null)) as { shelf?: string; applied?: string[] } | null;
+        if (!response.ok || typeof body?.shelf !== "string" || !body.applied?.length) return;
+        const applied = openBook().applyRemote(body.shelf);
+        if ("changed" in applied && applied.changed) refreshBook();
+      })
+      .catch(() => undefined);
+  }, [signedIn, peek]);
 
   useEffect(() => {
     if (banner === "") return;
@@ -483,9 +523,37 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     setRequests(shelf.requests);
     setSignedIn(shelf.signedIn);
     setSample(shelf.sample);
+    setPeek(shelf.peek === true);
+  }
+
+  function peekBlocked(message = "Sample book. Look around only."): boolean {
+    if (!peek) return false;
+    setBanner(message);
+    return true;
+  }
+
+  function startLookAround() {
+    openBook().beginLookAround(utcToday());
+    refreshBook();
+    setForgotting(false);
+    setCreating(false);
+    setTab("home");
+    setTool(null);
+    setFace("today");
+    setBanner("");
+  }
+
+  function leaveLookAround() {
+    openBook().leaveLookAround();
+    setBookMemory(undefined);
+    refreshBook();
+    setTab("home");
+    setTool(null);
+    setBanner("");
   }
 
   function startMyOwn() {
+    if (peek) leaveLookAround();
     setCreating(true);
     signAs(null);
   }
@@ -494,6 +562,9 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     fields: { businessName: string; dayRateCents: number; username: string; passwordSalt: string; passwordHash: string },
     fresh: boolean,
   ): { field: "name" | "rate" | "username" | "password"; message: string } | null {
+    openBook().leaveLookAround();
+    setBookMemory(undefined);
+    setPeek(false);
     const opened = fresh ? openBook().startOwn(fields) : openBook().setOrganizerLogin(fields);
     if ("error" in opened) {
       const field = opened.error === "code" ? "password" : opened.error;
@@ -514,6 +585,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   function saveCapture(capture: CaptureSave) {
+    if (peekBlocked()) return;
     const photos = openPhotos();
     const imageIds: string[] = [];
     for (const shot of capture.photos) {
@@ -563,7 +635,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   function helperMark(jobId: string, done: boolean) {
     const job = jobs.find((item) => item.id === jobId);
     if (!job) return;
-    const saved = openBook().updateJob(jobId, { status: done ? "done" : "booked" });
+    const saved = openBook().updateJob(jobId, { status: done ? "done" : "scheduled" });
     if (!saved || "error" in saved) {
       setBanner(!saved ? "That visit isn't in the book." : saved.error);
       return;
@@ -608,14 +680,24 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     if (request) setPricingRequest(request);
   }
 
-  function draftStep(requestId: string, step: "start" | "text" | "drop" | { tie: string }) {
+  function draftStep(requestId: string, step: "start" | "sign" | "text" | "drop" | { tie: string }) {
     const request = requests.find((item) => item.id === requestId);
     if (!request) return;
     if (step === "start") {
       startFromRequest(request);
       return;
     }
+    if (step === "sign") {
+      const saved = openBook().updateRequest(requestId, { rangeSignedAt: new Date().toISOString() });
+      if (saved && "error" in saved) setBanner(saved.error);
+      refreshBook();
+      return;
+    }
     if (step === "text") {
+      if (request.draft && !request.rangeSignedAt) {
+        setBanner("Tap Looks right before you text the range.");
+        return;
+      }
       const person = clients.find((item) => item.id === request.clientId);
       if (person && request.draft) textClient(person.id, rangeText(person.name, request.draft, rates));
       return;
@@ -634,6 +716,10 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   function signAs(memberId: string | null) {
+    if (memberId === null && peek) {
+      leaveLookAround();
+      return;
+    }
     const shelf = openBook().signIn(memberId);
     setSignedIn(shelf.signedIn);
     setTab("home");
@@ -775,18 +861,32 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     setBanner(`${what} for ${job.clientName}, from the bank.`);
   }
 
-  function sendNudge(job: Job) {
+  function openReview(job: Job) {
     const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
     if (!person) {
       setBanner("Add them as a client first.");
       return;
     }
-    const saved = openBook().updateJob(job.id, { nudgedAt: new Date().toISOString() });
-    if (!saved || "error" in saved) {
-      setBanner(!saved ? "That job isn't in the book." : saved.error);
+    const first = person.name.split(" ")[0];
+    setReviewJobId(job.id);
+    setThreadFor(person.id);
+    setThreadDraft(`Hi ${first}, if the visit helps, tell me in a line.`);
+    setSentTo(null);
+    setTool("thread");
+    setBanner("");
+  }
+
+  function openNudge(job: Job) {
+    const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
+    if (!person) {
+      setBanner("Add them as a client first.");
       return;
     }
-    textClient(person.id, nudgeText(job));
+    setNudgeJobId(job.id);
+    setThreadFor(person.id);
+    setThreadDraft(nudgeText(job));
+    setTool("thread");
+    setBanner("");
   }
 
   function markSent(job: Job) {
@@ -795,24 +895,34 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     if (saved && "job" in saved) refreshBook();
   }
 
-  const steps: QuoteSteps = { onDeposit: takeDeposit, onNudge: sendNudge, onEstimate: openEstimate };
-
-  function runStep(job: Job, action: DayAction) {
+  function runStep(job: Job, action: DayAction, day?: string, photoRelease?: import("../lib/records").PhotoRelease) {
+    if (peekBlocked()) return;
     const today = localToday();
-    const when = job.scheduledOn || dayAfter(today);
+    const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
     if (action === "price") {
       const request = requests.find((item) => item.jobId === job.id);
       return openLead(request?.id ?? job.id);
     }
-    if (action === "book" && !job.depositOn) return takeDeposit(job);
-    if (action === "text" && job.nudge) return sendNudge(job);
+    if (action === "send") return openEstimate(job);
+    if (action === "nudge") return openNudge(job);
+    if (action === "deposit") return takeDeposit(job);
+    if (action === "rebook") {
+      setAfterDone({ jobId: job.id, tab, desk, offer: true, naming: false });
+      return;
+    }
+    if (action === "call") {
+      if (person) callClient(person.id);
+      else setBanner("Add them as a client first.");
+      return;
+    }
+    if (action === "review") return openReview(job);
     if (action === "text") {
-      const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
       if (!person) {
         setBanner("Add them as a client first.");
         return;
       }
-      textClient(person.id, `Hi ${person.name.split(" ")[0]}, I can help with that. What day works?`);
+      const first = person.name.split(" ")[0];
+      textClient(person.id, `Hi ${first}, I can help with that. What day works?`);
       return;
     }
     if (action === "mail") {
@@ -820,6 +930,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
       window.location.href = mailtoQuote(handoffOf(job));
       return;
     }
+    const when = day || job.scheduledOn || dayAfter(today);
     const saved =
       action === "calendar"
         ? openBook().updateJob(job.id, { onCalendar: true })
@@ -827,12 +938,17 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           ? openBook().updateJob(job.id, { paidOn: today })
           : action === "done"
             ? openBook().updateJob(job.id, { status: "done" })
-            : openBook().updateJob(job.id, { status: "booked", scheduledOn: when });
+            : openBook().updateJob(job.id, {
+                status: "scheduled",
+                scheduledOn: when,
+                photoRelease: photoRelease ?? "dont_post",
+                photoReleaseAt: new Date().toISOString(),
+              });
     if (!saved || "error" in saved) {
       setBanner(!saved ? "That job isn't in the book." : saved.error);
       return;
     }
-    if (action === "book") remember("booking", job.clientName, `Booked for ${spokenDate(saved.job.scheduledOn ?? when)}.`, job.clientId ?? "", job.id);
+    if (action === "schedule") remember("booking", job.clientName, `Booked for ${spokenDate(saved.job.scheduledOn ?? when)}.`, job.clientId ?? "", job.id);
     else if (action === "done") remember("invoice", job.clientName, `Invoice open for ${formatMoney(job.totalCents)}.`, job.clientId ?? "", job.id);
     else if (action === "pay") remember("invoice", job.clientName, `Paid ${formatMoney(job.totalCents)}.`, job.clientId ?? "", job.id);
     refreshBook();
@@ -943,6 +1059,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   function textClient(clientId: string, body: string) {
+    if (peekBlocked("Sample book. Texts don't send.")) return;
     const person = clients.find((item) => item.id === clientId);
     if (!person || person.phone.trim() === "") {
       setBanner("Add a phone number first.");
@@ -971,6 +1088,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   function callClient(clientId: string) {
+    if (peekBlocked("Sample book. Calls don't connect.")) return;
     const person = clients.find((item) => item.id === clientId);
     if (!person || person.phone.trim() === "") {
       setBanner("Add a phone number first.");
@@ -1024,7 +1142,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   function askReview() {
-    const job = jobs.find((item) => (item.status === "booked" || item.status === "in_progress") && item.clientId);
+    const job = jobs.find((item) => isVisit(item) && item.clientId);
     if (!job?.clientId) return;
     const person = clients.find((item) => item.id === job.clientId);
     if (!person) return;
@@ -1109,6 +1227,8 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     setSaving(true);
     setBanner("");
     try {
+      const signedDraft =
+        pricingRequest?.draft && pricingRequest.rangeSignedAt ? pricingRequest.draft : null;
       const saved = openBook().saveJob(
         {
           clientName: draft.clientName,
@@ -1117,6 +1237,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           notes: notes ?? draft.notes,
           scheduledOn: draft.scheduledOn,
           input,
+          ...(signedDraft ? { intakeRange: signedDraft } : {}),
         },
         openQuote && openQuote.name.toLowerCase() === draft.clientName.trim().toLowerCase()
           ? openQuote.id
@@ -1270,7 +1391,8 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     const member = crew.find((item) => item.id === assignedTo(job, crew));
     return member && member.role === "helper" ? member.name.split(" ")[0] : undefined;
   };
-  const dayJobs = withNudges(mine, messages, localToday()).map((job) => ({ ...job, helperName: helperOf(job) }));
+  const nudged = withNudges(jobs, messages, localToday()).map((job) => ({ ...job, helperName: helperOf(job) }));
+  const dayJobs = signedIn && signedIn !== ownerId ? nudged.filter((job) => assignedTo(job, crew) === signedIn) : nudged;
   const estimateJob = jobs.find((job) => job.id === estimateFor) ?? null;
   const onJobs = (person: Person, list: Job[]) => list.some((job) => job.clientId === person.id || job.clientName === person.name);
   const visibleClients = !signedIn
@@ -1290,7 +1412,8 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   const ownerAccount = crew.find((member) => member.role === "owner");
-  const askBusiness = sample || rates.businessName.trim() === "";
+  const hasLocalBook = typeof localStorage !== "undefined" && localStorage.getItem("neatly-nash-daybook") !== null;
+  const askBusiness = !hasLocalBook || (sample && !peek) || rates.businessName.trim() === "";
 
   if (!signedIn) {
     return (
@@ -1300,20 +1423,39 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
             <Mark large />
             <p className="say">Opening the book.</p>
           </div>
+        ) : forgotting && memberHasLogin(ownerAccount) ? (
+          <ForgotPassword
+            onBack={() => setForgotting(false)}
+            onSubmit={async (password) => {
+              const problem = passwordProblem(password);
+              if (problem) return problem;
+              const sealed = await sealPassword(password);
+              const reset = openBook().resetOrganizerPassword(sealed);
+              if ("error" in reset) return reset.message;
+              setForgotting(false);
+              refreshBook();
+              return null;
+            }}
+            onLegal={setLegal}
+          />
         ) : memberHasLogin(ownerAccount) && !creating ? (
           <SignIn
-            demo={
-              ownerAccount?.username === DEMO_ORGANIZER.username
-                ? { username: DEMO_ORGANIZER.username, password: DEMO_ORGANIZER.password }
-                : null
-            }
-            onOwn={ownerAccount?.username === DEMO_ORGANIZER.username ? () => setCreating(true) : undefined}
+            onLookAround={startLookAround}
+            onForgot={() => setForgotting(true)}
             onSubmit={async (username, password) => {
+              if (signInLimited()) return "Too many tries. Wait a few minutes.";
               const problem = usernameProblem(username) ?? passwordProblem(password);
               if (problem) return problem;
               const hash = await hashPassword(password, openBook().saltFor(username));
               const signed = openBook().signInWith(username, hash);
-              if ("error" in signed) return signed.error;
+              if ("error" in signed) {
+                recordSignInTry(false);
+                return signed.error;
+              }
+              recordSignInTry(true);
+              openBook().leaveLookAround();
+              setBookMemory(undefined);
+              setPeek(false);
               setCreating(false);
               refreshBook();
               return null;
@@ -1323,6 +1465,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
         ) : (
           <FirstRun
             askBusiness={askBusiness}
+            onLookAround={startLookAround}
             onBack={creating ? () => setCreating(false) : undefined}
             onOpen={openOwnBook}
             onJoin={async (code) => {
@@ -1380,11 +1523,24 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
         </button>
         <Tabs on={sectionOn} onPick={pickSection} />
       </header>
-      {sample ? (
+      {peek && !ribbonHidden ? (
         <p className="sample-ribbon">
-          This is a sample book.{" "}
+          Sample book. Look around only.{" "}
+          <button className="text-btn" type="button" onClick={leaveLookAround}>
+            Leave
+          </button>
+          <button className="text-btn" type="button" onClick={() => setRibbonHidden(true)}>
+            Dismiss
+          </button>
+        </p>
+      ) : sample && !ribbonHidden ? (
+        <p className="sample-ribbon">
+          Sample book.{" "}
           <button className="text-btn" type="button" onClick={startMyOwn}>
             Start my own
+          </button>
+          <button className="text-btn" type="button" onClick={() => setRibbonHidden(true)}>
+            Dismiss
           </button>
         </p>
       ) : null}
@@ -1407,7 +1563,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           job={tuneUpJob}
           settings={rates}
           today={localToday()}
-          taken={jobs.filter((job) => (job.status === "booked" || job.status === "in_progress") && job.scheduledOn).map((job) => job.scheduledOn ?? "")}
+          taken={jobs.filter((job) => isVisit(job)).map((job) => job.scheduledOn ?? "")}
           onAddName={nameForTuneUp}
           onSent={(kind, body, on, cents) => sendTuneUp(tuneUpJob, kind, body, on, cents)}
           onClose={() => setAfterDone(null)}
@@ -1423,7 +1579,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           onBook={(jobId, date, startsAt, endsAt) => {
             const job = jobs.find((item) => item.id === jobId);
             if (!job) return;
-            const saved = openBook().updateJob(jobId, { status: "booked", scheduledOn: date, startsAt, endsAt });
+            const saved = openBook().updateJob(jobId, { status: "scheduled", scheduledOn: date, startsAt, endsAt });
             if (!saved || "error" in saved) {
               setBanner(!saved ? "That job isn't in the book." : saved.error);
               return;
@@ -1463,12 +1619,26 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           }}
           onDraft={setThreadDraft}
           onSend={(clientId, body) => {
+            if (peekBlocked("Sample book. Texts don't send.")) return;
             const person = clients.find((item) => item.id === clientId);
             if (!person) return;
             const saved = openBook().appendMessage({ clientId, name: person.name, kind: "text", who: "her", body });
             if ("error" in saved) {
               setBanner(saved.error);
               return;
+            }
+            if (nudgeJobId) {
+              const nudged = jobs.find((item) => item.id === nudgeJobId && item.clientId === clientId);
+              if (nudged) openBook().updateJob(nudged.id, { nudgedAt: new Date().toISOString() });
+              setNudgeJobId(null);
+            }
+            if (reviewJobId) {
+              const asked = jobs.find((item) => item.id === reviewJobId && item.clientId === clientId);
+              if (asked && stateOf(asked) === "done") {
+                openBook().updateJob(asked.id, { status: "review_asked" });
+                remember("review", person.name, "Review asked.", clientId, asked.id);
+              }
+              setReviewJobId(null);
             }
             remember("text", person.name, body, clientId);
             refreshBook();
@@ -1497,11 +1667,12 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           onHome={showHome}
           onBack={goBack}
           onPhotos={openCapture}
+          complianceLine={threadComplianceLine(settings.smsA2pRegistered)}
         />
       ) : null}
       {tool === "invoice" ? (
         <InvoiceScreen
-          jobs={jobs.filter((job) => job.status === "done" || ((job.status === "booked" || job.status === "in_progress") && !job.paidOn))}
+          jobs={jobs.filter((job) => isFinished(job) || (isBooked(job) && !job.paidOn))}
           selectedId={invoiceFor}
           businessName={settings?.businessName ?? ""}
           onOpen={(jobId) => setInvoiceFor(jobId || null)}
@@ -1523,7 +1694,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           onCard={(jobId, last4) => {
             const job = jobs.find((item) => item.id === jobId);
             if (!job) return;
-            const saved = openBook().updateJob(jobId, { paidOn: localToday(), status: job.status === "quoted" ? "done" : job.status });
+            const saved = openBook().updateJob(jobId, { paidOn: localToday() });
             if (!saved || "error" in saved) {
               setBanner(!saved ? "That job isn't in the book." : saved.error);
               return;
@@ -1548,7 +1719,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
       {tool === "reviews" ? (
         <ReviewsScreen
           reviews={feed.filter((item) => item.kind === "review").map((item) => ({ name: item.name, line: item.line }))}
-          askName={jobs.find((job) => (job.status === "booked" || job.status === "in_progress") && job.clientId)?.clientName ?? ""}
+          askName={jobs.find((job) => isVisit(job) && job.clientId)?.clientName ?? ""}
           onAsk={askReview}
           onSave={(name, line) => {
             const person = clients.find((item) => item.name.toLowerCase() === name.toLowerCase());
@@ -1614,16 +1785,16 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
       {tool === "posts" ? (
         <PostsScreen
           posts={deskPosts({
-            town: jobs.find((job) => job.status === "booked" || job.status === "in_progress")?.town ?? "",
+            town: jobs.find((job) => isVisit(job))?.town ?? "",
             when: (() => {
               const day = jobs.find((job) => job.scheduledOn)?.scheduledOn;
               return day ? spokenDate(day) : "";
             })(),
             reviewName: feed.find((item) => item.kind === "review")?.name ?? "",
             reviewLine: feed.find((item) => item.kind === "review")?.line ?? "",
-            offerName: jobs.find((job) => job.status === "quoted")?.clientName ?? "",
+            offerName: jobs.find((job) => isQuote(job))?.clientName ?? "",
             offerAmount: (() => {
-              const quoted = jobs.find((job) => job.status === "quoted");
+              const quoted = jobs.find((job) => isQuote(job));
               return quoted ? formatMoney(quoted.totalCents) : "";
             })(),
             photos: revealPair(jobs, requests),
@@ -1701,20 +1872,20 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
       {tool === null && tab === "flat" && face === "today" ? (
         <Today
           jobs={dayJobs}
-          steps={steps}
+          onStep={runStep}
           clients={visibleClients}
           connections={connections}
+          baseTown={rates.serviceTowns[0] ?? "Mount Juliet"}
           onQuote={priceARoom}
           onSentence={(note) => void takeLead(note)}
           onRefresh={refreshBook}
           onResult={setBanner}
           onRemember={remember}
-          onDone={jobFinished}
+          onJobFinished={jobFinished}
           onReachPerson={(person, kind) => {
             if (kind === "call") callClient(person.id);
             else textClient(person.id, `Hi ${person.name.split(" ")[0]}, I can help with that. What day works?`);
           }}
-          onBack={goBack}
         />
       ) : null}
       {tool === null && tab === "flat" && face === "quote" ? (
@@ -1754,9 +1925,9 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
       ) : null}
       {tool === null && tab === "people" ? (
         <Clients
-          steps={steps}
+          onStep={runStep}
           clients={visibleClients}
-          jobs={signedIn === ownerId ? jobs : mine}
+          jobs={dayJobs}
           openId={openPerson}
           adding={addingClient}
           onOpen={setOpenPerson}
@@ -1767,7 +1938,6 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           onResult={setBanner}
           onHome={showHome}
           onRemember={remember}
-          onDone={jobFinished}
           onReach={(person, kind) => {
             if (kind === "call") callClient(person.id);
             else textClient(person.id, `Hi ${person.name.split(" ")[0]}, I can help with that. What day works?`);
@@ -1792,11 +1962,42 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           ) : null}
           {desk === "hub" ? (
             <BusinessHub
-              booked={jobs.filter((job) => job.status === "booked" || job.status === "in_progress").length}
+              bookingsLine={(() => {
+                const visits = jobs
+                  .filter((job) => isVisit(job) && job.scheduledOn)
+                  .slice()
+                  .sort((a, b) => (a.scheduledOn ?? "").localeCompare(b.scheduledOn ?? ""));
+                const next = visits[0]?.scheduledOn ? spokenDate(visits[0].scheduledOn) : "none yet";
+                return `${visits.length} booked, next ${next}`;
+              })()}
+              invoicesLine={(() => {
+                const open = jobs.filter((job) => isFinished(job) && !job.paidOn);
+                const cents = open.reduce((sum, job) => sum + job.totalCents, 0);
+                return `${open.length} unpaid, ${formatMoney(cents)}`;
+              })()}
+              textsLine={waiting.length === 1 ? "1 to answer" : `${waiting.length} to answer`}
+              reviewsLine={(() => {
+                const asked = jobs.filter((job) => stateOf(job) === "review_asked" || stateOf(job) === "rebook_offered").length;
+                const ready = jobs.filter((job) => stateOf(job) === "done" && job.paidOn).length;
+                return `${asked} asked, ${ready} not asked`;
+              })()}
+              showTeam={crew.length > 1}
               onOpen={(place) => openTool(place)}
               onBookings={() => setDesk("book")}
               onRates={() => setDesk("rates")}
               onConnections={openConnections}
+              onTax={() => {
+                const shelf = openBook().load();
+                const csv = taxCsv(shelf.jobs, shelf.expenses);
+                const blob = new Blob([csv], { type: "text/csv" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = "tax-time.csv";
+                link.click();
+                URL.revokeObjectURL(url);
+                setBanner("Tax time export downloaded.");
+              }}
               onHome={showHome}
               onBack={goBack}
               onLegal={setLegal}
@@ -1804,8 +2005,9 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           ) : null}
           {desk === "book" ? (
             <JobsPanel
-              jobs={jobs}
+              jobs={nudged}
               setJobs={setJobs}
+              readOnly={peek}
               onQuoteAgain={startFrom}
               onResult={setBanner}
               onDone={(job) => setAfterDone({ jobId: job.id, tab, desk, offer: true, naming: false })}
@@ -1852,32 +2054,33 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
 
 function Today({
   jobs,
-  steps,
+  onStep,
   clients,
   connections,
+  baseTown,
   onQuote,
   onSentence,
   onRefresh,
   onResult,
   onRemember,
-  onDone,
+  onJobFinished,
   onReachPerson,
-  onBack,
 }: {
   jobs: Job[];
-  steps: QuoteSteps;
+  onStep: RunStep;
   clients: Person[];
   connections: Connections;
+  baseTown: string;
   onQuote: (person?: Person) => void;
   onSentence: (note: string) => void;
   onRefresh: () => void;
   onResult: (message: string) => void;
   onRemember: (kind: FeedKind, name: string, line: string, clientId?: string, jobId?: string) => void;
-  onDone: (job: Job) => void;
+  onJobFinished: (job: Job) => void;
   onReachPerson: (person: Person, kind: "text" | "call") => void;
-  onBack: () => void;
 }) {
   const today = localToday();
+  const visitDay = todayStops(jobs, today, baseTown).length > 0;
   const [dates, setDates] = useState<Record<string, string>>({});
   const [line, setLine] = useState("");
   const [writing, setWriting] = useState(jobs.length === 0 && clients.length === 0);
@@ -1886,62 +2089,17 @@ function Today({
     [clients],
   );
   const plan = useMemo(() => planDay(jobs, today, leads), [jobs, today, leads]);
+  const nextJob = plan.next?.kind === "job" ? jobs.find((job) => job.id === plan.next?.id) ?? null : null;
   const glance = !plan.next
     ? jobs.length === 0 && clients.length === 0
       ? EMPTY.today
       : "Nothing waiting."
-    : plan.next.action === "call"
-      ? `Call ${plan.next.clientName}.`
-      : plan.next.action === "price"
-        ? `Price a room for ${plan.next.clientName}.`
-        : plan.next.action === "calendar"
-          ? `Put ${plan.next.clientName} on the calendar.`
-          : plan.next.action === "pay"
-            ? owedLine(jobs.find((job) => job.id === plan.next?.id) ?? { clientName: plan.next.clientName, status: "done", totalCents: plan.next.cents })
-            : plan.next.when !== "No date"
-              ? `Next is ${plan.next.clientName}.`
-              : "No day picked yet.";
+    : plan.next.action === "pay" && nextJob
+      ? owedLine(nextJob)
+      : lineFor(plan.next.action ?? "text", plan.next.clientName, nextJob ? stateOf(nextJob) === "lead" : false, plan.next.label);
 
   function act(job: Job, action: DayAction) {
-    const when = job.scheduledOn || dates[job.id] || dayAfter(today);
-    if (action === "book" && !job.depositOn) return steps.onDeposit(job);
-    if (action === "text" && job.nudge) return steps.onNudge(job);
-    if (action === "text") {
-      const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
-      if (!person) {
-        onResult("Add them as a client first.");
-        return;
-      }
-      onReachPerson(person, "text");
-      return;
-    }
-    if (action === "mail") {
-      onResult(`The note to ${job.clientName} is ready.`);
-      window.location.href = mailtoQuote(handoffOf(job));
-      return;
-    }
-    const saved =
-      action === "calendar"
-        ? openBook().updateJob(job.id, { onCalendar: true })
-        : action === "pay"
-          ? openBook().updateJob(job.id, { paidOn: today })
-          : action === "done"
-            ? openBook().updateJob(job.id, { status: "done" })
-            : openBook().updateJob(job.id, { status: "booked", scheduledOn: when });
-    if (!saved || "error" in saved) {
-      onResult(!saved ? "That job isn't in the book." : saved.error);
-      return;
-    }
-    if (action === "book") onRemember("booking", job.clientName, `Booked for ${spokenDate(saved.job.scheduledOn ?? when)}.`, job.clientId, job.id);
-    else if (action === "done") onRemember("invoice", job.clientName, `Invoice open for ${formatMoney(job.totalCents)}.`, job.clientId, job.id);
-    else if (action === "pay") onRemember("invoice", job.clientName, `Paid ${formatMoney(job.totalCents)}.`, job.clientId, job.id);
-    onRefresh();
-    if (action === "done") {
-      onResult(`${job.clientName} is done.`);
-      onDone(saved.job);
-    } else if (action === "pay") onResult(`${job.clientName} paid.`);
-    else if (action === "calendar") onResult(`The visit for ${job.clientName} is ready for the calendar.`);
-    else onResult(`${job.clientName} is booked for ${spokenDate(saved.job.scheduledOn ?? when)}.`);
+    onStep(job, action, dates[job.id]);
   }
 
   function savePhone(job: Job, phone: string) {
@@ -2017,7 +2175,6 @@ function Today({
         onDate={(value) => setDates((current) => ({ ...current, [card.id]: value }))}
         onAct={act}
         onPhone={savePhone}
-        onEstimate={steps.onEstimate}
         lead={featured}
       />
     );
@@ -2026,6 +2183,23 @@ function Today({
   return (
     <section className="today banded">
       <h2>Today</h2>
+      {visitDay ? (
+        <div className="band" aria-label="Job-day mode, Finish visit">
+          <VisitDayMode
+            today={today}
+            jobs={jobs}
+            baseTown={baseTown}
+            onRefresh={onRefresh}
+            onResult={onResult}
+            onRemember={onRemember}
+            onJobDone={(jobId) => {
+              const done = openBook().load().jobs.find((item) => item.id === jobId);
+              if (done) onJobFinished(done as Job);
+            }}
+          />
+        </div>
+      ) : null}
+      {visitDay ? null : (
       <div className="band">
         {jobs.flatMap((job) =>
           (job.checklist ?? []).flatMap((row) =>
@@ -2042,12 +2216,14 @@ function Today({
         {plan.owedCents > 0 && plan.next?.action !== "pay" ? <p className="say say-next">{bookTotals(jobs).line}.</p> : null}
         {plan.next ? row(plan.next, true) : null}
       </div>
-      {plan.waiting.length > 0 ? (
+      )}
+      {!visitDay && plan.waiting.length > 0 ? (
         <div className="band">
           <h3 className="today-wait">Also</h3>
           <div className="band-rows">{plan.waiting.map((card) => row(card, false))}</div>
         </div>
       ) : null}
+      {!visitDay ? (
       <div className="band">
       {writing ? (
         <form
@@ -2076,6 +2252,7 @@ function Today({
         Price a room
       </button>
       </div>
+      ) : null}
     </section>
   );
 }
@@ -2088,7 +2265,6 @@ function DayRow({
   onDate,
   onAct,
   onPhone,
-  onEstimate,
   lead = false,
 }: {
   card: DayCard;
@@ -2096,19 +2272,19 @@ function DayRow({
   connections: Connections;
   date: string;
   onDate: (value: string) => void;
-  onAct: (job: Job, action: DayAction) => void;
+  onAct: (job: Job, action: DayAction, day?: string, photoRelease?: import("../lib/records").PhotoRelease) => void;
   onPhone: (job: Job, phone: string) => void;
-  onEstimate?: (job: Job) => void;
   lead?: boolean;
 }) {
   const [phone, setPhone] = useState("");
-  const [pickDay, setPickDay] = useState(false);
   const [addPhone, setAddPhone] = useState(false);
+  const [photoRelease, setPhotoRelease] = useState<import("../lib/records").PhotoRelease>("dont_post");
   const payAccounts = usePayAccounts();
   if (!job) return null;
-  const needsNumber = !card.action && !job.phone.trim() && (job.status === "booked" || job.status === "in_progress");
+  const needsNumber = !card.action && !job.phone.trim() && isVisit(job);
   const calendarHref = googleCalendarUrl(handoffOf(job));
   const pay = payAskFor(connections, handoffOf(job), job.id);
+  const waitsOnThem = card.action === "deposit" || card.action === "nudge";
   return (
     <article className={lead ? "day-card day-next" : "day-card"}>
       <div>
@@ -2117,15 +2293,16 @@ function DayRow({
           {card.detail}
           {card.when === "No date" ? "" : ` · ${card.when}`}
         </p>
+        <p className="day-status">{card.status}</p>
       </div>
       <span className="money-cell">
         <strong className="money">{formatMoney(card.action === "pay" ? owedCents(job) : workCents(job))}</strong>
-        {card.action === "pay" && job.depositOn ? <small>deposit {formatMoney(job.totalCents - owedCents(job))} in</small> : extrasLine(job) ? <small>{extrasLine(job)}</small> : null}
+        {job.depositOn && !job.paidOn ? <small>deposit {formatMoney(job.totalCents - owedCents(job))} in</small> : extrasLine(job) ? <small>{extrasLine(job)}</small> : null}
       </span>
       {card.action === "calendar" && calendarHref ? (
         <div className="day-act one">
           <a className="primary" href={calendarHref} target="_blank" rel="noopener noreferrer" onClick={() => onAct(job, "calendar")}>
-            Put it on the calendar
+            {card.label}
           </a>
         </div>
       ) : card.action === "pay" ? (
@@ -2134,41 +2311,36 @@ function DayRow({
             Ask them to pay
           </PayButton>
           <button className="primary" type="button" onClick={() => onAct(job, "pay")}>
-            They paid
+            {card.label}
           </button>
         </div>
-      ) : card.action === "book" && !job.depositOn ? (
-        onEstimate ? (
-          <div className="day-act one">
-            <button className="primary" type="button" onClick={() => onEstimate(job)}>
-              Send the estimate
-            </button>
-          </div>
-        ) : (
-          <div className="day-act one">
-            <button className="primary" type="button" onClick={() => onAct(job, "book")}>
-              The deposit is in
-            </button>
-          </div>
-        )
-      ) : card.action === "book" && !job.scheduledOn ? (
+      ) : card.action === "schedule" ? (
         <form
           className="day-act"
           onSubmit={(event) => {
             event.preventDefault();
-            onAct(job, "book");
+            onAct(job, "schedule", date, photoRelease);
           }}
         >
-          {pickDay ? (
-            <label>
-              What day?
-              <input type="date" value={date} aria-label={`Date for ${card.clientName}`} onChange={(event) => onDate(event.target.value)} required />
+          <label>
+            {card.label}
+            <input type="date" value={date} aria-label={`Date for ${card.clientName}`} onChange={(event) => onDate(event.target.value)} required />
+          </label>
+          <fieldset className="photo-release">
+            <legend>Photos for marketing</legend>
+            <label className="check">
+              <input type="radio" name={`release-${job.id}`} checked={photoRelease === "dont_post"} onChange={() => setPhotoRelease("dont_post")} />
+              Don&apos;t post
             </label>
-          ) : (
-            <button className="text-btn" type="button" onClick={() => setPickDay(true)}>
-              A different day
-            </button>
-          )}
+            <label className="check">
+              <input type="radio" name={`release-${job.id}`} checked={photoRelease === "post_no_names"} onChange={() => setPhotoRelease("post_no_names")} />
+              Post without names
+            </label>
+            <label className="check">
+              <input type="radio" name={`release-${job.id}`} checked={photoRelease === "post_tag"} onChange={() => setPhotoRelease("post_tag")} />
+              Post and tag me
+            </label>
+          </fieldset>
           <button className="primary" type="submit">
             Book {spokenDate(date)}
           </button>
@@ -2202,11 +2374,11 @@ function DayRow({
           </button>
         </form>
       ) : null}
-      {card.action === "book" && !(addPhone && !job.phone.trim()) ? (
+      {waitsOnThem && !(addPhone && !job.phone.trim()) ? (
         <div className="day-quiet">
-          {!job.depositOn && onEstimate ? (
-            <button className="text-btn" type="button" onClick={() => onAct(job, "book")}>
-              The deposit is in
+          {card.action === "nudge" ? (
+            <button className="text-btn" type="button" onClick={() => onAct(job, "deposit")}>
+              Mark deposit paid
             </button>
           ) : null}
           {job.phone.trim() ? (
@@ -2220,7 +2392,7 @@ function DayRow({
           )}
         </div>
       ) : null}
-      {card.action === "book" && addPhone && !job.phone.trim() ? (
+      {waitsOnThem && addPhone && !job.phone.trim() ? (
         <form
           className="day-act"
           onSubmit={(event) => {
@@ -2269,11 +2441,12 @@ function LeadRow({
       <div>
         <h3>{person.name}</h3>
         <p>{card.detail}</p>
+        <p className="day-status">{card.status}</p>
       </div>
       {card.action === "price" ? (
         <div className="day-act one">
           <button className="primary" type="button" onClick={() => onQuote(person)}>
-            Price a room
+            {card.label}
           </button>
         </div>
       ) : href ? (
@@ -2282,7 +2455,7 @@ function LeadRow({
             Text
           </button>
           <button className="primary" type="button" onClick={() => onReach(person, "call")}>
-            Call them
+            {card.label}
           </button>
         </div>
       ) : (
@@ -2294,7 +2467,7 @@ function LeadRow({
           }}
         >
           <label>
-            Phone
+            {card.label}
             <input
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
@@ -2371,6 +2544,7 @@ function FirstRun({
   onJoin,
   onLegal,
   onBack,
+  onLookAround,
 }: {
   askBusiness: boolean;
   onOpen: (
@@ -2380,6 +2554,7 @@ function FirstRun({
   onJoin: (code: string) => Promise<string | null>;
   onLegal: (kind: "privacy" | "terms") => void;
   onBack?: () => void;
+  onLookAround: () => void;
 }) {
   const [name, setName] = useState("");
   const [rate, setRate] = useState("");
@@ -2513,6 +2688,9 @@ function FirstRun({
         <button className="primary" type="submit">
           {askBusiness ? "Open my book" : "Save and open"}
         </button>
+        <button className="secondary" type="button" onClick={onLookAround}>
+          Look around
+        </button>
         <button className="text-btn" type="button" onClick={() => setJoining((open) => !open)}>
           Open a shared book
         </button>
@@ -2543,18 +2721,17 @@ function FirstRun({
 function SignIn({
   onSubmit,
   onLegal,
-  demo = null,
-  onOwn,
+  onLookAround,
+  onForgot,
 }: {
   onSubmit: (username: string, password: string) => Promise<string | null>;
   onLegal: (kind: "privacy" | "terms") => void;
-  demo?: { username: string; password: string } | null;
-  onOwn?: () => void;
+  onLookAround: () => void;
+  onForgot: () => void;
 }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState("");
-  const [filling, setFilling] = useState(false);
 
   return (
     <form
@@ -2566,7 +2743,7 @@ function SignIn({
     >
       <Mark large />
       <h2>Sign in</h2>
-      <p className="say">Your username and password.</p>
+      <p className="say">Your username and password stay on this phone.</p>
       <label className={problem ? "field bad" : "field"}>
         Username
         <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" autoCapitalize="none" />
@@ -2580,43 +2757,63 @@ function SignIn({
         <button className="primary" type="submit">
           Sign in
         </button>
-      </div>
-      {demo ? (
-        <aside className="demo-sign">
-          <p className="demo-kicker">Demo organizer</p>
-          <p>
-            Username <strong>{demo.username}</strong>
-          </p>
-          <p>
-            Password <strong>{demo.password}</strong>
-          </p>
-          <button
-            className="secondary"
-            type="button"
-            disabled={filling}
-            onClick={() => {
-              if (filling) return;
-              setFilling(true);
-              setUsername(demo.username);
-              setPassword(demo.password);
-              setProblem("");
-              window.setTimeout(() => {
-                void onSubmit(demo.username, demo.password).then((error) => {
-                  setProblem(error ?? "");
-                  setFilling(false);
-                });
-              }, 450);
-            }}
-          >
-            Fill and sign in
-          </button>
-        </aside>
-      ) : null}
-      {onOwn ? (
-        <button className="text-btn" type="button" onClick={onOwn}>
-          Start my own
+        <button className="secondary" type="button" onClick={onLookAround}>
+          Look around
         </button>
-      ) : null}
+      </div>
+      <button className="text-btn" type="button" onClick={onForgot}>
+        Forgot password
+      </button>
+      <LegalLinks onPick={onLegal} />
+    </form>
+  );
+}
+
+function ForgotPassword({
+  onSubmit,
+  onLegal,
+  onBack,
+}: {
+  onSubmit: (password: string) => Promise<string | null>;
+  onLegal: (kind: "privacy" | "terms") => void;
+  onBack: () => void;
+}) {
+  const [password, setPassword] = useState("");
+  const [again, setAgain] = useState("");
+  const [problem, setProblem] = useState("");
+
+  return (
+    <form
+      className="gate-screen"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (password !== again) {
+          setProblem("Those passwords don't match.");
+          return;
+        }
+        void onSubmit(password).then((error) => setProblem(error ?? ""));
+      }}
+    >
+      <div className="back-row">
+        <button className="text-btn" type="button" onClick={onBack}>
+          Back
+        </button>
+      </div>
+      <Mark large />
+      <h2>New password</h2>
+      <p className="say">This sets a new lock on this phone. You don't need the old password.</p>
+      <label className={problem ? "field bad" : "field"}>
+        New password
+        <input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete="new-password" />
+      </label>
+      <label className="field">
+        Again
+        <input value={again} onChange={(event) => setAgain(event.target.value)} type="password" autoComplete="new-password" />
+        {problem ? <span className="field-error">{problem}</span> : null}
+      </label>
+      <button className="primary" type="submit">
+        Save and open
+      </button>
       <LegalLinks onPick={onLegal} />
     </form>
   );
@@ -3377,17 +3574,9 @@ function QuotePanel({
   );
 }
 
-const STAGE: Record<string, string> = {
-  walkthrough: "Walkthrough",
-  quoted: "Waiting on a yes",
-  booked: "Booked",
-  in_progress: "Working",
-  done: "Done",
-  tune_up: "Tune-up",
-};
 
 function Clients({
-  steps,
+  onStep,
   clients,
   jobs,
   openId,
@@ -3400,7 +3589,6 @@ function Clients({
   onResult,
   onHome,
   onRemember,
-  onDone,
   onReach,
   connections,
   requests,
@@ -3419,18 +3607,17 @@ function Clients({
   onResult: (message: string) => void;
   onHome: () => void;
   onRemember: (kind: FeedKind, name: string, line: string, clientId?: string, jobId?: string) => void;
-  onDone: (job: Job) => void;
   onReach: (person: Person, kind: "text" | "call") => void;
   connections: Connections;
-  steps: QuoteSteps;
+  onStep: RunStep;
   requests: Request[];
   onPhotos: (person: Person) => void;
-  onDraft: (requestId: string, step: "start" | "text" | "drop") => void;
+  onDraft: (requestId: string, step: "start" | "sign" | "text" | "drop") => void;
 }) {
   const today = localToday();
   const [query, setQuery] = useState("");
   const [stage, setStage] = useState<PipelineStage | "">("");
-  const book = useMemo(() => pipeline(clients, jobs), [clients, jobs]);
+  const book = useMemo(() => pipeline(clients, jobs, today), [clients, jobs, today]);
   const inStage = stage === "" ? null : new Set(book.stages.find((item) => item.id === stage)?.people.map((person) => person.id) ?? []);
   const [when, setWhen] = useState(dayAfter(today));
   const [said, setSaid] = useState("");
@@ -3439,50 +3626,14 @@ function Clients({
     if (inStage && !inStage.has(row.person.id)) return false;
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (words.length === 0) return true;
-    const hay = [row.person.name, row.person.town, row.person.phone, sourceLabel(row.person.source), row.next].join(" ").toLowerCase();
+    const hay = [row.person.name, row.person.town, row.person.phone, sourceLabel(row.person.source), row.status, row.next].join(" ").toLowerCase();
     return words.every((word) => hay.includes(word));
   });
   const open = rows.find((row) => row.person.id === openId) ?? null;
   const onReachPerson = onReach;
 
   function act(job: Job, action: DayAction) {
-    if (action === "book" && !job.depositOn) return steps.onDeposit(job);
-    if (action === "text") {
-      const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
-      if (!person) {
-        onResult("Add them as a client first.");
-        return;
-      }
-      onReachPerson(person, "text");
-      return;
-    }
-    if (action === "mail") {
-      onResult(`The note to ${job.clientName} is ready.`);
-      window.location.href = mailtoQuote(handoffOf(job));
-      return;
-    }
-    const saved =
-      action === "calendar"
-        ? openBook().updateJob(job.id, { onCalendar: true })
-        : action === "pay"
-          ? openBook().updateJob(job.id, { paidOn: today })
-          : action === "done"
-            ? openBook().updateJob(job.id, { status: "done" })
-            : openBook().updateJob(job.id, { status: "booked", scheduledOn: job.scheduledOn || when || dayAfter(today) });
-    if (!saved || "error" in saved) {
-      onResult(!saved ? "That job isn't in the book." : saved.error);
-      return;
-    }
-    if (action === "book") onRemember("booking", job.clientName, `Booked for ${spokenDate(saved.job.scheduledOn ?? dayAfter(today))}.`, job.clientId, job.id);
-    else if (action === "done") onRemember("invoice", job.clientName, `Invoice open for ${formatMoney(job.totalCents)}.`, job.clientId, job.id);
-    else if (action === "pay") onRemember("invoice", job.clientName, `Paid ${formatMoney(job.totalCents)}.`, job.clientId, job.id);
-    onRefresh();
-    if (action === "done") {
-      onResult(`${job.clientName} is done.`);
-      onDone(saved.job);
-    } else if (action === "pay") onResult(`${job.clientName} paid.`);
-    else if (action === "calendar") onResult(`The visit for ${job.clientName} is ready for the calendar.`);
-    else onResult(`${job.clientName} is booked for ${spokenDate(saved.job.scheduledOn ?? dayAfter(today))}.`);
+    onStep(job, action, when);
   }
 
   function savePhone(job: Job, phone: string) {
@@ -3521,8 +3672,9 @@ function Clients({
   }
 
   if (open) {
-    const plan = planDay(open.jobs, today);
-    const lead = plan.next ? jobs.find((job) => job.id === plan.next?.id) ?? null : null;
+    const leadId = clientFace(open.person, open.jobs, today).job?.id;
+    const lead = jobs.find((job) => job.id === leadId) ?? null;
+    const card = lead ? dayCard(lead, today) : null;
     const phone = callUrl(open.person.phone);
     const openDrafts = requests.filter((request) => request.clientId === open.person.id && isOpen(request) && request.draft);
     const sentPhotos = requests.filter((request) => request.clientId === open.person.id && !(isOpen(request) && request.draft));
@@ -3539,7 +3691,7 @@ function Clients({
         </div>
         <h2>{open.person.name}</h2>
         <div className="band">
-        <p className="say">{[sourceLabel(open.person.source), open.person.town, open.next].filter(Boolean).join(" · ")}</p>
+        <p className="say">{[sourceLabel(open.person.source), open.person.town, open.status, open.next].filter(Boolean).join(" · ")}</p>
         <div className="row-actions">
           {phone ? (
             <button className="secondary" type="button" onClick={() => onReach(open.person, "call")}>
@@ -3567,8 +3719,10 @@ function Clients({
                 name={open.person.name}
                 line={`${request.body || (request.imageIds.length === 1 ? "1 photo" : `${request.imageIds.length} photos`)} · ${spokenDate(request.at.slice(0, 10))}`}
                 range={request.draft ? `About ${rangeLine(request.draft)}` : ""}
+                signed={Boolean(request.rangeSignedAt)}
                 people={null}
                 onStart={() => onDraft(request.id, "start")}
+                onSign={() => onDraft(request.id, "sign")}
                 onText={() => onDraft(request.id, "text")}
                 onTie={() => undefined}
                 onDrop={() => onDraft(request.id, "drop")}
@@ -3577,16 +3731,15 @@ function Clients({
           </div>
         ) : null}
         <div className="band">
-        {lead && plan.next ? (
+        {lead && card ? (
           <DayRow
-            card={plan.next}
+            card={card}
             job={lead}
             connections={connections}
             date={lead.scheduledOn || when}
             onDate={setWhen}
             onAct={act}
             onPhone={savePhone}
-            onEstimate={steps.onEstimate}
             lead
           />
         ) : (
@@ -3629,7 +3782,7 @@ function Clients({
                 <article className="job" key={job.id}>
                   <h3>{job.serviceName}</h3>
                   <p>
-                    {STAGE[job.status] ?? job.status}
+                    {jobFace(job, today).statusText}
                     {job.scheduledOn ? ` · ${spokenDate(job.scheduledOn)}` : ""}
                   </p>
                   <strong>{priceLine(job)}</strong>
@@ -3687,12 +3840,12 @@ function Clients({
           <span>
             <h3>{row.person.name}</h3>
             <p>
-              {[sourceLabel(row.person.source), row.person.town, row.next].filter(Boolean).join(" · ")}
+              {[row.person.town, row.status, row.next].filter(Boolean).join(" · ")}
             </p>
           </span>
           {(() => {
-            const open = row.jobs.filter((job) => !job.paidOn && job.status !== "lead");
-            const cents = open.reduce((sum, job) => sum + (job.status === "done" ? owedCents(job) : job.totalCents), 0);
+            const open = row.jobs.filter((job) => !job.paidOn && stateOf(job) !== "lead");
+            const cents = open.reduce((sum, job) => sum + (isFinished(job) ? owedCents(job) : job.totalCents), 0);
             return cents > 0 ? <strong>{formatMoney(cents)}</strong> : null;
           })()}
         </button>
@@ -3795,20 +3948,30 @@ function reachPerson(
 }
 
 function BusinessHub({
-  booked,
+  bookingsLine,
+  invoicesLine,
+  reviewsLine,
+  textsLine,
+  showTeam,
   onOpen,
   onBookings,
   onRates,
   onConnections,
+  onTax,
   onHome,
   onBack,
   onLegal,
 }: {
-  booked: number;
+  bookingsLine: string;
+  invoicesLine: string;
+  reviewsLine: string;
+  textsLine: string;
+  showTeam: boolean;
   onOpen: (place: "calendar" | "thread" | "invoice" | "reviews" | "posts" | "team" | "ledger") => void;
   onBookings: () => void;
   onRates: () => void;
   onConnections: () => void;
+  onTax: () => void;
   onHome: () => void;
   onBack: () => void;
   onLegal: (kind: "privacy" | "terms") => void;
@@ -3818,63 +3981,87 @@ function BusinessHub({
       <h2>The business</h2>
       <div className="band">
         <h3 className="band-label">Visits</h3>
-        <div className="home-board">
-          <button className="home-tile" type="button" onClick={onBookings}>
-            <h3>Bookings</h3>
-            <p>{booked} booked</p>
-          </button>
-          <button className="home-tile" type="button" onClick={() => onOpen("calendar")}>
-            <h3>Calendar</h3>
-            <p>The month</p>
-          </button>
-        </div>
+        <button className="book-row" type="button" onClick={onBookings}>
+          <span>
+            <strong>Bookings</strong>
+            <em>{bookingsLine}</em>
+          </span>
+        </button>
+        <button className="book-row" type="button" onClick={() => onOpen("calendar")}>
+          <span>
+            <strong>Calendar</strong>
+            <em>The month</em>
+          </span>
+        </button>
       </div>
       <div className="band">
         <h3 className="band-label">Money</h3>
-        <div className="home-board">
-          <button className="home-tile" type="button" onClick={() => onOpen("invoice")}>
-            <h3>Invoices</h3>
-            <p>Open a bill</p>
-          </button>
-          <button className="home-tile" type="button" onClick={() => onOpen("ledger")}>
-            <h3>Books</h3>
-            <p>Money in and out</p>
-          </button>
-        </div>
+        <button className="book-row" type="button" onClick={() => onOpen("invoice")}>
+          <span>
+            <strong>Invoices</strong>
+            <em>{invoicesLine}</em>
+          </span>
+        </button>
+        <button className="book-row" type="button" onClick={() => onOpen("ledger")}>
+          <span>
+            <strong>Books</strong>
+            <em>Money in and out</em>
+          </span>
+        </button>
+        <button className="book-row" type="button" onClick={onTax}>
+          <span>
+            <strong>Tax time export</strong>
+            <em>Income, expenses, mileage</em>
+          </span>
+        </button>
       </div>
       <div className="band">
         <h3 className="band-label">In touch</h3>
-        <div className="home-board">
-          <button className="home-tile" type="button" onClick={() => onOpen("thread")}>
-            <h3>Texts and calls</h3>
-            <p>Stay in {PRODUCT_NAME}</p>
-          </button>
-          <button className="home-tile" type="button" onClick={() => onOpen("posts")}>
-            <h3>Marketing</h3>
-            <p>Post from the book</p>
-          </button>
-          <button className="home-tile" type="button" onClick={() => onOpen("reviews")}>
-            <h3>Reviews</h3>
-            <p>Ask and keep them</p>
-          </button>
-        </div>
+        <button className="book-row" type="button" onClick={() => onOpen("thread")}>
+          <span>
+            <strong>Texts and calls</strong>
+            <em>{textsLine}</em>
+          </span>
+        </button>
+        <button className="book-row" type="button" onClick={() => onOpen("posts")}>
+          <span>
+            <strong>Marketing</strong>
+            <em>Post from the book</em>
+          </span>
+        </button>
+        <button className="book-row" type="button" onClick={() => onOpen("reviews")}>
+          <span>
+            <strong>Reviews</strong>
+            <em>{reviewsLine}</em>
+          </span>
+        </button>
       </div>
       <div className="band">
         <h3 className="band-label">How you work</h3>
-        <div className="home-board">
-          <button className="home-tile" type="button" onClick={() => onOpen("team")}>
-            <h3>Team</h3>
-            <p>Pass the visit</p>
+        <p className="note-line">{showTeam ? "More than one organizer." : "One organizer."}</p>
+      </div>
+      <div className="band">
+        <h3 className="band-label">Settings</h3>
+        {showTeam ? (
+          <button className="book-row" type="button" onClick={() => onOpen("team")}>
+            <span>
+              <strong>Team</strong>
+              <em>Pass the visit</em>
+            </span>
           </button>
-          <button className="home-tile" type="button" onClick={onConnections}>
-            <h3>Connections</h3>
-            <p>Pay, phone, the books</p>
-          </button>
-          <button className="home-tile" type="button" onClick={onRates}>
-            <h3>Rates and settings</h3>
-            <p>Your day rate, materials, towns</p>
-          </button>
-        </div>
+        ) : null}
+        <button className="book-row" type="button" onClick={onConnections}>
+          <span>
+            <strong>Connections</strong>
+            <em>Pay, phone, the books</em>
+          </span>
+        </button>
+        <button className="book-row" type="button" onClick={onRates}>
+          <span>
+            <strong>Rates and settings</strong>
+            <em>Your day rate, materials, towns</em>
+          </span>
+        </button>
         <LegalLinks onPick={onLegal} />
       </div>
     </section>
@@ -3894,6 +4081,7 @@ function JobsPanel({
   settings,
   onRunSaved,
   crew,
+  readOnly = false,
 }: {
   jobs: Job[];
   setJobs: Dispatch<SetStateAction<Job[]>>;
@@ -3907,13 +4095,20 @@ function JobsPanel({
   onOpenConnections: () => void;
   onResult: (message: string) => void;
   onDone: (job: Job) => void;
+  readOnly?: boolean;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [query, setQuery] = useState("");
-  const shown = jobs.filter((job) => matchesJob(job, query));
+  const today = localToday();
+  const board = bookings(jobs, today);
+  const shown = board.rows.filter((row) => matchesJob(row.job, query));
 
   async function patch(id: string, body: Record<string, unknown>) {
+    if (readOnly) {
+      setMessage("Sample book. Look around only.");
+      return;
+    }
     setMessage("");
     try {
       const saved = openBook().updateJob(id, body);
@@ -3956,9 +4151,9 @@ function JobsPanel({
       <BookPicture jobs={jobs} />
       <Pace jobs={jobs} onUsePace={onUsePace} />
       <div className="pipeline">
-        {JOB_STATUSES.filter((status) => jobs.some((job) => job.status === status.id)).map((status) => (
-          <span key={status.id}>
-            {status.name} {jobs.filter((job) => job.status === status.id).length}
+        {board.stages.map((stage) => (
+          <span key={stage.id}>
+            {stage.name} {stage.count}
           </span>
         ))}
       </div>
@@ -3973,7 +4168,7 @@ function JobsPanel({
       {message ? <p className="warn">{message}</p> : null}
       {jobs.length === 0 ? <p className="empty">{EMPTY.bookings}</p> : null}
       {shown.length === 0 && jobs.length > 0 ? <p className="empty">{EMPTY.bookingsSearch}</p> : null}
-      {shown.map((job) => {
+      {shown.map(({ job, face }) => {
         const expanded = open === job.id;
         return (
           <article className="job" key={job.id}>
@@ -3984,6 +4179,9 @@ function JobsPanel({
                   {job.serviceName}
                   {job.town ? ` · ${job.town}` : ""}
                   {job.scheduledOn ? ` · ${spokenDate(job.scheduledOn)}` : ""}
+                </p>
+                <p className="day-status">
+                  {face.statusText} · {face.nextAction}
                 </p>
                 {typeof job.laborDays === "number" ? (
                   <p>
@@ -4009,10 +4207,10 @@ function JobsPanel({
                 <div className="grid two" style={{ marginTop: 12 }}>
                   <label>
                     Status
-                    <select value={job.status} onChange={(event) => void patch(job.id, { status: event.target.value })}>
-                      {JOB_STATUSES.map((status) => (
-                        <option key={status.id} value={status.id}>
-                          {status.name}
+                    <select value={face.state} onChange={(event) => void patch(job.id, { status: event.target.value })}>
+                      {movesFrom(face.state).map((state) => (
+                        <option key={state} value={state}>
+                          {stateName(state)}
                         </option>
                       ))}
                     </select>
@@ -4034,7 +4232,7 @@ function JobsPanel({
                     <input type="time" aria-label={`Ends for ${job.clientName}`} value={job.endsAt ?? ""} onChange={(event) => void patch(job.id, { endsAt: event.target.value })} />
                   </label>
                 </div>
-                {job.status === "done" || job.status === "tune_up" ? (
+                {isFinished(job) ? (
                   <div className="stepper visit-step">
                     <button
                       type="button"
@@ -4146,6 +4344,10 @@ function JobsPanel({
             className="secondary"
             type="button"
             onClick={() => {
+              if (readOnly) {
+                setMessage("Sample book. Sharing is off.");
+                return;
+              }
               const code = openBook().beginShare();
               void fetch("/api/share", {
                 method: "POST",
@@ -4689,6 +4891,44 @@ function RatesPanel({
             onChange={(event) => setDraft({ ...draft, travelFeeCents: Math.round(Number(event.target.value || 0) * 100) })}
           />
         </label>
+        <p className="step-label" style={{ gridColumn: "1 / -1", marginBottom: 0 }}>
+          Booking and texts
+        </p>
+        <label>
+          Deposit to hold the day, %
+          <input
+            inputMode="numeric"
+            value={draft.depositPercent}
+            onChange={(event) => setDraft({ ...draft, depositPercent: Math.round(Number(event.target.value || 0)) })}
+          />
+        </label>
+        <label>
+          Cancel window, hours
+          <input
+            inputMode="numeric"
+            value={draft.cancelWindowHours}
+            onChange={(event) => setDraft({ ...draft, cancelWindowHours: Math.round(Number(event.target.value || 0)) })}
+          />
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={draft.cancelKeepsDeposit}
+            onChange={(event) => setDraft({ ...draft, cancelKeepsDeposit: event.target.checked })}
+          />
+          Keep the deposit inside the cancel window
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={draft.smsA2pRegistered}
+            onChange={(event) => setDraft({ ...draft, smsA2pRegistered: event.target.checked })}
+          />
+          Business line registered for A2P texting
+        </label>
+        <p className="note-line" style={{ gridColumn: "1 / -1", margin: 0 }}>
+          {bookingTerms(draft)}
+        </p>
         <label>
           Towns with no travel fee
           <textarea value={towns} onChange={(event) => setTowns(event.target.value)} />

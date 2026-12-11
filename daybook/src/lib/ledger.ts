@@ -1,5 +1,7 @@
 // Cash in, cash out, and what is still owed. A paid job is money in. An expense is money out.
 
+import { isBooked, isFinished } from "./jobstate";
+
 export type ExpenseCategory = "supplies" | "mileage" | "fee" | "other";
 
 export type Expense = {
@@ -57,7 +59,7 @@ export function ledger(jobs: readonly LedgerJob[], expenses: readonly Expense[])
   const receivedCents = lines.filter((line) => line.direction === "in").reduce((sum, line) => sum + line.cents, 0);
   const spentCents = lines.filter((line) => line.direction === "out").reduce((sum, line) => sum + line.cents, 0);
   const owedCents = jobs
-    .filter((job) => !job.paidOn && job.totalCents > 0 && (job.status === "booked" || job.status === "in_progress" || job.status === "done"))
+    .filter((job) => !job.paidOn && job.totalCents > 0 && (isBooked(job) || isFinished(job)))
     .reduce((sum, job) => sum + job.totalCents, 0);
   return { receivedCents, spentCents, leftCents: receivedCents - spentCents, owedCents, lines };
 }
@@ -70,6 +72,27 @@ export function cleanExpenses(value: unknown): Expense[] {
     if (!("error" in cleaned)) expenses.push(cleaned);
   }
   return expenses.slice(-80);
+}
+
+/** Income, expenses, and mileage for tax time. */
+export function taxCsv(jobs: readonly LedgerJob[], expenses: readonly Expense[]): string {
+  const rows = ["Kind,Date,Name,Amount"];
+  for (const job of jobs) {
+    if (!job.paidOn || job.totalCents <= 0) continue;
+    rows.push(["Income", job.paidOn, cell(job.clientName), money(job.totalCents)].join(","));
+  }
+  for (const expense of expenses) {
+    rows.push([expense.category === "mileage" ? "Mileage" : "Expense", expense.date, cell(expense.memo), money(expense.cents)].join(","));
+  }
+  return rows.join("\r\n") + "\r\n";
+}
+
+function money(cents: number): string {
+  return (cents / 100).toFixed(2);
+}
+
+function cell(value: string): string {
+  return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
 }
 
 export function cleanExpense(value: unknown): Expense | { error: string } {

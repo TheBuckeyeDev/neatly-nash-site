@@ -1,6 +1,8 @@
 // What she does with a job today. One next step, not a list of tools.
 
 import { spokenDate } from "./connections";
+import { byRank, isSettled, jobFace, ownJobs, personFace, stateOf, type JobAction } from "./jobstate";
+import { SPACES } from "./pricing";
 
 export type DayJob = {
   id: string;
@@ -16,7 +18,11 @@ export type DayJob = {
   onCalendar?: boolean;
   paidOn?: string | null;
   depositOn?: string | null;
-  /** Set by withNudges: the estimate went out two days ago and nobody answered. */
+  sentAt?: string | null;
+  notes?: string;
+  startsAt?: string | null;
+  visit?: { spaceIds: readonly string[] };
+  /** Set by withNudges: the estimate went out a while ago and nobody answered. */
   nudge?: boolean;
 };
 
@@ -29,7 +35,7 @@ export type DayLead = {
   reached: boolean;
 };
 
-export type DayAction = "book" | "text" | "mail" | "done" | "calendar" | "pay" | "call" | "price";
+export type DayAction = JobAction;
 
 export type DayCard = {
   id: string;
@@ -39,43 +45,31 @@ export type DayCard = {
   when: string;
   cents: number;
   action: DayAction | null;
+  /** The next step, worded by jobFace. */
   label: string;
+  /** Where the work stands, worded by jobFace. */
+  status: string;
 };
-
-const OPEN = new Set(["walkthrough", "quoted"]);
-const ON_CALENDAR = new Set(["booked", "in_progress"]);
 
 export function planDay(
   jobs: readonly DayJob[],
   today: string,
   leads: readonly DayLead[] = [],
 ): { next: DayCard | null; waiting: DayCard[]; owedCents: number } {
-  const owedCents = jobs.filter((job) => job.status === "done" && !job.paidOn).reduce((sum, job) => sum + job.totalCents, 0);
-  const active = jobs.filter((job) => !settled(job));
-  const overdue = active
-    .filter((job) => ON_CALENDAR.has(job.status) && job.scheduledOn && job.scheduledOn <= today)
-    .slice()
-    .sort((a, b) => (a.scheduledOn ?? "").localeCompare(b.scheduledOn ?? ""));
-  const upcoming = active
-    .filter((job) => job.scheduledOn && job.scheduledOn > today)
-    .slice()
-    .sort((a, b) => (a.scheduledOn ?? "").localeCompare(b.scheduledOn ?? ""));
-  const unpaid = active.find((job) => job.status === "done" && !job.paidOn) ?? null;
-  const nextJob =
-    overdue[0] ??
-    unpaid ??
-    upcoming[0] ??
-    active.find((job) => OPEN.has(job.status)) ??
-    active.find((job) => job.status === "lead") ??
-    active.find((job) => ON_CALENDAR.has(job.status)) ??
-    null;
-  const rest = active.filter((job) => job.id !== nextJob?.id);
-  let next: DayCard | null = nextJob ? toCard(nextJob, today) : null;
-  let waiting = rest.map((job) => toCard(job, today));
+  const owedCents = jobs.filter((job) => stateOf(job) === "done" && !job.paidOn).reduce((sum, job) => sum + job.totalCents, 0);
+  const active = byRank(
+    jobs.filter((job) => !isSettled(job)),
+    today,
+  );
+  const nextJob = active[0] ?? null;
+  const rest = active.slice(1);
+  let next: DayCard | null = nextJob ? dayCard(nextJob, today) : null;
+  let waiting = rest.map((job) => dayCard(job, today));
 
-  const fresh = leads.filter((lead) => !lead.reached && lead.phone.trim() !== "" && !hasWork(lead, jobs));
-  const toPrice = leads.filter((lead) => (lead.reached || lead.phone.trim() === "") && !hasWork(lead, jobs));
-  const leadCards = [...fresh.map(callCard), ...toPrice.map(priceCard)];
+  const loose = leads.filter((lead) => !hasWork(lead, jobs));
+  const fresh = loose.filter((lead) => !lead.reached && lead.phone.trim() !== "");
+  const toPrice = loose.filter((lead) => lead.reached || lead.phone.trim() === "");
+  const leadCards = [...fresh, ...toPrice].map(leadCard);
   const hold = next?.action === "done" || next?.action === "pay" || next?.action === "calendar";
   if (!hold && leadCards[0]) {
     if (next) waiting = [next, ...waiting];
@@ -88,8 +82,8 @@ export function planDay(
   return { next, waiting: waiting.slice(0, 6), owedCents };
 }
 
-function toCard(job: DayJob, today: string): DayCard {
-  const step = actionFor(job, today);
+export function dayCard(job: DayJob, today: string): DayCard {
+  const face = jobFace(job, today);
   return {
     id: job.id,
     kind: "job",
@@ -97,12 +91,14 @@ function toCard(job: DayJob, today: string): DayCard {
     detail: [job.serviceName, job.town].filter(Boolean).join(" · "),
     when: job.scheduledOn ? spokenDate(job.scheduledOn) : "No date",
     cents: job.totalCents,
-    action: step?.action ?? null,
-    label: step?.label ?? "",
+    action: face.action,
+    label: face.nextAction,
+    status: face.statusText,
   };
 }
 
-function callCard(lead: DayLead): DayCard {
+function leadCard(lead: DayLead): DayCard {
+  const face = personFace(lead);
   return {
     id: lead.id,
     kind: "lead",
@@ -110,43 +106,96 @@ function callCard(lead: DayLead): DayCard {
     detail: [lead.from, lead.town].filter(Boolean).join(" · ") || "New lead",
     when: "No date",
     cents: 0,
-    action: "call",
-    label: "Call them",
+    action: face.action,
+    label: face.nextAction,
+    status: face.statusText,
   };
-}
-
-function priceCard(lead: DayLead): DayCard {
-  return {
-    id: lead.id,
-    kind: "lead",
-    clientName: lead.name,
-    detail: [lead.from, lead.town].filter(Boolean).join(" · ") || "New lead",
-    when: "No date",
-    cents: 0,
-    action: lead.phone.trim() ? "price" : "call",
-    label: lead.phone.trim() ? "Price a room" : "Add a phone",
-  };
-}
-
-function actionFor(job: DayJob, today: string): { action: DayAction; label: string } | null {
-  if (job.status === "lead") return { action: "price", label: "Start the estimate" };
-  if (OPEN.has(job.status) && job.nudge && job.phone.trim()) return { action: "text", label: "Send a nudge" };
-  if (OPEN.has(job.status) && !job.depositOn) return { action: "book", label: "Deposit in" };
-  if (OPEN.has(job.status)) return { action: "book", label: "Book" };
-  if (ON_CALENDAR.has(job.status) && job.scheduledOn && job.scheduledOn <= today) return { action: "done", label: "It's done" };
-  if (ON_CALENDAR.has(job.status) && job.scheduledOn && !job.onCalendar) return { action: "calendar", label: "Put it on the calendar" };
-  if (job.status === "done" && !job.paidOn) return { action: "pay", label: "They paid" };
-  if (job.phone.trim()) return { action: "text", label: "Send a text" };
-  if (job.email.trim()) return { action: "mail", label: "Send an email" };
-  return null;
-}
-
-function settled(job: DayJob): boolean {
-  if (job.status === "tune_up") return true;
-  return job.status === "done" && Boolean(job.paidOn);
 }
 
 function hasWork(lead: DayLead, jobs: readonly DayJob[]): boolean {
-  const key = lead.name.trim().toLowerCase().replace(/\s+/g, " ");
-  return jobs.some((job) => job.clientId === lead.id || job.clientName.trim().toLowerCase().replace(/\s+/g, " ") === key);
+  return ownJobs(lead, jobs).length > 0;
+}
+
+export type TodayStop = {
+  id: string;
+  clientName: string;
+  town: string;
+  mapsUrl: string;
+  driveMinutes: number;
+  from: string;
+  serviceName: string;
+  rooms: string[];
+  notes: string;
+  startsAt: string | null;
+  statusText: string;
+  nextAction: string;
+};
+
+/** Visits on this calendar day, earliest first. */
+export function todayStops(jobs: readonly DayJob[], today: string, baseTown = "Mount Juliet"): TodayStop[] {
+  const due = jobs
+    .filter((job) => {
+      const state = stateOf(job);
+      return job.scheduledOn === today && (state === "scheduled" || state === "in_progress");
+    })
+    .slice()
+    .sort((a, b) => `${a.startsAt ?? "99"}${a.clientName}`.localeCompare(`${b.startsAt ?? "99"}${b.clientName}`));
+  let previous = baseTown;
+  return due.map((job) => {
+    const face = jobFace(job, today);
+    const town = job.town.trim();
+    const stop: TodayStop = {
+      id: job.id,
+      clientName: job.clientName,
+      town,
+      mapsUrl: mapsUrl(town),
+      driveMinutes: driveMinutes(previous, town),
+      from: previous,
+      serviceName: job.serviceName,
+      rooms: (job.visit?.spaceIds ?? []).map(roomName),
+      notes: job.notes?.trim() ?? "",
+      startsAt: job.startsAt ?? null,
+      statusText: face.statusText,
+      nextAction: face.nextAction,
+    };
+    if (town) previous = town;
+    return stop;
+  });
+}
+
+export function nextVisitAfter(jobs: readonly DayJob[], today: string): { clientName: string; when: string } | null {
+  const next = jobs
+    .filter((job) => {
+      const state = stateOf(job);
+      return job.scheduledOn && job.scheduledOn > today && (state === "scheduled" || state === "in_progress");
+    })
+    .slice()
+    .sort((a, b) => `${a.scheduledOn}${a.startsAt ?? ""}`.localeCompare(`${b.scheduledOn}${b.startsAt ?? ""}`))[0];
+  if (!next?.scheduledOn) return null;
+  return { clientName: next.clientName, when: spokenDate(next.scheduledOn) };
+}
+
+export function nothingToday(next: { clientName: string; when: string } | null): string {
+  if (!next) return "Nothing on today.";
+  return `Nothing on today. Next visit is ${next.clientName} on ${next.when}.`;
+}
+
+export function driveMinutes(fromTown: string, toTown: string): number {
+  const from = normTown(fromTown);
+  const to = normTown(toTown);
+  if (from === "" || to === "") return 0;
+  if (from === to) return 12;
+  return 28;
+}
+
+export function mapsUrl(town: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${town.trim()} TN`)}`;
+}
+
+function roomName(id: string): string {
+  return SPACES.find((space) => space.id === id)?.name ?? id;
+}
+
+function normTown(town: string): string {
+  return town.toLowerCase().replace(/\./g, " ").replace(/\s+/g, " ").trim().replace(/^mt\b/, "mount");
 }

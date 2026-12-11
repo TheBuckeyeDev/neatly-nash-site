@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { planDay, type DayJob } from "./day.ts";
+import { planDay, todayStops, nothingToday, nextVisitAfter, type DayJob } from "./day.ts";
 
 const today = "2026-12-06";
 
@@ -16,10 +16,12 @@ function job(patch: Partial<DayJob> & Pick<DayJob, "id" | "clientName" | "status
   };
 }
 
-test("a quote with no date is the work, and booking is the step", () => {
-  const plan = planDay([job({ id: "a", clientName: "Sarah", status: "quoted" })], today);
+test("a sent quote with no date is the work, and the deposit is the step", () => {
+  const plan = planDay([job({ id: "a", clientName: "Sarah", status: "estimate_sent" })], today);
   assert.equal(plan.next?.clientName, "Sarah");
-  assert.equal(plan.next?.action, "book");
+  assert.equal(plan.next?.action, "deposit");
+  assert.equal(plan.next?.label, "Mark deposit paid");
+  assert.equal(plan.next?.status, "Estimate out");
   assert.equal(plan.next?.when, "No date");
   assert.equal(plan.waiting.length, 0);
 });
@@ -38,7 +40,7 @@ test("the soonest visit leads, and a quote waits behind it", () => {
   assert.equal(plan.next?.label, "Put it on the calendar");
   assert.deepEqual(
     plan.waiting.map((card) => card.clientName),
-    ["Maya", "Ann"],
+    ["Ann", "Maya"],
   );
 });
 
@@ -51,7 +53,7 @@ test("a visit that is today can be marked done, and a finished job leaves the da
     today,
   );
   assert.equal(plan.next?.action, "done");
-  assert.equal(plan.next?.label, "It's done");
+  assert.equal(plan.next?.label, "Mark it done");
   assert.equal(plan.waiting.length, 0);
 });
 
@@ -88,6 +90,21 @@ test("money owed stays on the day until it is paid", () => {
   );
   assert.equal(settled.next, null);
   assert.equal(settled.owedCents, 0);
+});
+
+test("today lists visits on this day for job-day mode", () => {
+  const stops = todayStops(
+    [
+      job({ id: "a", clientName: "Robin", status: "booked", scheduledOn: today, startsAt: "09:00", town: "Franklin", visit: { spaceIds: ["pantry"] } }),
+      job({ id: "b", clientName: "Later", status: "booked", scheduledOn: "2026-12-20" }),
+    ],
+    today,
+    "Mount Juliet",
+  );
+  assert.equal(stops.length, 1);
+  assert.equal(stops[0]?.clientName, "Robin");
+  assert.equal(stops[0]?.rooms[0], "Pantry");
+  assert.match(nothingToday(nextVisitAfter([job({ id: "b", clientName: "Later", status: "booked", scheduledOn: "2026-12-20" })], today)), /Later/);
 });
 
 test("once the visit is on the calendar, the next step is a text", () => {

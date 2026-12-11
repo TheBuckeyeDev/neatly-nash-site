@@ -1,4 +1,12 @@
 import { clientBusinessName } from "./handoff";
+
+export type PhotoRelease = "dont_post" | "post_no_names" | "post_tag";
+
+export function cleanPhotoRelease(value: unknown): PhotoRelease {
+  if (value === "post_no_names" || value === "post_tag") return value;
+  return "dont_post";
+}
+import { JOB_STATES, isJobState, stateName, type JobState } from "./jobstate";
 import { DEFAULT_HOURS_PER_DAY, DEFAULT_SETTINGS, MATERIALS, defaultMaterialCosts, type Settings } from "./pricing";
 
 export function parseSettings(value: unknown): Settings | { error: string } {
@@ -35,6 +43,12 @@ export function parseSettings(value: unknown): Settings | { error: string } {
   const materialCosts = parseMaterialCosts(body.materialCosts);
   if ("error" in materialCosts) return materialCosts;
 
+  const depositPercent = wholeOrDefault(body.depositPercent, 50);
+  if (depositPercent < 10 || depositPercent > 100) return { error: "The deposit should be between 10% and 100%." };
+
+  const cancelWindowHours = wholeOrDefault(body.cancelWindowHours, 48);
+  if (cancelWindowHours < 12 || cancelWindowHours > 168) return { error: "The cancel window should be between 12 hours and 7 days." };
+
   return {
     businessName,
     dayRateCents,
@@ -48,7 +62,16 @@ export function parseSettings(value: unknown): Settings | { error: string } {
     donationsSameDay: Boolean(body.donationsSameDay),
     measuredFactor: paceOrDefault(body.measuredFactor),
     hoursPerDay,
+    depositPercent,
+    cancelWindowHours,
+    cancelKeepsDeposit: body.cancelKeepsDeposit === false ? false : true,
+    smsA2pRegistered: body.smsA2pRegistered === true,
   };
+}
+
+function wholeOrDefault(value: unknown, fallback: number): number {
+  if (value === undefined || value === null || value === "") return fallback;
+  return whole(value);
 }
 
 /** Missing means 8. Anything else has to be a real working day, in half hours. */
@@ -106,6 +129,10 @@ export function settingsFromRow(row: {
     donationsSameDay: row.donations_same_day,
     measuredFactor: 1,
     hoursPerDay: hoursOrDefault(row.hours_per_day) ?? DEFAULT_HOURS_PER_DAY,
+    depositPercent: DEFAULT_SETTINGS.depositPercent,
+    cancelWindowHours: DEFAULT_SETTINGS.cancelWindowHours,
+    cancelKeepsDeposit: DEFAULT_SETTINGS.cancelKeepsDeposit,
+    smsA2pRegistered: DEFAULT_SETTINGS.smsA2pRegistered,
   };
 }
 
@@ -167,22 +194,15 @@ function whole(value: unknown): number {
   return Math.round(number);
 }
 
-export const JOB_STATUSES = [
-  { id: "lead", name: "Lead" },
-  { id: "walkthrough", name: "Walkthrough" },
-  { id: "quoted", name: "Quoted" },
-  { id: "booked", name: "Booked" },
-  { id: "in_progress", name: "In progress" },
-  { id: "done", name: "Done" },
-  { id: "tune_up", name: "Tune-up due" },
-] as const;
+export const JOB_STATUSES: readonly { id: JobState; name: string }[] = JOB_STATES.map((id) => ({ id, name: stateName(id) }));
 
-export type JobStatus = (typeof JOB_STATUSES)[number]["id"];
+/** Words older books saved. They still load, and are read as the state they meant. */
+const LEGACY_STATUSES = new Set(["walkthrough", "quoted", "booked", "tune_up"]);
 
-const STATUS_IDS = new Set<string>(JOB_STATUSES.map((status) => status.id));
+export type JobStatus = string;
 
 export function isJobStatus(value: string): value is JobStatus {
-  return STATUS_IDS.has(value);
+  return isJobState(value) || LEGACY_STATUSES.has(value);
 }
 
 export function cleanPerson(value: unknown, max: number): string {

@@ -1,7 +1,9 @@
 // What the client sees after the walkthrough: her name, their rooms, one number, and how to hold the day.
 // Every dollar comes from the saved quote or from priceQuote. Sentences name only what is on the quote.
 
-import { spaceRanges } from "./capture";
+import { isVisit, stateOf } from "./jobstate";
+import { rangePrice, spaceRanges, type DraftRange } from "./capture";
+import { workCents } from "./money";
 import { MATERIALS, SPACES, formatMoney, priceQuote, type QuoteLine, type ServiceId, type Settings, type SpaceId } from "./pricing";
 
 /** The first brand kit. Client pages use it, never the app chrome. */
@@ -18,6 +20,16 @@ export const NEATLY_NASH_KIT = {
 
 export const GOOD_FOR_DAYS = 14;
 export const TERMS = `Half holds the day. Good for ${GOOD_FOR_DAYS} days.`;
+
+export function bookingTerms(settings: Pick<Settings, "depositPercent" | "cancelWindowHours" | "cancelKeepsDeposit">): string {
+  const percent = settings.depositPercent ?? 50;
+  const hours = settings.cancelWindowHours ?? 48;
+  const window =
+    settings.cancelKeepsDeposit === false
+      ? `Cancel at least ${hours} hours before the visit to move the day.`
+      : `Cancel at least ${hours} hours before the visit to move the day. Inside that window, the deposit stays.`;
+  return `${percent}% holds the day. Good for ${GOOD_FOR_DAYS} days. ${window}`;
+}
 
 /** Two days without a reply, then one nudge. There is never a second. */
 export const NUDGE_AFTER_DAYS = 2;
@@ -39,6 +51,7 @@ export type EstimateJob = {
   depositOn?: string | null;
   sentAt?: string | null;
   nudgedAt?: string | null;
+  intakeRange?: DraftRange | null;
 };
 
 export type EstimateSpace = { number: string; title: string; sentence: string };
@@ -65,8 +78,6 @@ export type ClientEstimate = {
 
 const CONTAINERS = new Set<string>(["bin-small", "bin-medium", "bin-large", "basket", "dividers", "hooks", "liner"]);
 const HANGING = new Set<SpaceId>(["closet", "kids-closet"]);
-const ON_CALENDAR = new Set(["booked", "in_progress"]);
-const OPEN = new Set(["walkthrough", "quoted"]);
 
 const WHERE: Record<SpaceId, string> = {
   pantry: "the pantry",
@@ -103,9 +114,10 @@ const ADD_ON: Record<SpaceId, SpaceId> = {
   lunch: "pantry",
 };
 
-/** Half holds the day, the same split Home already uses. */
-export function depositCents(totalCents: number): number {
-  return Math.max(0, Math.floor(totalCents / 2));
+/** The deposit from her settings, default half. */
+export function depositCents(totalCents: number, depositPercent = 50): number {
+  const pct = Math.min(100, Math.max(0, Math.round(depositPercent)));
+  return Math.max(0, Math.floor((totalCents * pct) / 100));
 }
 
 /** The tasks the saved quote actually carries, read from its lines. */
@@ -208,7 +220,7 @@ export function addOnFor(job: Pick<EstimateJob, "visit" | "lines">, settings: Se
 
 /** The next days with nothing booked, skipping Sundays. */
 export function openDays(jobs: readonly Pick<EstimateJob, "status" | "scheduledOn">[], today: string, count = 2): string[] {
-  const taken = new Set(jobs.filter((job) => ON_CALENDAR.has(job.status) && job.scheduledOn).map((job) => job.scheduledOn));
+  const taken = new Set(jobs.filter((job) => isVisit(job)).map((job) => job.scheduledOn));
   const start = parseDay(today);
   if (!start) return [];
   const days: string[] = [];
@@ -244,9 +256,10 @@ export function clientEstimate(args: {
 }): ClientEstimate {
   const { job, settings } = args;
   const tasks = tasksOnJob(job);
-  const deposit = depositCents(job.totalCents);
+  const deposit = depositCents(job.totalCents, args.settings.depositPercent);
   const materials = job.lines.find((line) => line.label === "Materials")?.detail ?? "";
   const breakdown = [
+    ...(job.intakeRange ? [`From their photos, about ${rangePrice(job.intakeRange)}. Firm after I see it.`] : []),
     ...(job.materialsCents > 0 ? [`+ about ${formatMoney(job.materialsCents)} supplies${materials ? `, ${materials}` : ""}`] : []),
     ...(job.travelCents > 0 ? [`+ ${formatMoney(job.travelCents)} travel`] : []),
   ];
@@ -266,7 +279,7 @@ export function clientEstimate(args: {
     total: formatMoney(job.laborCents),
     breakdown,
     addOn: args.offerAddOn === false ? null : addOnFor(job, settings),
-    terms: TERMS,
+    terms: bookingTerms(args.settings),
     goodThrough: goodThrough(job.sentAt ?? args.today),
     depositCents: deposit,
     deposit: formatMoney(deposit),
@@ -289,13 +302,13 @@ export function estimateLines(estimate: ClientEstimate): string[] {
   ];
 }
 
-/** Open, sent, no deposit, no reply since it went out, two days on, and never nudged before. */
+/** Sent, no yes and no deposit, no reply since it went out, two days on, and never nudged before. */
 export function needsNudge(
   job: Pick<EstimateJob, "status" | "sentAt" | "nudgedAt" | "depositOn" | "clientId">,
   heard: readonly { clientId: string; who: string; at: string }[],
   today: string,
 ): boolean {
-  if (!OPEN.has(job.status) || !job.sentAt || job.nudgedAt || job.depositOn) return false;
+  if (stateOf(job) !== "estimate_sent" || !job.sentAt || job.nudgedAt || job.depositOn) return false;
   const sent = parseDay(job.sentAt.slice(0, 10));
   const now = parseDay(today);
   if (!sent || !now) return false;
@@ -312,12 +325,13 @@ export function withNudges<T extends Pick<EstimateJob, "status" | "sentAt" | "nu
   return jobs.map((job) => ({ ...job, nudge: needsNudge(job, heard, today) }));
 }
 
-/** Short and warm, in her voice. */
-export function nudgeText(job: Pick<EstimateJob, "clientName" | "visit" | "serviceName">): string {
+/** Short and warm, in her voice, with the room and the price. */
+export function nudgeText(job: Pick<EstimateJob, "clientName" | "visit" | "serviceName" | "totalCents" | "laborCents" | "materialsCents" | "travelCents">): string {
   const first = job.clientName.trim().split(/\s+/)[0] || "there";
   const id = job.visit?.spaceIds[0];
   const what = id && job.visit?.service !== "whole-home" && job.visit?.service !== "move-in" ? WHERE[id].replace(/^the /, "") : job.serviceName.toLowerCase();
-  return `Hi ${first}, just checking in on the ${what} estimate. If one of those days works, half holds it. No rush.`;
+  const price = formatMoney(workCents(job));
+  return `Hi ${first}, just checking in on the ${what} estimate (${price}). If one of those days works, half holds it. No rush.`;
 }
 
 function titleOf(id: SpaceId): string {
@@ -329,6 +343,30 @@ function parseDay(iso: string): Date | null {
   const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) return null;
   return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+}
+
+/** Whole days since the estimate went out. */
+export function daysSinceSent(sentAt: string | null | undefined, today: string): number | null {
+  if (!sentAt) return null;
+  const sent = parseDay(sentAt.slice(0, 10));
+  const now = parseDay(today);
+  if (!sent || !now) return null;
+  return Math.floor((now.getTime() - sent.getTime()) / 86400000);
+}
+
+/** Quotes still out after three days, at the quoted work total. */
+export function staleWaitingCents(
+  jobs: readonly Pick<EstimateJob, "status" | "sentAt" | "totalCents" | "laborCents" | "materialsCents" | "travelCents" | "paidOn">[],
+  today: string,
+): number {
+  let cents = 0;
+  for (const job of jobs) {
+    if (job.paidOn || stateOf(job) !== "estimate_sent") continue;
+    const days = daysSinceSent(job.sentAt, today);
+    if (days === null || days < 3) continue;
+    cents += workCents(job);
+  }
+  return cents;
 }
 
 function listOf(items: string[], joiner = "and"): string {

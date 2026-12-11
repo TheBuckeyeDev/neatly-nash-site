@@ -51,7 +51,7 @@ export function EstimateScreen({
     serviceName: job.serviceName,
     scheduledOn: "",
     spoken: [],
-    totalCents: depositCents(job.totalCents),
+    totalCents: depositCents(job.totalCents, settings.depositPercent),
     businessName: business,
   };
   const pasted = paymentUrl(connections, base);
@@ -59,7 +59,9 @@ export function EstimateScreen({
   const { href: payUrl, making } = usePayHref({
     href: pasted,
     note: null,
-    mint: provider ? { provider, ref: `${job.id}:deposit`, cents: base.totalCents, label: `Deposit, ${job.serviceName}` } : null,
+    mint: provider
+      ? { provider, ref: `${job.id}:deposit`, cents: depositCents(job.totalCents, settings.depositPercent), label: `Deposit, ${job.serviceName}` }
+      : null,
   });
   const payNote = payUrl ? null : payInstruction(connections, base.totalCents);
   const chime = chimeSign(connections);

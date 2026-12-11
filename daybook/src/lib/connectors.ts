@@ -75,7 +75,14 @@ export async function stripeDisconnect(config: StripeConfig, account: string, fe
   await stripeCall(config, "https://connect.stripe.com/oauth/deauthorize", { client_id: config.clientId, stripe_user_id: account }, null, fetcher);
 }
 
-export async function stripeMint(config: StripeConfig, account: string, request: PayRequest, idempotencyKey: string, fetcher: Fetcher = fetch): Promise<Minted> {
+export async function stripeMint(
+  config: StripeConfig,
+  account: string,
+  request: PayRequest,
+  idempotencyKey: string,
+  fetcher: Fetcher = fetch,
+  ownerKey = "",
+): Promise<Minted> {
   const link = await stripeCall<{ id?: string; url?: string }>(
     config,
     "https://api.stripe.com/v1/payment_links",
@@ -86,6 +93,7 @@ export async function stripeMint(config: StripeConfig, account: string, request:
       "line_items[0][quantity]": "1",
       "restrictions[completed_sessions][limit]": "1",
       "metadata[sortlight_ref]": request.ref,
+      ...(ownerKey.trim() ? { "metadata[sortlight_owner]": ownerKey.trim().slice(0, 120) } : {}),
     },
     { "Stripe-Account": account, "Idempotency-Key": idempotencyKey },
     fetcher,

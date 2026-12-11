@@ -20,22 +20,14 @@ test("the stored password is a hash, not the password", async () => {
   assert.equal(memberHasLogin({ username: "krista" }), false);
 });
 
-test("the sign-in screen writes the demo organizer and fills those fields", async () => {
-  assert.equal(usernameProblem(DEMO_ORGANIZER.username), null);
-  assert.equal(passwordProblem(DEMO_ORGANIZER.password), null);
+test("legacy demo hash still checks for tests, and the sign-in screen shows no public password", async () => {
   assert.equal(await hashPassword(DEMO_ORGANIZER.password, DEMO_ORGANIZER.passwordSalt), DEMO_ORGANIZER.passwordHash);
   const screen = readFileSync(new URL("../components/daybook.tsx", import.meta.url), "utf8");
-  const signIn = screen.slice(screen.indexOf("function SignIn("), screen.indexOf("async function framesOf("));
-  assert.match(signIn, /Demo organizer/);
-  assert.match(signIn, /Username <strong>\{demo\.username\}<\/strong>/);
-  assert.match(signIn, /Password <strong>\{demo\.password\}<\/strong>/);
-  assert.match(signIn, /setUsername\(demo\.username\)/);
-  assert.match(signIn, /setPassword\(demo\.password\)/);
-  assert.match(signIn, /onSubmit\(demo\.username, demo\.password\)/);
-  assert.match(signIn, /Fill and sign in/);
-  assert.match(signIn, /autoComplete="username"/);
-  assert.match(signIn, /type="password"/);
-  assert.match(signIn, /Start my own/);
-  assert.match(screen, /username: DEMO_ORGANIZER\.username/);
-  assert.match(screen, /password: DEMO_ORGANIZER\.password/);
+  const signIn = screen.slice(screen.indexOf("function SignIn("), screen.indexOf("function ForgotPassword("));
+  assert.match(signIn, /Look around/);
+  assert.match(signIn, /Forgot password/);
+  assert.doesNotMatch(signIn, /Demo organizer/);
+  assert.doesNotMatch(signIn, /neatly-os/);
+  assert.doesNotMatch(screen, /DEMO_ORGANIZER\.password/);
+  assert.doesNotMatch(screen, /Fill and sign in/);
 });

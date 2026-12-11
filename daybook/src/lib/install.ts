@@ -29,6 +29,8 @@ export type SpaceCheck = {
   done: InstallStep[];
   /** Crew member doing this space. Empty until she says. */
   who: string;
+  /** The before photo for this space, kept on the phone. */
+  beforeId?: string;
   /** The after photo for this space, kept on the phone. */
   afterId?: string;
   tally?: Tally;
@@ -40,7 +42,16 @@ export function checklistFor(spaceIds: readonly string[], existing: readonly Spa
   return [...new Set(spaceIds)].flatMap((id) => {
     if (!isSpaceId(id)) return [];
     const have = existing.find((row) => row.spaceId === id);
-    return [{ spaceId: id, done: have?.done ?? [], who: have?.who || assigneeId, ...(have?.afterId ? { afterId: have.afterId } : {}), ...(have?.tally ? { tally: have.tally } : {}) }];
+    return [
+      {
+        spaceId: id,
+        done: have?.done ?? [],
+        who: have?.who || assigneeId,
+        ...(have?.beforeId ? { beforeId: have.beforeId } : {}),
+        ...(have?.afterId ? { afterId: have.afterId } : {}),
+        ...(have?.tally ? { tally: have.tally } : {}),
+      },
+    ];
   });
 }
 
@@ -50,6 +61,10 @@ export function toggleStep(list: readonly SpaceCheck[], spaceId: SpaceId, step: 
       ? { ...row, done: row.done.includes(step) ? row.done.filter((item) => item !== step) : [...row.done, step] }
       : row,
   );
+}
+
+export function withBefore(list: readonly SpaceCheck[], spaceId: SpaceId, beforeId: string): SpaceCheck[] {
+  return list.map((row) => (row.spaceId === spaceId ? { ...row, beforeId } : row));
 }
 
 export function withAfter(list: readonly SpaceCheck[], spaceId: SpaceId, afterId: string): SpaceCheck[] {
@@ -92,12 +107,14 @@ export function cleanChecklist(value: unknown): SpaceCheck[] | undefined {
       ? body.done.filter((step): step is InstallStep => typeof step === "string" && STEP_IDS.has(step))
       : [];
     const who = typeof body.who === "string" && /^[0-9a-f-]{36}$/i.test(body.who) ? body.who : "";
+    const beforeId = typeof body.beforeId === "string" && /^[0-9a-f-]{36}$/i.test(body.beforeId) ? body.beforeId : "";
     const afterId = typeof body.afterId === "string" && /^[0-9a-f-]{36}$/i.test(body.afterId) ? body.afterId : "";
     const tally = cleanTally(body.tally);
     rows.push({
       spaceId,
       done,
       who,
+      ...(beforeId ? { beforeId } : {}),
       ...(afterId ? { afterId } : {}),
       ...(tally ? { tally } : {}),
     });

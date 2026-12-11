@@ -6,10 +6,11 @@ export type RevealPhoto = { beforeId?: string; afterId: string };
 
 /** The after photo, and the walkthrough photo when the request still has one. */
 export function revealPair(
-  jobs: readonly { id: string; checklist?: readonly { afterId?: string }[] }[],
+  jobs: readonly { id: string; photoRelease?: string; checklist?: readonly { afterId?: string }[] }[],
   requests: readonly { jobId?: string | null; imageIds?: readonly string[] }[],
 ): RevealPhoto | null {
   for (const job of jobs) {
+    if ((job.photoRelease ?? "dont_post") === "dont_post") continue;
     const afterId = job.checklist?.find((row) => row.afterId)?.afterId;
     if (!afterId) continue;
     const beforeId = requests.find((item) => item.jobId === job.id)?.imageIds?.[0];

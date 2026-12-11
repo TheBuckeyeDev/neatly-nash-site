@@ -42,7 +42,7 @@ export function HomeScreen({
   onSwitch?: () => void;
   requests?: Request[];
   onCapture?: () => void;
-  onDraft?: (requestId: string, step: "start" | "text" | "drop" | { tie: string }) => void;
+  onDraft?: (requestId: string, step: "start" | "sign" | "text" | "drop" | { tie: string }) => void;
   answer?: Reply | null;
   onUndo?: () => void;
 }) {
@@ -81,8 +81,10 @@ export function HomeScreen({
               name={draft.name}
               line={draft.line}
               range={draft.range}
+              signed={draft.signed}
               people={draft.clientId ? null : clients}
               onStart={() => onDraft?.(draft.id, "start")}
+              onSign={() => onDraft?.(draft.id, "sign")}
               onText={() => onDraft?.(draft.id, "text")}
               onTie={(clientId) => onDraft?.(draft.id, { tie: clientId })}
               onDrop={() => onDraft?.(draft.id, "drop")}
@@ -96,6 +98,7 @@ export function HomeScreen({
         <div className="band">
           <div className="book-total" aria-label="Open dollars">
             <p>{report?.open ?? desk.due}</p>
+            {desk.staleWaiting ? <p className="stale-waiting">{desk.staleWaiting}</p> : null}
             {report?.lines.length ? <p className="note-line">{report.lines.join(" · ")}</p> : null}
           </div>
         </div>
@@ -197,7 +200,17 @@ function Rows({
       ) : (
         <div className="book">
           {rows.map((row) => (
-            <button className="book-row" type="button" key={row.id} onClick={() => onOpen(row.place, row.openId)}>
+            <button
+              className={[
+                "book-row",
+                row.ageDays !== undefined && row.ageDays >= 7 ? "age-hot" : row.ageDays !== undefined && row.ageDays >= 3 ? "age-warm" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              type="button"
+              key={row.id}
+              onClick={() => onOpen(row.place, row.openId)}
+            >
               <span>
                 <strong>
                   {row.name}
