@@ -3,19 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Neatly OS. Quote, book, and get paid.</title>
-  <meta name="description" content="Neatly OS is the book for home organizers and house cleaners. Quote a job, take a deposit, run a crew, and keep the books from your phone.">
+  <title>Neatly OS. Quote the job, hold the day, get paid.</title>
+  <meta name="description" content="Neatly OS is for home organizers and house cleaners. Save a client's photos, edit the draft price, take a deposit, and get paid. Free while we build. No card needed.">
   <link rel="canonical" href="https://neatlyos.com/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Neatly OS. Quote, book, and get paid.">
-  <meta property="og:description" content="The book for home organizers and house cleaners. Quote a job, hold the day, run a crew, and get paid.">
+  <meta property="og:title" content="Neatly OS. Quote the job, hold the day, get paid.">
+  <meta property="og:description" content="Save a client's photos, edit the draft price, take a deposit, and get paid. Free while we build. No card needed.">
   <meta property="og:url" content="https://neatlyos.com/">
   <meta property="og:image" content="https://neatlyos.com/og.png">
-  <meta property="og:image:alt" content="Neatly OS. You do the work. Neatly OS runs the book.">
+  <meta property="og:image:alt" content="Neatly OS. Quote the job, hold the day, and get paid.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Neatly OS. Quote, book, and get paid.">
-  <meta name="twitter:description" content="The book for home organizers and house cleaners. Quote a job, hold the day, run a crew, and get paid.">
+  <meta name="twitter:title" content="Neatly OS. Quote the job, hold the day, get paid.">
+  <meta name="twitter:description" content="Save a client's photos, edit the draft price, take a deposit, and get paid. Free while we build. No card needed.">
   <meta name="twitter:image" content="https://neatlyos.com/og.png">
+  <meta name="twitter:image:alt" content="Neatly OS. Quote the job, hold the day, and get paid.">
   <meta name="theme-color" content="#FBF7EE">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
@@ -27,12 +28,18 @@
     "@type": "SoftwareApplication",
     "name": "Neatly OS",
     "applicationCategory": "BusinessApplication",
-    "operatingSystem": "Web",
+    "operatingSystem": "Web, iOS",
     "url": "https://neatlyos.com/",
-    "description": "Neatly OS is the book for home organizers and house cleaners. Quote a job, take a deposit, run a crew, and keep the books from your phone.",
+    "description": "Neatly OS is for home organizers and house cleaners. Save a client's photos, edit the draft price, take a deposit, and get paid.",
     "softwareHelp": "https://neatlyos.com/support/",
     "termsOfService": "https://neatlyos.com/terms/",
-    "privacyPolicy": "https://neatlyos.com/privacy/"
+    "privacyPolicy": "https://neatlyos.com/privacy/",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD",
+      "description": "Free while we build. No card needed."
+    }
   }
   </script>
 </head>
@@ -40,10 +47,7 @@
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="mark" href="/" aria-label="Neatly OS, home">
-        <span class="mark-neatly">neatly</span>
-        <span class="mark-os">os</span>
-      </a>
+      <a class="mark" href="/" aria-label="Neatly OS, home">Neatly OS</a>
       <nav class="nav" aria-label="Page">
         <a href="#how">How it works</a>
         <a href="#does">What it does</a>
@@ -52,29 +56,41 @@
       </nav>
       <div class="actions">
         <a class="login-link" href="login/">Log in</a>
-        <a class="login-link" href="#download">Get notified</a>
-        <a class="button button-primary" href="login/#create">Use it on the web</a>
+        <a class="button button-primary" data-app-link href="https://app.neatlyos.com">Open the app</a>
       </div>
     </div>
   </header>
   <main id="main">
     <section class="hero">
-      <div class="wrap hero-grid">
-        <div>
-          <p class="eyebrow">Neatly OS</p>
-          <h1>You do the work. Neatly OS runs the book.</h1>
-          <p class="lede">Quote a job, hold the day with a deposit, run your crew, and get paid. From the phone you already have.</p>
-          <div class="cta-row">
-            <a class="button button-primary" href="login/#create">Use it on the web</a>
-            <a class="button button-quiet" href="#download">Get notified</a>
-          </div>
-        </div>
-        <figure class="phone">
-          <img src="img/home.png" width="780" height="920" alt="Home screen in Neatly OS. New from photos, booked and waiting totals, and a client who still needs a date." fetchpriority="high">
-        </figure>
-      </div>
       <div class="wrap">
-        <p class="for-line">For home organizers and house cleaners. One person, or a small crew, running the day from a phone.</p>
+        <p class="eyebrow">For home organizers and house cleaners</p>
+        <h1>Quote the job. Hold the day. Get paid.</h1>
+        <p class="lede">A client sends photos. You edit the draft price, they pay a deposit, and the day is yours. Free while we build. No card needed.</p>
+        <div class="cta-row">
+          <a class="button button-primary" data-app-link href="https://app.neatlyos.com">Open it on the web</a>
+          <a class="button button-quiet" href="#download">iPhone app</a>
+        </div>
+        <ol class="flow">
+          <li>
+            <figure class="phone">
+              <img src="img/home.png" width="780" height="920" alt="Home in Neatly OS. New from photos, booked and waiting totals, and a client who still needs a date." fetchpriority="high">
+              <figcaption>Photos in</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure class="phone">
+              <img src="img/quote.png" width="780" height="1150" alt="A pantry draft at $750, with a range of $750 to $1,200 and about $90 in supplies." loading="lazy">
+              <figcaption>A draft you edit</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure class="phone">
+              <img src="img/today.png" width="780" height="1150" alt="Today, with a booked visit, a $600 price, and a $300 deposit marked in." loading="lazy">
+              <figcaption>A deposit holds the day</figcaption>
+            </figure>
+          </li>
+        </ol>
+        <p class="for-line">One person, or a small crew. On the web, and on iPhone.</p>
       </div>
     </section>
 
@@ -82,10 +98,10 @@
       <div class="wrap">
         <h2>How it works</h2>
         <ol class="steps">
-          <li><span class="step-no">1</span><span>A client sends photos.</span></li>
-          <li><span class="step-no">2</span><span>You get a price in minutes.</span></li>
-          <li><span class="step-no">3</span><span>They say yes and pay a deposit.</span></li>
-          <li><span class="step-no">4</span><span>You show up, finish, and get paid.</span></li>
+          <li><span class="step-no">1</span><span>A client sends photos of the space.</span></li>
+          <li><span class="step-no">2</span><span>You get a draft price range. You edit it before it goes out.</span></li>
+          <li><span class="step-no">3</span><span>They say yes and pay a deposit. That holds the day.</span></li>
+          <li><span class="step-no">4</span><span>You finish the work and get paid.</span></li>
         </ol>
       </div>
     </section>
@@ -96,12 +112,12 @@
 
         <article class="feature">
           <div>
-            <h3>A price from what they sent</h3>
-            <p class="outcome">Photos become a lead with a price range.</p>
-            <p class="detail">Save the photos or video a client sends. The range uses your day rate, the room, and how full it is. You can change the number before you send it.</p>
+            <h3>A draft range from the photos</h3>
+            <p class="outcome">They send photos. You get a range. You change the number.</p>
+            <p class="detail">Save the photos or video a client sends. The draft uses your day rate, the room, and how full it is. It is not written by looking at the photo. You edit the price before anyone else sees it. It is firm after you see the space.</p>
           </div>
           <figure class="phone">
-            <img src="img/quote.png" width="780" height="1150" alt="A pantry quote at $750, with a range of $750 to $1,200 and about $90 in supplies." loading="lazy">
+            <img src="img/quote.png" width="780" height="1150" alt="A pantry draft at $750, with a range of $750 to $1,200, about $90 in supplies, and a save button." loading="lazy">
           </figure>
         </article>
 
@@ -112,18 +128,18 @@
             <p class="detail">Set the deposit as a percent of the quote, and set a cancel window. Today shows what is booked, what still needs a date, and what needs a nudge.</p>
           </div>
           <figure class="phone">
-            <img src="img/today.png" width="780" height="1150" alt="Today screen with booked and waiting totals, a booked visit, and a deposit marked in." loading="lazy">
+            <img src="img/today.png" width="780" height="1150" alt="Today, with booked and waiting totals, a booked visit, and a deposit marked in." loading="lazy">
           </figure>
         </article>
 
         <article class="feature">
           <div>
             <h3>Clients in one list</h3>
-            <p class="outcome">Leads, quotes out, booked work, and past jobs stay together.</p>
+            <p class="outcome">Leads, quotes, booked visits, and past jobs stay together.</p>
             <p class="detail">Each client keeps the town and how they found you. From the list you can send a text, call, or ask for a review.</p>
           </div>
           <figure class="phone">
-            <img src="img/clients.png" width="780" height="1150" alt="Clients list with lead, quoted, booked, and past counts, and a few clients named with their town and next step." loading="lazy">
+            <img src="img/clients.png" width="780" height="1150" alt="Clients, with lead, quoted, and booked counts, and next steps to ask for a review, send a text, or call." loading="lazy">
           </figure>
         </article>
 
@@ -131,7 +147,7 @@
           <div>
             <h3>Texts and calls from your phone</h3>
             <p class="outcome">Draft a text, nudge someone who has not replied, or call.</p>
-            <p class="detail">Texts send from your own number, so the client sees you. On a computer, you copy the message and the number.</p>
+            <p class="detail">A text or a call opens your phone and goes out from your number. On a computer, you copy the message. Neatly OS does not send the text from a server.</p>
           </div>
           <figure class="phone">
             <img src="img/texts.png" width="780" height="1020" alt="A client page with Call, Text, and Send a text." loading="lazy">
@@ -140,19 +156,19 @@
 
         <article class="feature">
           <div>
-            <h3>A crew, when you have one</h3>
+            <h3>A helper, when you have one</h3>
             <p class="outcome">Add a helper, assign the visit, and see what each person has open.</p>
-            <p class="detail">A helper sees the visits you assign, not your prices. They do not get a separate login yet. You add them by name and cell.</p>
+            <p class="detail">You add them by name and cell, then pass a visit. They see that visit, not your prices. They do not get a separate login yet.</p>
           </div>
           <figure class="phone">
-            <img src="img/crew.png" width="780" height="1150" alt="The crew screen with open work for you and one helper, and a button to add a helper." loading="lazy">
+            <img src="img/crew.png" width="780" height="1150" alt="The crew, with your open work and one helper, and a button to add a helper." loading="lazy">
           </figure>
         </article>
 
         <article class="feature">
           <div>
             <h3>Reviews and a post</h3>
-            <p class="outcome">Ask for a review after the visit, keep what they said, and draft a post from your bookings.</p>
+            <p class="outcome">Ask for a review after the visit, and draft a post from the work.</p>
             <p class="detail">A draft post uses the town, the room, and the price. It leaves the client's name out.</p>
           </div>
           <figure class="phone">
@@ -162,12 +178,12 @@
 
         <article class="feature">
           <div>
-            <h3>Invoices, the books, and tax time</h3>
+            <h3>Invoices and tax time</h3>
             <p class="outcome">See what is invoiced, what is paid, and what is not invoiced yet.</p>
-            <p class="detail">The books keep money in and money out. At tax time you can export income, expenses, and mileage.</p>
+            <p class="detail">Income and expenses stay with the job. At tax time you can export income, expenses, and mileage.</p>
           </div>
           <figure class="phone">
-            <img src="img/money.png" width="780" height="1150" alt="Invoices screen listing jobs with amounts, due dates, and paid dates." loading="lazy">
+            <img src="img/money.png" width="780" height="1150" alt="Invoices, with amounts, due dates, and paid dates." loading="lazy">
           </figure>
         </article>
       </div>
@@ -177,37 +193,45 @@
       <div class="wrap split">
         <div>
           <h2>Built on how you actually price</h2>
-          <p>Your day rate. Headcount, when more than one person is on the job. Color-order add-ons. What your materials actually cost you.</p>
+          <p>Your day rate. Headcount, when more than one person is on the job. Add-ons you turn on, such as color order. What your materials actually cost you.</p>
           <ul class="price-list">
             <li>Every quote shows how the number was made.</li>
-            <li>The range is the room and how full it is, priced with your rates.</li>
+            <li>The range is a draft from the room and how full it is, priced with your rates.</li>
             <li>You can change the price before it goes to the client.</li>
           </ul>
         </div>
         <figure class="phone">
           <img src="img/made.png" width="780" height="1538" alt="How a closet price was made: one day, a fullness factor, travel inside the service area, and a job price of $1,050." loading="lazy">
-          <figcaption>One day for the closet, then adjusted for how full it is. Every step stays on the screen.</figcaption>
+          <figcaption>The number, and the steps that made it.</figcaption>
         </figure>
+      </div>
+    </section>
+
+    <section id="founder">
+      <div class="wrap">
+        <h2>Built around a real organizing business</h2>
+        <p>Neatly Nash is the home organizing business this app was built around. The rates on a quote are yours. You still edit the number before it goes out.</p>
+        <!-- TODO(nicholas): add one sentence in your own words. Do not publish a quote you did not write. -->
       </div>
     </section>
 
     <section id="connections">
       <div class="wrap">
         <h2>The tools you already use</h2>
-        <p>Paste the pay links you already use: Venmo, Cash App, Stripe, Square, and Chime. Texts and calls open your phone. The books file and the tax export download on this phone.</p>
-        <p>Coming next: calendar and bookkeeping connections.</p>
+        <p>Paste the pay details you already use: Venmo, Cash App, Stripe, Square, and Chime. The client pays in that app. Texts and calls open your phone. A file of income, expenses, and mileage downloads on this phone.</p>
+        <p>Calendar and bookkeeping sign-in are not connected in this version. You can still add a visit to the calendar from your phone.</p>
       </div>
     </section>
 
     <section id="download">
       <div class="wrap download-grid">
         <div>
-          <h2>Use it on the web</h2>
-          <p>The book opens in your browser today.</p>
+          <h2>Use Neatly OS</h2>
+          <p>On the web today. On iPhone from the browser, and from the App Store when that listing is up.</p>
           <div class="cta-row">
-            <a class="button button-primary" href="login/#create">Use it on the web</a>
+            <a class="button button-primary" data-app-link href="https://app.neatlyos.com">Open it on the web</a>
           </div>
-          <p class="note">On an iPhone, add it to your home screen. Share, then Add to Home Screen.</p>
+          <p class="note">On iPhone, open Neatly OS in Safari, tap Share, then Add to Home Screen.</p>
         </div>
         <div>
           <h3>iPhone app</h3>
@@ -218,13 +242,14 @@
           <form class="notify" name="notify" method="POST" action="/" data-netlify="true" netlify-honeypot="bot-field" data-notify data-notify-form data-success="You're on the list. We'll email you when the iPhone app is ready.">
             <input type="hidden" name="form-name" value="notify">
             <p class="hp"><label>Leave this empty<input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
-            <p>Leave your email for a note when the iPhone app is ready.</p>
+            <p>Leave your email for a note when the iPhone app is ready. This form saves the address so we can reply. It does not take a card.</p>
             <label>Email
               <input type="email" name="email" autocomplete="email" required placeholder="you@email.com">
             </label>
-            <button type="submit">Get notified</button>
+            <button type="submit">Email me at launch</button>
             <p class="form-note" data-form-status role="status"></p>
           </form>
+          <!-- TODO(nicholas): add a QR code when the App Store URL exists. -->
         </div>
       </div>
     </section>
@@ -233,15 +258,16 @@
       <div class="wrap">
         <h2>Pricing</h2>
         <article class="plan">
-          <h3 data-plan-name>The book</h3>
-          <p class="plan-price" data-plan-price>Free today</p>
-          <p data-plan-note>The book does not take a card.</p>
+          <h3 data-plan-name>Free while we build</h3>
+          <p class="plan-price" data-plan-price>Free</p>
+          <p data-plan-note>No card needed. This version does not charge.</p>
+          <!-- TODO(nicholas): when a paid price exists, replace this and write how to cancel. -->
           <ul>
-            <li>Quotes from your own rates</li>
-            <li>Deposits, the calendar, and Today</li>
+            <li>Draft quotes from your own rates</li>
+            <li>Deposits and Today</li>
             <li>Clients, texts, and calls</li>
-            <li>A crew, when you add one</li>
-            <li>Invoices, the books, and a tax export</li>
+            <li>A helper, when you add one</li>
+            <li>Invoices and a tax export</li>
           </ul>
         </article>
       </div>
@@ -252,42 +278,42 @@
         <h2>FAQ</h2>
         <details>
           <summary>Do I need to be technical?</summary>
-          <p>No. You add a client, a price, and a date. The book is built for the phone you already use between jobs.</p>
+          <p>No. You add a client, a price, and a date. It is built for the phone you already use between jobs.</p>
         </details>
         <details>
           <summary>Can I use it on my computer?</summary>
-          <p>Yes. The same book opens in a browser. On a phone you can add it to your home screen from the browser menu.</p>
+          <p>Yes. The same clients and jobs open in a browser. On iPhone you can add it to your home screen: Share, then Add to Home Screen.</p>
         </details>
         <details>
-          <summary>Can my helpers use it?</summary>
-          <p>You add a helper by name and cell, then assign the visit. They see those visits, not your prices. They do not get a separate login yet.</p>
+          <summary>Can a helper use it?</summary>
+          <p>You add a helper by name and cell, then assign visits. They see those visits, not your prices. They do not get a separate login yet.</p>
         </details>
         <details>
           <summary>How does the estimate work, and can I change it?</summary>
-          <p>You set your day rate, headcount pricing, color-order add-ons, and what materials cost you. The range comes from those numbers, the room, and how full it is. It is not written by looking at the photo. You can change the price before you send it.</p>
+          <p>You set your day rate, how you price extra people, color-order add-ons, and what materials cost you. Photos become a draft range from those numbers, the room, and how full it is. The range is not written by looking at the photo. You edit the price before you send it. It is firm after you see the space.</p>
         </details>
         <details>
           <summary>Where does my client data live?</summary>
-          <p>On the device, in the book. On the web, that is the browser you opened. Photos are not put on a web link. A photo leaves the device only if you send it to be read, or when you share the book file. A share code keeps a copy so another device can open it.</p>
+          <p>On the device. On the web, that is the browser you opened. That includes your business name, day rate, clients, jobs, notes, and photos. Photos are not put on a web link. A photo leaves the device only when you send it to be read for a price, or when you share your file with another device. If you make a share code, a copy is stored so another device can open that code. If you connect a pay account, that account's key stays on the Neatly OS server so a job can get a pay link. The password for the pay account stays on that company's site. Your sign-in password is stored as a hash on the device. Neatly OS does not sell your information. If you leave an email to hear when the iPhone app is ready, or you ask for something to be deleted, that message is saved so we can reply. It is not sold.</p>
         </details>
         <details>
           <summary>Do texts send from my number?</summary>
-          <p>Yes. Texts send from your own number, so the client sees you. On a computer, you copy the message and the number.</p>
+          <p>Yes. A text or a call opens your phone, and the message goes out from your number. On a computer, you copy the message instead. Neatly OS does not send texts from a server.</p>
         </details>
         <details>
           <summary>How do I cancel?</summary>
-          <p>There is nothing to cancel. The book does not take a card.</p>
+          <p>There is nothing to cancel. This version is free and does not take a card.</p>
         </details>
       </div>
     </section>
 
     <section class="final">
       <div class="wrap">
-        <h2>Open the book.</h2>
-        <p>Quote the next job from the photos they already sent.</p>
+        <h2>Price the next job.</h2>
+        <p>The photos they already sent are enough to start a draft.</p>
         <div class="cta-row">
-          <a class="button button-primary" href="login/#create">Use it on the web</a>
-          <a class="button button-quiet" href="#download">Get notified</a>
+          <a class="button button-primary" data-app-link href="https://app.neatlyos.com">Open it on the web</a>
+          <a class="button button-quiet" href="#download">iPhone app</a>
         </div>
       </div>
     </section>
@@ -295,8 +321,9 @@
   <footer class="site-footer">
     <div class="wrap footer-grid">
       <div>
+        <!-- TODO(nicholas): confirm the legal entity name if it should not read Neatly OS. -->
         <p>© 2026 Neatly OS</p>
-        <p><a href="mailto:hello@neatlynash.com">hello@neatlynash.com</a></p>
+        <p><a data-support-email href="mailto:hello@neatlynash.com">hello@neatlynash.com</a></p>
       </div>
       <nav class="footer-links" aria-label="Footer">
         <a href="privacy/">Privacy Policy</a>

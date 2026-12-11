@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Log in. Neatly OS</title>
-  <meta name="description" content="Log in to Neatly OS, or create an account.">
+  <meta name="description" content="Open Neatly OS. Sign-in is a username and password kept on the device.">
   <link rel="canonical" href="https://neatlyos.com/login/">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#FBF7EE">
@@ -15,10 +15,7 @@
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="mark" href="/" aria-label="Neatly OS, home">
-        <span class="mark-neatly">neatly</span>
-        <span class="mark-os">os</span>
-      </a>
+      <a class="mark" href="/" aria-label="Neatly OS, home">Neatly OS</a>
       <nav class="nav" aria-label="Page">
         <a href="/#how">How it works</a>
         <a href="/#does">What it does</a>
@@ -27,29 +24,17 @@
       </nav>
       <div class="actions">
         <a class="login-link" href="/login/" aria-current="page">Log in</a>
-        <a class="button button-primary" href="/login/#create">Use it on the web</a>
+        <a class="button button-primary" data-app-link href="https://app.neatlyos.com">Open the app</a>
       </div>
     </div>
   </header>
   <main id="main" class="wrap page-main">
-    <p class="eyebrow">The book</p>
-    <h1 data-auth-title>Log in</h1>
-    <p>Email and password on this page are not connected to the app yet.</p>
-    <form class="stack" data-auth-form>
-      <label>Email
-        <input type="email" name="email" autocomplete="username" required>
-      </label>
-      <label>Password
-        <input type="password" name="password" autocomplete="current-password" required>
-      </label>
-      <button type="submit">Continue</button>
-      <p class="form-note" data-form-status role="status"></p>
-    </form>
-    <p><a href="/login/" id="forgot">Forgot password</a></p>
-    <p><a href="/login/#create">Create account</a></p>
-    <p class="note">The book that is live today signs in with a username and password kept on the device. Open it at <a id="live-app" href="https://app.neatlyos.com">app.neatlyos.com</a>.</p>
-    <h2>Install on your phone</h2>
-    <p>From the browser on an iPhone, add Neatly OS to your home screen. Share, then Add to Home Screen. That is the fallback while the App Store listing is not up.</p>
+    <p class="eyebrow">Sign in</p>
+    <h1>Open Neatly OS</h1>
+    <p>The app that is live today signs in with a username and password kept on the device. This page does not take that password.</p>
+    <p><a class="button button-primary" data-app-link href="https://app.neatlyos.com">Open the app</a></p>
+    <h2>On your iPhone</h2>
+    <p>Open Neatly OS in Safari, tap Share, then Add to Home Screen. The App Store listing is not up yet. When it is, the button on the home page will say App Store instead of Coming soon.</p>
   </main>
   <footer class="site-footer">
     <div class="wrap">
@@ -61,25 +46,5 @@
   </footer>
   <script src="../config.js"></script>
   <script src="../js/site.js"></script>
-  <script>
-    (function () {
-      var cfg = window.NEATLYOS || {};
-      var live = document.getElementById("live-app");
-      if (live && cfg.currentAppUrl) {
-        live.href = cfg.currentAppUrl;
-        live.textContent = cfg.currentAppUrl.replace(/^https:\/\//, "");
-      }
-      var app = document.getElementById("app-url");
-      if (app && cfg.appUrl) app.textContent = cfg.appUrl.replace(/^https:\/\//, "");
-      var forgot = document.getElementById("forgot");
-      if (forgot) {
-        forgot.addEventListener("click", function (event) {
-          event.preventDefault();
-          var status = document.querySelector("[data-form-status]");
-          if (status) status.textContent = "Password reset is not on this page. The live book keeps the password on the device.";
-        });
-      }
-    })();
-  </script>
 </body>
 </html>

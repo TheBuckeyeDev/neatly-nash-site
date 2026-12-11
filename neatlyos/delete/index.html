@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Delete my account. Neatly OS</title>
-  <meta name="description" content="Ask to delete a Neatly OS account.">
+  <meta name="description" content="How to remove a Neatly OS account and the client information stored with it.">
   <link rel="canonical" href="https://neatlyos.com/delete/">
   <meta name="theme-color" content="#FBF7EE">
   <link rel="icon" href="/favicon.ico" sizes="any">
@@ -14,10 +14,7 @@
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="mark" href="/" aria-label="Neatly OS, home">
-        <span class="mark-neatly">neatly</span>
-        <span class="mark-os">os</span>
-      </a>
+      <a class="mark" href="/" aria-label="Neatly OS, home">Neatly OS</a>
       <nav class="nav" aria-label="Page">
         <a href="/#how">How it works</a>
         <a href="/#does">What it does</a>
@@ -26,22 +23,22 @@
       </nav>
       <div class="actions">
         <a class="login-link" href="/login/">Log in</a>
-        <a class="button button-primary" href="/login/#create">Use it on the web</a>
+        <a class="button button-primary" data-app-link href="https://app.neatlyos.com">Open the app</a>
       </div>
     </div>
   </header>
   <main id="main" class="wrap page-main">
     <p class="eyebrow">Account</p>
     <h1>Delete my account</h1>
-    <p>The book on your device is removed when you delete it there. This form saves a request for a share code, a pay-link key, or an email you left on this site. It does not delete the book on your phone by itself.</p>
-    <form class="stack" name="delete" method="POST" action="/" data-netlify="true" netlify-honeypot="bot-field" data-delete-form data-success="Request saved. We'll reply at the address you gave. The book on your device stays until you delete it there.">
+    <p>What is on your phone is removed when you delete the app there. This form saves a request for a share code, a pay-link key, or an email you left on this site. It does not delete what is on your phone by itself.</p>
+    <form class="stack" name="delete" method="POST" action="/" data-netlify="true" netlify-honeypot="bot-field" data-delete-form data-success="Request saved. We'll reply at the address you gave. What is on your phone stays until you delete the app there.">
       <input type="hidden" name="form-name" value="delete">
       <p class="hp"><label>Leave this empty<input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
       <label>Email on the account
         <input type="email" name="email" autocomplete="email" required>
       </label>
       <label>What should be removed
-        <textarea name="note" required>Please delete my account and the book stored with it.</textarea>
+        <textarea name="note" required>Please delete my account and the clients and jobs stored with it. If I shared a code or connected a pay account, remove that copy and that key too.</textarea>
       </label>
       <button type="submit">Request deletion</button>
       <p class="form-note" data-form-status role="status"></p>

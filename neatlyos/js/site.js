@@ -16,7 +16,7 @@
         anyMissing = true;
         var soon = document.createElement("span");
         soon.className = "store store-soon";
-        soon.textContent = node.getAttribute("data-label") + ", coming soon";
+        soon.textContent = node.getAttribute("data-label") + ". Coming soon";
         node.replaceWith(soon);
         return;
       }
@@ -41,12 +41,25 @@
 
   function fillEmail() {
     var email = (cfg.supportEmail || "").trim();
+    if (!email) return;
     document.querySelectorAll("[data-support-email]").forEach(function (node) {
-      if (!email) return;
+      if (node.tagName === "A") {
+        node.href = "mailto:" + email;
+        node.textContent = email;
+        return;
+      }
       var link = document.createElement("a");
       link.href = "mailto:" + email;
       link.textContent = email;
       node.replaceWith(link);
+    });
+  }
+
+  function fillAppLinks() {
+    var live = (cfg.currentAppUrl || "").trim();
+    if (!live) return;
+    document.querySelectorAll("[data-app-link]").forEach(function (node) {
+      node.href = live;
     });
   }
 
@@ -82,27 +95,6 @@
     });
   }
 
-  function bindAuth() {
-    var form = document.querySelector("[data-auth-form]");
-    if (!form) return;
-    var title = document.querySelector("[data-auth-title]");
-    function setMode() {
-      if (title) title.textContent = window.location.hash === "#create" ? "Create account" : "Log in";
-    }
-    setMode();
-    window.addEventListener("hashchange", function () {
-      setMode();
-      var status = form.querySelector("[data-form-status]");
-      if (status) status.textContent = "";
-    });
-    form.addEventListener("submit", function (event) {
-      event.preventDefault();
-      var status = form.querySelector("[data-form-status]");
-      var live = (cfg.currentAppUrl || cfg.appUrl || "").trim();
-      status.textContent = "This page does not sign you in. The book keeps its own username and password on the device. Open it at " + live + ".";
-    });
-  }
-
   function bindDelete() {
     var form = document.querySelector("[data-delete-form]");
     if (!form) return;
@@ -118,8 +110,8 @@
     fillStores();
     fillPrice();
     fillEmail();
+    fillAppLinks();
     bindNotify();
-    bindAuth();
     bindDelete();
   });
 })();
