@@ -43,6 +43,7 @@ import { PayAccountRow, PayAccountsProvider, PayButton, canAsk, usePayAccounts, 
 import { ToolList, useToolStatus } from "./tools";
 import { LATER_SECTIONS, LEAD_SECTIONS, connectBanner } from "../lib/tools";
 import { daysOut, depositCents, nudgeText, withNudges } from "../lib/estimate";
+import { followLabel, followText, nextFollowUp, planFollowUps, type FollowKind, type FollowUp } from "../lib/followups";
 import { ProductRunPanel } from "./run";
 import { DEMO_ORGANIZER, hashPassword, memberHasLogin, passwordProblem, sealPassword, usernameProblem } from "../lib/auth";
 import { stripSharedShelf } from "../lib/share";
@@ -159,6 +160,7 @@ type Job = {
   checklist?: SpaceCheck[];
   startedAt?: string | null;
   transitions?: { state: string; at: string }[] | null;
+  followUps?: FollowUp[];
 };
 
 type QuoteSteps = {
@@ -280,6 +282,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [threadFor, setThreadFor] = useState<string | null>(null);
   const [invoiceFor, setInvoiceFor] = useState<string | null>(null);
   const [threadDraft, setThreadDraft] = useState("");
+  const [pendingFollow, setPendingFollow] = useState<{ jobId: string; kind: FollowKind } | null>(null);
   const [openPerson, setOpenPerson] = useState<string | null>(null);
   const [addingClient, setAddingClient] = useState(false);
   const [draft, setDraft] = useState<Draft>(starter);
@@ -1489,6 +1492,14 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
               return;
             }
             remember("text", person.name, body, clientId);
+            if (pendingFollow) {
+              const job = jobs.find((item) => item.id === pendingFollow.jobId && (item.clientId === clientId || item.clientName === person.name));
+              if (job) {
+                const followUps = (job.followUps ?? []).map((item) => (item.kind === pendingFollow.kind ? { ...item, done: true } : item));
+                openBook().updateJob(job.id, { followUps });
+              }
+              setPendingFollow(null);
+            }
             refreshBook();
             setThreadDraft("");
             setSentTo(clientId);
@@ -1566,6 +1577,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
       {tool === "reviews" ? (
         <ReviewsScreen
           reviews={feed.filter((item) => item.kind === "review").map((item) => ({ name: item.name, line: item.line }))}
+          asked={jobs.filter((job) => job.status === "done").map((job) => ({ name: job.clientName, asked: job.followUps?.some((item) => item.kind === "review" && item.done) === true }))}
           askName={jobs.find((job) => (job.status === "booked" || job.status === "in_progress") && job.clientId)?.clientName ?? ""}
           onAsk={askReview}
           onSave={(name, line) => {
@@ -1810,6 +1822,17 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           requests={requests}
           onPhotos={(person) => openCapture(person.id)}
           onDraft={draftStep}
+          onFollow={(jobId, kind) => {
+            const job = jobs.find((item) => item.id === jobId);
+            const person = clients.find((item) => item.id === job?.clientId || item.name === job?.clientName);
+            if (!job || !person) return;
+            setPendingFollow({ jobId, kind });
+            setThreadFor(person.id);
+            setThreadDraft(followText(person.name, kind));
+            setSentTo(null);
+            setTool("thread");
+            setTab("desk");
+          }}
         />
       ) : null}
       {tool === null && tab === "desk" ? (
@@ -1827,6 +1850,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           {desk === "hub" ? (
             <BusinessHub
               booked={jobs.filter((job) => job.status === "booked" || job.status === "in_progress").length}
+              reviewsLine={`${jobs.filter((job) => job.status === "done" && job.followUps?.some((item) => item.kind === "review" && item.done)).length} asked, ${jobs.filter((job) => job.status === "done" && !job.followUps?.some((item) => item.kind === "review" && item.done)).length} not asked`}
               onOpen={(place) => openTool(place)}
               onBookings={() => setDesk("book")}
               onRates={() => setDesk("rates")}
@@ -1963,6 +1987,7 @@ function Today({
       totalCents: cents,
       depositOn: depositApplies ? job.depositOn || today : null,
       reviewOn: dayAfter(dayAfter(today)),
+      followUps: job.followUps?.length ? job.followUps : planFollowUps(today),
     });
     if (!saved || "error" in saved) {
       onResult(!saved ? "That job isn't in the book." : saved.error);
@@ -3442,6 +3467,7 @@ function Clients({
   requests,
   onPhotos,
   onDraft,
+  onFollow,
 }: {
   clients: Person[];
   jobs: Job[];
@@ -3462,6 +3488,7 @@ function Clients({
   requests: Request[];
   onPhotos: (person: Person) => void;
   onDraft: (requestId: string, step: "start" | "text" | "drop") => void;
+  onFollow: (jobId: string, kind: FollowKind) => void;
 }) {
   const today = localToday();
   const [query, setQuery] = useState("");
@@ -3727,7 +3754,8 @@ function Clients({
         {shown.length === 0 && rows.length > 0 ? <p className="empty">{EMPTY.clientsSearch}</p> : null}
         {shown.length > 0 ? <div className="band-rows">
       {shown.map((row) => (
-        <button className="job-open client-row" type="button" key={row.person.id} onClick={() => onOpen(row.person.id)}>
+        <div className="wait-row" key={row.person.id}>
+        <button className="job-open client-row" type="button" onClick={() => onOpen(row.person.id)}>
           {(() => {
             const photoId = row.person.photoIds?.[0] ?? requests.find((item) => item.clientId === row.person.id && item.imageIds[0])?.imageIds[0];
             const url = photoId ? openPhotos().get(photoId) : null;
@@ -3736,7 +3764,18 @@ function Clients({
           <span>
             <h3>{row.person.name}</h3>
             <p>
-              {[sourceLabel(row.person.source), row.person.town, row.statusText, row.next].filter(Boolean).join(" · ")}
+              {[
+                sourceLabel(row.person.source),
+                row.person.town,
+                row.statusText,
+                row.next,
+                (() => {
+                  const follow = row.jobs.map((job) => nextFollowUp(job.followUps)).filter((item): item is FollowUp => Boolean(item)).sort((a, b) => a.on.localeCompare(b.on))[0];
+                  return follow ? `${followLabel(follow.kind)} ${spokenDate(follow.on)}` : "";
+                })(),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
           </span>
           {(() => {
@@ -3745,6 +3784,19 @@ function Clients({
             return cents > 0 ? <strong>{formatMoney(cents)}</strong> : null;
           })()}
         </button>
+        {(() => {
+          const follow = row.jobs
+            .map((job) => ({ job, next: nextFollowUp(job.followUps) }))
+            .filter((item): item is { job: (typeof row.jobs)[number]; next: FollowUp } => Boolean(item.next))
+            .sort((a, b) => a.next.on.localeCompare(b.next.on))[0];
+          if (!follow) return null;
+          return (
+            <button className="secondary wide" type="button" onClick={() => onFollow(follow.job.id, follow.next.kind)}>
+              {followLabel(follow.next.kind)}
+            </button>
+          );
+        })()}
+        </div>
       ))}
         </div> : null}
       </div>
@@ -3845,6 +3897,7 @@ function reachPerson(
 
 function BusinessHub({
   booked,
+  reviewsLine,
   onOpen,
   onBookings,
   onRates,
@@ -3854,6 +3907,7 @@ function BusinessHub({
   onLegal,
 }: {
   booked: number;
+  reviewsLine: string;
   onOpen: (place: "calendar" | "thread" | "invoice" | "reviews" | "posts" | "team" | "ledger") => void;
   onBookings: () => void;
   onRates: () => void;
@@ -3904,7 +3958,7 @@ function BusinessHub({
           </button>
           <button className="home-tile" type="button" onClick={() => onOpen("reviews")}>
             <h3>Reviews</h3>
-            <p>Ask and keep them</p>
+            <p>{reviewsLine}</p>
           </button>
         </div>
       </div>

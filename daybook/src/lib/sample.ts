@@ -7,6 +7,7 @@ import type { Person } from "./clients";
 import type { SavedJob } from "./book";
 import { RANGE_LABEL, draftRange, type Request } from "./capture";
 import { DEMO_PHOTO } from "./demophoto";
+import type { FollowUp } from "./followups";
 import { DEFAULT_SETTINGS, priceQuote, serviceName, type Quote, type QuoteInput, type Settings } from "./pricing";
 import type { JobState, JobTransition } from "./jobstate";
 
@@ -94,6 +95,7 @@ function job(
     endsAt?: string | null;
     assigneeId?: string | null;
     transitions?: JobTransition[];
+    followUps?: FollowUp[];
   } = {},
 ): SavedJob {
   return {
@@ -122,6 +124,7 @@ function job(
     paidOn: extra.paidOn ?? null,
     assigneeId: extra.assigneeId ?? null,
     transitions: extra.transitions,
+    followUps: extra.followUps,
     visit: {
       service: input.service,
       spaceIds: input.spaceIds,
@@ -249,6 +252,11 @@ export function demoShelf(today: string): DemoShelf {
         startsAt: "10:00",
         endsAt: "14:00",
         transitions: moved("done", today, -18),
+        followUps: [
+          { kind: "review", on: plusDays(today, -16), done: true },
+          { kind: "checkin", on: plusDays(today, 12) },
+          { kind: "reset", on: plusDays(today, 72) },
+        ],
       }),
       job(DEMO_CASEY_JOB, DEMO_CASEY, "Casey Nguyen", "615-555-0133", "Franklin", "booked", today, priced(room("pantry", "typical", "Franklin"), settings), room("pantry", "typical", "Franklin"), {
         onCalendar: true,
@@ -265,6 +273,11 @@ export function demoShelf(today: string): DemoShelf {
         paidOn: plusDays(today, -40),
         onCalendar: true,
         transitions: moved("done", today, -40),
+        followUps: [
+          { kind: "review", on: plusDays(today, -38) },
+          { kind: "checkin", on: plusDays(today, -10) },
+          { kind: "reset", on: plusDays(today, 50) },
+        ],
       }),
       job(DEMO_NOAH_JOB, DEMO_NOAH, "Noah Kim", "615-555-0155", "Franklin", "walkthrough", null, priced(room("office", "typical", "Franklin"), settings), room("office", "typical", "Franklin"), {
         transitions: moved("estimate_drafted", today, -1),

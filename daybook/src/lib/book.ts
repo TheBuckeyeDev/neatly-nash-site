@@ -27,6 +27,7 @@ import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } fr
 import { appendTransition, cleanTransitions, stateFromRecord, type JobTransition } from "./jobstate";
 import { cleanClock, clocksInOrder } from "./when";
 import { cleanRequests, newRequest, type Request, type RequestStatus } from "./capture";
+import { cleanFollowUps, type FollowUp } from "./followups";
 import { FIRST_INVOICE, numberInvoices } from "./invoice";
 import { cleanUsername, looksLikeHash, looksLikeSalt, nameFromUsername, usernameProblem, DECOY_SALT, DEMO_ORGANIZER } from "./auth";
 import { PRODUCT_NAME } from "./product";
@@ -73,6 +74,8 @@ export type SavedJob = {
   reviewOn?: string | null;
   /** She said these before and after photos can be posted. Off until she turns it on. */
   postOk?: boolean;
+  /** Review, check-in, and Reset visit, written when the visit is marked done. */
+  followUps?: FollowUp[];
   sentAt?: string | null;
   nudgedAt?: string | null;
   run?: ProductRun;
@@ -527,6 +530,7 @@ export function openBook(memory: Memory = browserMemory()) {
       const reviewOn = record.reviewOn === undefined ? existing.reviewOn ?? null : cleanDate(record.reviewOn);
       if (reviewOn && typeof reviewOn === "object") return reviewOn;
       const postOk = record.postOk === undefined ? existing.postOk === true : record.postOk === true;
+      const followUps = record.followUps === undefined ? existing.followUps : cleanFollowUps(record.followUps);
       const sentAt = record.sentAt === undefined ? existing.sentAt ?? null : cleanStamp(record.sentAt);
       const nudgedAt = record.nudgedAt === undefined ? existing.nudgedAt ?? null : cleanStamp(record.nudgedAt);
       const checklist = record.checklist === undefined ? existing.checklist : cleanChecklist(record.checklist);
@@ -550,6 +554,7 @@ export function openBook(memory: Memory = browserMemory()) {
         depositOn,
         reviewOn,
         postOk,
+        followUps,
         sentAt,
         nudgedAt,
         checklist,
@@ -1106,6 +1111,7 @@ function normalizeJob(job: SavedJob): SavedJob {
   const depositOn = typeof job.depositOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(job.depositOn) ? job.depositOn : null;
   const reviewOn = typeof job.reviewOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(job.reviewOn) ? job.reviewOn : null;
   const postOk = job.postOk === true;
+  const followUps = cleanFollowUps(job.followUps);
   const sentAt = cleanStamp(job.sentAt);
   const nudgedAt = cleanStamp(job.nudgedAt);
   const run = cleanRun(job.run);
@@ -1114,8 +1120,9 @@ function normalizeJob(job: SavedJob): SavedJob {
   const checklist = cleanChecklist(job.checklist);
   const startedAt = cleanStamp(job.startedAt);
   const transitions = cleanTransitions(job.transitions);
-  const rest: SavedJob = { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, reviewOn, postOk, sentAt, nudgedAt, run, invoiceNo, plan, checklist, startedAt, transitions };
+  const rest: SavedJob = { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, reviewOn, postOk, followUps, sentAt, nudgedAt, run, invoiceNo, plan, checklist, startedAt, transitions };
   if (!postOk) delete rest.postOk;
+  if (!followUps) delete rest.followUps;
   if (!plan) delete rest.plan;
   if (!checklist) delete rest.checklist;
   if (!visit) delete rest.visit;

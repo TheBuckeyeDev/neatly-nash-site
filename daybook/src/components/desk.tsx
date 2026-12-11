@@ -413,6 +413,7 @@ export function InvoiceScreen({
 
 export function ReviewsScreen({
   reviews,
+  asked = [],
   askName,
   onAsk,
   onSave,
@@ -420,6 +421,7 @@ export function ReviewsScreen({
   onBack,
 }: {
   reviews: { name: string; line: string }[];
+  asked?: { name: string; asked: boolean }[];
   askName: string;
   onAsk: () => void;
   onSave: (name: string, line: string) => void;
@@ -439,6 +441,15 @@ export function ReviewsScreen({
         </button>
       </div>
       <h2>Reviews</h2>
+      {asked.length > 0 ? (
+        <ul className="biz">
+          {asked.map((person) => (
+            <li key={person.name}>
+              {person.name} · {person.asked ? "Asked" : "Not asked"}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {reviews.length === 0 ? <p className="empty">{EMPTY.review}</p> : null}
       {reviews.map((review) => (
         <article className="home-row" key={`${review.name}-${review.line}`}>

@@ -41,6 +41,7 @@ export type ClientJob = {
   paidOn?: string | null;
   depositOn?: string | null;
   transitions?: JobTransition[] | null;
+  followUps?: { kind: "review" | "checkin" | "reset"; on: string; done?: boolean }[];
 };
 
 export type Account = {
