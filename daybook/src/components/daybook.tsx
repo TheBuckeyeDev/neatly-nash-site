@@ -275,6 +275,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [legal, setLegal] = useState<null | "privacy" | "terms">(null);
   const [creating, setCreating] = useState(false);
   const [forgotting, setForgotting] = useState(false);
+  const [ribbonHidden, setRibbonHidden] = useState(false);
   const [ready, setReady] = useState(false);
   const [posted, setPosted] = useState<string[]>([]);
   const [calling, setCalling] = useState<string | null>(null);
@@ -418,6 +419,23 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
       .then((body: { model?: boolean } | null) => setModelOn(Boolean(body?.model)))
       .catch(() => setModelOn(false));
   }, []);
+
+  useEffect(() => {
+    if (!signedIn || peek) return;
+    const shelf = openBook().exportJson();
+    void fetch("/api/pay/deposits", {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ shelf }),
+    })
+      .then(async (response) => {
+        const body = (await response.json().catch(() => null)) as { shelf?: string; applied?: string[] } | null;
+        if (!response.ok || typeof body?.shelf !== "string" || !body.applied?.length) return;
+        const applied = openBook().applyRemote(body.shelf);
+        if ("changed" in applied && applied.changed) refreshBook();
+      })
+      .catch(() => undefined);
+  }, [signedIn, peek]);
 
   useEffect(() => {
     if (banner === "") return;
@@ -847,7 +865,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     if (saved && "job" in saved) refreshBook();
   }
 
-  function runStep(job: Job, action: DayAction, day?: string) {
+  function runStep(job: Job, action: DayAction, day?: string, photoRelease?: import("../lib/records").PhotoRelease) {
     if (peekBlocked()) return;
     const today = localToday();
     const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
@@ -892,7 +910,12 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           ? openBook().updateJob(job.id, { paidOn: today })
           : action === "done"
             ? openBook().updateJob(job.id, { status: "done" })
-            : openBook().updateJob(job.id, { status: "scheduled", scheduledOn: when });
+            : openBook().updateJob(job.id, {
+                status: "scheduled",
+                scheduledOn: when,
+                photoRelease: photoRelease ?? "dont_post",
+                photoReleaseAt: new Date().toISOString(),
+              });
     if (!saved || "error" in saved) {
       setBanner(!saved ? "That job isn't in the book." : saved.error);
       return;
@@ -1469,18 +1492,24 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
         </button>
         <Tabs on={sectionOn} onPick={pickSection} />
       </header>
-      {peek ? (
+      {peek && !ribbonHidden ? (
         <p className="sample-ribbon">
-          Sample book. Look around only. Nothing saves or sends.{" "}
+          Sample book. Look around only.{" "}
           <button className="text-btn" type="button" onClick={leaveLookAround}>
-            Leave sample
+            Leave
+          </button>
+          <button className="text-btn" type="button" onClick={() => setRibbonHidden(true)}>
+            Dismiss
           </button>
         </p>
-      ) : sample ? (
+      ) : sample && !ribbonHidden ? (
         <p className="sample-ribbon">
-          This is a sample book.{" "}
+          Sample book.{" "}
           <button className="text-btn" type="button" onClick={startMyOwn}>
             Start my own
+          </button>
+          <button className="text-btn" type="button" onClick={() => setRibbonHidden(true)}>
+            Dismiss
           </button>
         </p>
       ) : null}
@@ -2142,12 +2171,13 @@ function DayRow({
   connections: Connections;
   date: string;
   onDate: (value: string) => void;
-  onAct: (job: Job, action: DayAction) => void;
+  onAct: (job: Job, action: DayAction, day?: string, photoRelease?: import("../lib/records").PhotoRelease) => void;
   onPhone: (job: Job, phone: string) => void;
   lead?: boolean;
 }) {
   const [phone, setPhone] = useState("");
   const [addPhone, setAddPhone] = useState(false);
+  const [photoRelease, setPhotoRelease] = useState<import("../lib/records").PhotoRelease>("dont_post");
   const payAccounts = usePayAccounts();
   if (!job) return null;
   const needsNumber = !card.action && !job.phone.trim() && isVisit(job);
@@ -2188,13 +2218,28 @@ function DayRow({
           className="day-act"
           onSubmit={(event) => {
             event.preventDefault();
-            onAct(job, "schedule");
+            onAct(job, "schedule", date, photoRelease);
           }}
         >
           <label>
             {card.label}
             <input type="date" value={date} aria-label={`Date for ${card.clientName}`} onChange={(event) => onDate(event.target.value)} required />
           </label>
+          <fieldset className="photo-release">
+            <legend>Photos for marketing</legend>
+            <label className="check">
+              <input type="radio" name={`release-${job.id}`} checked={photoRelease === "dont_post"} onChange={() => setPhotoRelease("dont_post")} />
+              Don&apos;t post
+            </label>
+            <label className="check">
+              <input type="radio" name={`release-${job.id}`} checked={photoRelease === "post_no_names"} onChange={() => setPhotoRelease("post_no_names")} />
+              Post without names
+            </label>
+            <label className="check">
+              <input type="radio" name={`release-${job.id}`} checked={photoRelease === "post_tag"} onChange={() => setPhotoRelease("post_tag")} />
+              Post and tag me
+            </label>
+          </fieldset>
           <button className="primary" type="submit">
             Book {spokenDate(date)}
           </button>
@@ -4708,6 +4753,30 @@ function RatesPanel({
             value={draft.travelFeeCents / 100}
             onChange={(event) => setDraft({ ...draft, travelFeeCents: Math.round(Number(event.target.value || 0) * 100) })}
           />
+        </label>
+        <label>
+          Deposit to hold the day, %
+          <input
+            inputMode="numeric"
+            value={draft.depositPercent}
+            onChange={(event) => setDraft({ ...draft, depositPercent: Math.round(Number(event.target.value || 0)) })}
+          />
+        </label>
+        <label>
+          Cancel window, hours
+          <input
+            inputMode="numeric"
+            value={draft.cancelWindowHours}
+            onChange={(event) => setDraft({ ...draft, cancelWindowHours: Math.round(Number(event.target.value || 0)) })}
+          />
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={draft.cancelKeepsDeposit}
+            onChange={(event) => setDraft({ ...draft, cancelKeepsDeposit: event.target.checked })}
+          />
+          Keep the deposit inside the cancel window
         </label>
         <label>
           Towns with no travel fee

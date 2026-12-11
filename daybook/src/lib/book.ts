@@ -23,7 +23,7 @@ import { CREW_OWNER, MAX_CREW, cleanCrew, type CrewMember } from "./crew";
 import { cleanExpense, cleanExpenses, type Expense } from "./ledger";
 import { billedCents, cleanRun, runFromMaterials, spentCents, type ProductRun } from "./run";
 import { demoCrew, demoExpenses, demoMessages, demoShelf, demoWaiting, looksLikeSample, untouchedDemo, DEMO_SAM } from "./sample";
-import { cleanDate, cleanPerson, isJobStatus, parseSettings } from "./records";
+import { cleanDate, cleanPerson, cleanPhotoRelease, isJobStatus, parseSettings, type PhotoRelease } from "./records";
 import { addTransition, canMove, cleanTransitions, stateFromLegacy, stateName, stateOf, type JobState, type Transition } from "./jobstate";
 import { cleanClock, clocksInOrder } from "./when";
 import { cleanRequests, newRequest, type Request, type RequestStatus } from "./capture";
@@ -75,6 +75,8 @@ export type SavedJob = {
   invoiceNo?: number | null;
   /** Every status change, oldest first. */
   transitions?: Transition[];
+  photoRelease?: PhotoRelease;
+  photoReleaseAt?: string | null;
 };
 
 export type Visit = {
@@ -609,6 +611,9 @@ export function openBook(memory: Memory = bookMemory()) {
       if (depositOn && typeof depositOn === "object") return depositOn;
       const sentAt = record.sentAt === undefined ? existing.sentAt ?? null : cleanStamp(record.sentAt);
       const nudgedAt = record.nudgedAt === undefined ? existing.nudgedAt ?? null : cleanStamp(record.nudgedAt);
+      const photoRelease = record.photoRelease === undefined ? existing.photoRelease : cleanPhotoRelease(record.photoRelease);
+      const photoReleaseAt =
+        record.photoReleaseAt === undefined ? existing.photoReleaseAt ?? null : cleanStamp(record.photoReleaseAt);
       const checklist = record.checklist === undefined ? existing.checklist : cleanChecklist(record.checklist);
       const startedAt = record.startedAt === undefined ? existing.startedAt ?? null : cleanStamp(record.startedAt);
       const moved = moveState(existing, typeof record.status === "string" ? record.status : null, { sentAt, depositOn, scheduledOn: scheduled });
@@ -631,6 +636,8 @@ export function openBook(memory: Memory = bookMemory()) {
         depositOn,
         sentAt,
         nudgedAt,
+        photoRelease,
+        photoReleaseAt,
         checklist,
         startedAt,
       };

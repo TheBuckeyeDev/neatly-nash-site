@@ -22,7 +22,7 @@ test("marketing is three posts from the book", () => {
 
 test("an after photo is placed on the post instead of only being named", () => {
   const pair = revealPair(
-    [{ id: "job-1", checklist: [{ afterId: "after-1" }] }],
+    [{ id: "job-1", photoRelease: "post_no_names", checklist: [{ afterId: "after-1" }] }],
     [{ jobId: "job-1", imageIds: ["before-1"] }],
   );
   assert.deepEqual(pair, { beforeId: "before-1", afterId: "after-1" });
