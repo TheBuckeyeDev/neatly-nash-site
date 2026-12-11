@@ -85,3 +85,24 @@ export function cleanExpense(value: unknown): Expense | { error: string } {
   const id = typeof body.id === "string" && /^[0-9a-f-]{36}$/i.test(body.id) ? body.id : crypto.randomUUID();
   return { id, date, memo, cents, category };
 }
+
+/** Income, expenses, and mileage for tax time. */
+export function taxCsv(jobs: readonly LedgerJob[], expenses: readonly Expense[]): string {
+  const rows = ["Kind,Date,Name,Amount"];
+  for (const job of jobs) {
+    if (!job.paidOn || job.totalCents <= 0) continue;
+    rows.push(["Income", job.paidOn, cell(job.clientName), money(job.totalCents)].join(","));
+  }
+  for (const expense of expenses) {
+    rows.push([expense.category === "mileage" ? "Mileage" : "Expense", expense.date, cell(expense.memo), money(expense.cents)].join(","));
+  }
+  return rows.join("\r\n") + "\r\n";
+}
+
+function money(cents: number): string {
+  return (cents / 100).toFixed(2);
+}
+
+function cell(value: string): string {
+  return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+}
