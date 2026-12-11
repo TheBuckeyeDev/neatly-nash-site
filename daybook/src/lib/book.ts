@@ -28,7 +28,7 @@ import { addTransition, canMove, cleanTransitions, stateFromLegacy, stateName, s
 import { cleanClock, clocksInOrder } from "./when";
 import { cleanRequests, newRequest, type Request, type RequestStatus } from "./capture";
 import { FIRST_INVOICE, numberInvoices } from "./invoice";
-import { cleanUsername, looksLikeHash, looksLikeSalt, nameFromUsername, usernameProblem, DECOY_SALT, DEMO_ORGANIZER } from "./auth";
+import { cleanUsername, looksLikeHash, looksLikeSalt, nameFromUsername, usernameProblem, DECOY_SALT } from "./auth";
 import { PRODUCT_NAME } from "./product";
 import { cleanChecklist, type SpaceCheck } from "./install";
 import { cleanPlan, type SpacePlan } from "./plan";
@@ -127,6 +127,10 @@ type Shelf = {
   invoiceSeq: number;
   /** True while the book is the sample she was handed on first open. */
   sample: boolean;
+  /** Read-only sample in this tab only. Nothing saves or sends. */
+  peek?: boolean;
+  /** The calendar day this peek session started, for a nightly reset. */
+  peekDay?: string;
   /** The code another phone uses to open this same book. */
   shareCode: string | null;
   revised: number;
@@ -138,39 +142,98 @@ type Shelf = {
 type Memory = {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 };
 
-export function openBook(memory: Memory = browserMemory()) {
+let activeMemory: Memory | undefined;
+
+/** When set, the book reads and writes this memory instead of localStorage (peek session). */
+export function setBookMemory(memory: Memory | undefined): void {
+  activeMemory = memory;
+}
+
+let nodeSession: Map<string, string> | undefined;
+
+export function sessionBookMemory(): Memory {
+  if (typeof sessionStorage !== "undefined") return sessionStorage;
+  nodeSession ??= new Map<string, string>();
+  const blank = nodeSession;
+  return {
+    getItem: (key) => blank.get(key) ?? null,
+    setItem: (key, value) => {
+      blank.set(key, value);
+    },
+    removeItem: (key) => {
+      blank.delete(key);
+    },
+  };
+}
+
+export function clearSessionBook(): void {
+  const session = sessionBookMemory();
+  if (typeof session.removeItem === "function") session.removeItem(STORAGE_KEY);
+  else if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(STORAGE_KEY);
+  if (activeMemory === session) activeMemory = undefined;
+}
+
+function bookMemory(): Memory {
+  return activeMemory ?? browserMemory();
+}
+
+export function openBook(memory: Memory = bookMemory()) {
   return {
     load(): Shelf {
       return read(memory);
     },
-    /** A phone with no book yet opens the sample, signed out, as the demo organizer. */
+    memory(): Memory {
+      return memory;
+    },
+    /** Opens the read-only sample in this tab. It does not touch the real book on the phone. */
+    beginLookAround(today: string): Shelf {
+      const session = sessionBookMemory();
+      setBookMemory(session);
+      write(
+        session,
+        {
+          ...demoShelf(today),
+          feed: [],
+          messages: demoMessages(),
+          waiting: demoWaiting(),
+          posted: [],
+          crew: demoCrew(),
+          expenses: demoExpenses(today),
+          requests: [],
+          signedIn: CREW_OWNER,
+          sample: true,
+          peek: true,
+          peekDay: today,
+        },
+        true,
+      );
+      return read(session);
+    },
+    leaveLookAround(): void {
+      clearSessionBook();
+    },
+    /** A phone with no book yet can still plant a writable sample (tests and legacy). */
     ensureDemo(today: string): Shelf {
       if (memory.getItem(STORAGE_KEY)) return read(memory);
-      const crew = demoCrew().map((member) =>
-        member.role === "owner"
-          ? {
-              ...member,
-              name: nameFromUsername(DEMO_ORGANIZER.username),
-              username: DEMO_ORGANIZER.username,
-              passwordSalt: DEMO_ORGANIZER.passwordSalt,
-              passwordHash: DEMO_ORGANIZER.passwordHash,
-            }
-          : member,
+      write(
+        memory,
+        {
+          ...demoShelf(today),
+          feed: [],
+          messages: demoMessages(),
+          waiting: demoWaiting(),
+          posted: [],
+          crew: demoCrew(),
+          expenses: demoExpenses(today),
+          requests: [],
+          signedIn: null,
+          sample: true,
+        },
+        true,
       );
-      write(memory, {
-        ...demoShelf(today),
-        feed: [],
-        messages: demoMessages(),
-        waiting: demoWaiting(),
-        posted: [],
-        crew,
-        expenses: demoExpenses(today),
-        requests: [],
-        signedIn: null,
-        sample: true,
-      });
       return read(memory);
     },
     plantDemo(today: string): Shelf {
@@ -285,6 +348,24 @@ export function openBook(memory: Memory = browserMemory()) {
         name: existing.name === "You" ? nameFromUsername(login.username) : existing.name,
       };
       shelf.signedIn = existing.id;
+      write(memory, shelf);
+      return read(memory);
+    },
+    /** Sets a new phone lock without the old password. Anyone on this phone can do it. */
+    resetOrganizerPassword(value: { passwordSalt: unknown; passwordHash: unknown }): Shelf | { error: "password"; message: string } {
+      if (!looksLikeSalt(value.passwordSalt) || !looksLikeHash(value.passwordHash)) {
+        return { error: "password", message: "Use 8 or more characters." };
+      }
+      const shelf = read(memory);
+      const index = shelf.crew.findIndex((member) => member.role === "owner");
+      const owner = shelf.crew[index];
+      if (!owner) return { error: "password", message: "Open your book first." };
+      shelf.crew[index] = {
+        ...owner,
+        passwordSalt: value.passwordSalt,
+        passwordHash: value.passwordHash,
+      };
+      shelf.signedIn = owner.id;
       write(memory, shelf);
       return read(memory);
     },
@@ -954,6 +1035,8 @@ function read(memory: Memory): Shelf {
       signedIn?: unknown;
       invoiceSeq?: unknown;
       sample?: unknown;
+      peek?: unknown;
+      peekDay?: unknown;
       shareCode?: unknown;
       revised?: unknown;
       savedAt?: unknown;
@@ -978,6 +1061,8 @@ function read(memory: Memory): Shelf {
       signedIn: cleanMember(parsed.signedIn),
       invoiceSeq: numbered.seq,
       sample: typeof parsed.sample === "boolean" ? parsed.sample : looksLikeSample(jobs),
+      peek: parsed.peek === true,
+      peekDay: typeof parsed.peekDay === "string" ? parsed.peekDay : undefined,
       shareCode: typeof parsed.shareCode === "string" && validShareCode(parsed.shareCode) ? parsed.shareCode : null,
       revised: typeof parsed.revised === "number" && parsed.revised > 0 ? Math.floor(parsed.revised) : 0,
       savedAt: typeof parsed.savedAt === "string" ? parsed.savedAt : "",
@@ -1027,19 +1112,45 @@ function cleanSeq(value: unknown): number {
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 0;
 }
 
+export function restorePeekIfFresh(today: string): boolean {
+  const session = sessionBookMemory();
+  const raw = session.getItem(STORAGE_KEY);
+  if (!raw) return false;
+  try {
+    const parsed = JSON.parse(raw) as { peek?: unknown; peekDay?: unknown };
+    if (parsed.peek !== true) {
+      if (typeof session.removeItem === "function") session.removeItem(STORAGE_KEY);
+      return false;
+    }
+    if (typeof parsed.peekDay !== "string" || parsed.peekDay !== today) {
+      if (typeof session.removeItem === "function") session.removeItem(STORAGE_KEY);
+      return false;
+    }
+    setBookMemory(session);
+    return true;
+  } catch {
+    if (typeof session.removeItem === "function") session.removeItem(STORAGE_KEY);
+    return false;
+  }
+}
+
 function write(
   memory: Memory,
   shelf: Omit<Shelf, "invoiceSeq" | "sample" | "shareCode" | "revised" | "savedAt" | "touches"> & {
     invoiceSeq?: number;
     sample?: boolean;
+    peek?: boolean;
+    peekDay?: string;
     shareCode?: string | null;
     revised?: number;
     savedAt?: string;
     touches?: Record<string, string>;
   },
+  force = false,
 ) {
-  const numbered = numberInvoices(shelf.jobs, shelf.invoiceSeq ?? 0);
   const previous = readStored(memory);
+  if (previous?.peek && !force) return;
+  const numbered = numberInvoices(shelf.jobs, shelf.invoiceSeq ?? 0);
   const now = new Date().toISOString();
   const touches = { ...(previous?.touches ?? {}), ...(shelf.touches ?? {}) };
   const before = new Map((previous?.jobs ?? []).map((job) => [job.id, JSON.stringify(job)]));

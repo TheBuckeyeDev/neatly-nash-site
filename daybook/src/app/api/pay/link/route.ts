@@ -1,11 +1,15 @@
 import { ProviderError } from "../../../../lib/connectors";
 import { cleanPayRequest } from "../../../../lib/pay";
 import { mintLink } from "../../../../lib/paylinks";
+import { callerKey, endpointLimited } from "../../../../lib/ratelimit";
 import { json, ownerKey, requireViewer } from "../../../../lib/viewer";
 
 export const dynamic = "force-dynamic";
 
+const TOO_MANY = "Too many tries. Wait, then try again.";
+
 export async function POST(request: Request) {
+  if (await endpointLimited(callerKey(request), "pay")) return json({ error: TOO_MANY }, 429);
   const viewer = await requireViewer(request);
   if (viewer instanceof Response) return viewer;
   const parsed = cleanPayRequest(await request.json().catch(() => null));

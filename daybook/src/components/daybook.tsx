@@ -2,7 +2,18 @@
 
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Tabs, type Section } from "./tabs";
-import { latestVisit, matchesJob, openBook, type BookMessage, type FeedItem, type FeedKind, type Visit } from "../lib/book";
+import {
+  clearSessionBook,
+  latestVisit,
+  matchesJob,
+  openBook,
+  restorePeekIfFresh,
+  setBookMemory,
+  type BookMessage,
+  type FeedItem,
+  type FeedKind,
+  type Visit,
+} from "../lib/book";
 import { PRODUCT_NAME } from "../lib/product";
 import { LEAD_SOURCES, accounts, sourceLabel, type Person } from "../lib/clients";
 import {
@@ -44,7 +55,8 @@ import { ToolList, useToolStatus } from "./tools";
 import { LATER_SECTIONS, LEAD_SECTIONS, connectBanner } from "../lib/tools";
 import { depositCents, nudgeText, withNudges } from "../lib/estimate";
 import { ProductRunPanel } from "./run";
-import { DEMO_ORGANIZER, hashPassword, memberHasLogin, passwordProblem, sealPassword, usernameProblem } from "../lib/auth";
+import { hashPassword, memberHasLogin, passwordProblem, sealPassword, usernameProblem } from "../lib/auth";
+import { recordSignInTry, signInLimited } from "../lib/signin-limit";
 import { EMPTY } from "../lib/empty";
 import { assignedTo, helperVisits, shortName, visitText, workflow, type CrewMember } from "../lib/crew";
 import type { Expense } from "../lib/ledger";
@@ -259,8 +271,10 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [passed, setPassed] = useState<{ jobId: string; memberId: string; from: string | null } | null>(null);
   const [signedIn, setSignedIn] = useState<string | null>(null);
   const [sample, setSample] = useState(false);
+  const [peek, setPeek] = useState(false);
   const [legal, setLegal] = useState<null | "privacy" | "terms">(null);
   const [creating, setCreating] = useState(false);
+  const [forgotting, setForgotting] = useState(false);
   const [ready, setReady] = useState(false);
   const [posted, setPosted] = useState<string[]>([]);
   const [calling, setCalling] = useState<string | null>(null);
@@ -332,7 +346,9 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }, [draft, savedMark]);
 
   useEffect(() => {
-    const shelf = openBook().ensureDemo(utcToday());
+    const today = utcToday();
+    restorePeekIfFresh(today);
+    const shelf = openBook().load();
     setSettings(shelf.settings);
     setConnections(shelf.connections);
     setJobs(shelf.jobs);
@@ -346,6 +362,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     setRequests(shelf.requests);
     setSignedIn(shelf.signedIn);
     setSample(shelf.sample);
+    setPeek(shelf.peek === true);
     setReady(true);
   }, []);
 
@@ -353,7 +370,8 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     let sentNew = false;
     const arrive = () => {
       const book = openBook();
-      if (!book.load().sample) return;
+      const shelf = book.load();
+      if (!shelf.sample || shelf.peek) return;
       const saved = book.deliver();
       if ("error" in saved) {
         if (!sentNew) {
@@ -481,9 +499,37 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     setRequests(shelf.requests);
     setSignedIn(shelf.signedIn);
     setSample(shelf.sample);
+    setPeek(shelf.peek === true);
+  }
+
+  function peekBlocked(message = "Sample book. Look around only."): boolean {
+    if (!peek) return false;
+    setBanner(message);
+    return true;
+  }
+
+  function startLookAround() {
+    openBook().beginLookAround(utcToday());
+    refreshBook();
+    setForgotting(false);
+    setCreating(false);
+    setTab("home");
+    setTool(null);
+    setFace("today");
+    setBanner("");
+  }
+
+  function leaveLookAround() {
+    openBook().leaveLookAround();
+    setBookMemory(undefined);
+    refreshBook();
+    setTab("home");
+    setTool(null);
+    setBanner("");
   }
 
   function startMyOwn() {
+    if (peek) leaveLookAround();
     setCreating(true);
     signAs(null);
   }
@@ -492,6 +538,9 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     fields: { businessName: string; dayRateCents: number; username: string; passwordSalt: string; passwordHash: string },
     fresh: boolean,
   ): { field: "name" | "rate" | "username" | "password"; message: string } | null {
+    openBook().leaveLookAround();
+    setBookMemory(undefined);
+    setPeek(false);
     const opened = fresh ? openBook().startOwn(fields) : openBook().setOrganizerLogin(fields);
     if ("error" in opened) {
       const field = opened.error === "code" ? "password" : opened.error;
@@ -512,6 +561,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   function saveCapture(capture: CaptureSave) {
+    if (peekBlocked()) return;
     const photos = openPhotos();
     const imageIds: string[] = [];
     for (const shot of capture.photos) {
@@ -632,6 +682,10 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   function signAs(memberId: string | null) {
+    if (memberId === null && peek) {
+      leaveLookAround();
+      return;
+    }
     const shelf = openBook().signIn(memberId);
     setSignedIn(shelf.signedIn);
     setTab("home");
@@ -794,6 +848,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   function runStep(job: Job, action: DayAction, day?: string) {
+    if (peekBlocked()) return;
     const today = localToday();
     const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
     if (action === "price") {
@@ -953,6 +1008,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   function textClient(clientId: string, body: string) {
+    if (peekBlocked("Sample book. Texts don't send.")) return;
     const person = clients.find((item) => item.id === clientId);
     if (!person || person.phone.trim() === "") {
       setBanner("Add a phone number first.");
@@ -981,6 +1037,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   function callClient(clientId: string) {
+    if (peekBlocked("Sample book. Calls don't connect.")) return;
     const person = clients.find((item) => item.id === clientId);
     if (!person || person.phone.trim() === "") {
       setBanner("Add a phone number first.");
@@ -1301,7 +1358,8 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }
 
   const ownerAccount = crew.find((member) => member.role === "owner");
-  const askBusiness = sample || rates.businessName.trim() === "";
+  const hasLocalBook = typeof localStorage !== "undefined" && localStorage.getItem("neatly-nash-daybook") !== null;
+  const askBusiness = !hasLocalBook || (sample && !peek) || rates.businessName.trim() === "";
 
   if (!signedIn) {
     return (
@@ -1311,20 +1369,39 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
             <Mark large />
             <p className="say">Opening the book.</p>
           </div>
+        ) : forgotting && memberHasLogin(ownerAccount) ? (
+          <ForgotPassword
+            onBack={() => setForgotting(false)}
+            onSubmit={async (password) => {
+              const problem = passwordProblem(password);
+              if (problem) return problem;
+              const sealed = await sealPassword(password);
+              const reset = openBook().resetOrganizerPassword(sealed);
+              if ("error" in reset) return reset.message;
+              setForgotting(false);
+              refreshBook();
+              return null;
+            }}
+            onLegal={setLegal}
+          />
         ) : memberHasLogin(ownerAccount) && !creating ? (
           <SignIn
-            demo={
-              ownerAccount?.username === DEMO_ORGANIZER.username
-                ? { username: DEMO_ORGANIZER.username, password: DEMO_ORGANIZER.password }
-                : null
-            }
-            onOwn={ownerAccount?.username === DEMO_ORGANIZER.username ? () => setCreating(true) : undefined}
+            onLookAround={startLookAround}
+            onForgot={() => setForgotting(true)}
             onSubmit={async (username, password) => {
+              if (signInLimited()) return "Too many tries. Wait a few minutes.";
               const problem = usernameProblem(username) ?? passwordProblem(password);
               if (problem) return problem;
               const hash = await hashPassword(password, openBook().saltFor(username));
               const signed = openBook().signInWith(username, hash);
-              if ("error" in signed) return signed.error;
+              if ("error" in signed) {
+                recordSignInTry(false);
+                return signed.error;
+              }
+              recordSignInTry(true);
+              openBook().leaveLookAround();
+              setBookMemory(undefined);
+              setPeek(false);
               setCreating(false);
               refreshBook();
               return null;
@@ -1334,6 +1411,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
         ) : (
           <FirstRun
             askBusiness={askBusiness}
+            onLookAround={startLookAround}
             onBack={creating ? () => setCreating(false) : undefined}
             onOpen={openOwnBook}
             onJoin={async (code) => {
@@ -1391,7 +1469,14 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
         </button>
         <Tabs on={sectionOn} onPick={pickSection} />
       </header>
-      {sample ? (
+      {peek ? (
+        <p className="sample-ribbon">
+          Sample book. Look around only. Nothing saves or sends.{" "}
+          <button className="text-btn" type="button" onClick={leaveLookAround}>
+            Leave sample
+          </button>
+        </p>
+      ) : sample ? (
         <p className="sample-ribbon">
           This is a sample book.{" "}
           <button className="text-btn" type="button" onClick={startMyOwn}>
@@ -1813,6 +1898,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
             <JobsPanel
               jobs={nudged}
               setJobs={setJobs}
+              readOnly={peek}
               onQuoteAgain={startFrom}
               onResult={setBanner}
               onDone={(job) => setAfterDone({ jobId: job.id, tab, desk, offer: true, naming: false })}
@@ -2306,6 +2392,7 @@ function FirstRun({
   onJoin,
   onLegal,
   onBack,
+  onLookAround,
 }: {
   askBusiness: boolean;
   onOpen: (
@@ -2315,6 +2402,7 @@ function FirstRun({
   onJoin: (code: string) => Promise<string | null>;
   onLegal: (kind: "privacy" | "terms") => void;
   onBack?: () => void;
+  onLookAround: () => void;
 }) {
   const [name, setName] = useState("");
   const [rate, setRate] = useState("");
@@ -2448,6 +2536,9 @@ function FirstRun({
         <button className="primary" type="submit">
           {askBusiness ? "Open my book" : "Save and open"}
         </button>
+        <button className="secondary" type="button" onClick={onLookAround}>
+          Look around
+        </button>
         <button className="text-btn" type="button" onClick={() => setJoining((open) => !open)}>
           Open a shared book
         </button>
@@ -2478,18 +2569,17 @@ function FirstRun({
 function SignIn({
   onSubmit,
   onLegal,
-  demo = null,
-  onOwn,
+  onLookAround,
+  onForgot,
 }: {
   onSubmit: (username: string, password: string) => Promise<string | null>;
   onLegal: (kind: "privacy" | "terms") => void;
-  demo?: { username: string; password: string } | null;
-  onOwn?: () => void;
+  onLookAround: () => void;
+  onForgot: () => void;
 }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState("");
-  const [filling, setFilling] = useState(false);
 
   return (
     <form
@@ -2501,7 +2591,7 @@ function SignIn({
     >
       <Mark large />
       <h2>Sign in</h2>
-      <p className="say">Your username and password.</p>
+      <p className="say">Your username and password stay on this phone.</p>
       <label className={problem ? "field bad" : "field"}>
         Username
         <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" autoCapitalize="none" />
@@ -2515,43 +2605,63 @@ function SignIn({
         <button className="primary" type="submit">
           Sign in
         </button>
-      </div>
-      {demo ? (
-        <aside className="demo-sign">
-          <p className="demo-kicker">Demo organizer</p>
-          <p>
-            Username <strong>{demo.username}</strong>
-          </p>
-          <p>
-            Password <strong>{demo.password}</strong>
-          </p>
-          <button
-            className="secondary"
-            type="button"
-            disabled={filling}
-            onClick={() => {
-              if (filling) return;
-              setFilling(true);
-              setUsername(demo.username);
-              setPassword(demo.password);
-              setProblem("");
-              window.setTimeout(() => {
-                void onSubmit(demo.username, demo.password).then((error) => {
-                  setProblem(error ?? "");
-                  setFilling(false);
-                });
-              }, 450);
-            }}
-          >
-            Fill and sign in
-          </button>
-        </aside>
-      ) : null}
-      {onOwn ? (
-        <button className="text-btn" type="button" onClick={onOwn}>
-          Start my own
+        <button className="secondary" type="button" onClick={onLookAround}>
+          Look around
         </button>
-      ) : null}
+      </div>
+      <button className="text-btn" type="button" onClick={onForgot}>
+        Forgot password
+      </button>
+      <LegalLinks onPick={onLegal} />
+    </form>
+  );
+}
+
+function ForgotPassword({
+  onSubmit,
+  onLegal,
+  onBack,
+}: {
+  onSubmit: (password: string) => Promise<string | null>;
+  onLegal: (kind: "privacy" | "terms") => void;
+  onBack: () => void;
+}) {
+  const [password, setPassword] = useState("");
+  const [again, setAgain] = useState("");
+  const [problem, setProblem] = useState("");
+
+  return (
+    <form
+      className="gate-screen"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (password !== again) {
+          setProblem("Those passwords don't match.");
+          return;
+        }
+        void onSubmit(password).then((error) => setProblem(error ?? ""));
+      }}
+    >
+      <div className="back-row">
+        <button className="text-btn" type="button" onClick={onBack}>
+          Back
+        </button>
+      </div>
+      <Mark large />
+      <h2>New password</h2>
+      <p className="say">This sets a new lock on this phone. You don't need the old password.</p>
+      <label className={problem ? "field bad" : "field"}>
+        New password
+        <input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete="new-password" />
+      </label>
+      <label className="field">
+        Again
+        <input value={again} onChange={(event) => setAgain(event.target.value)} type="password" autoComplete="new-password" />
+        {problem ? <span className="field-error">{problem}</span> : null}
+      </label>
+      <button className="primary" type="submit">
+        Save and open
+      </button>
       <LegalLinks onPick={onLegal} />
     </form>
   );
@@ -3783,6 +3893,7 @@ function JobsPanel({
   settings,
   onRunSaved,
   crew,
+  readOnly = false,
 }: {
   jobs: Job[];
   setJobs: Dispatch<SetStateAction<Job[]>>;
@@ -3796,6 +3907,7 @@ function JobsPanel({
   onOpenConnections: () => void;
   onResult: (message: string) => void;
   onDone: (job: Job) => void;
+  readOnly?: boolean;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -3805,6 +3917,10 @@ function JobsPanel({
   const shown = board.rows.filter((row) => matchesJob(row.job, query));
 
   async function patch(id: string, body: Record<string, unknown>) {
+    if (readOnly) {
+      setMessage("Sample book. Look around only.");
+      return;
+    }
     setMessage("");
     try {
       const saved = openBook().updateJob(id, body);
@@ -4040,6 +4156,10 @@ function JobsPanel({
             className="secondary"
             type="button"
             onClick={() => {
+              if (readOnly) {
+                setMessage("Sample book. Sharing is off.");
+                return;
+              }
               const code = openBook().beginShare();
               void fetch("/api/share", {
                 method: "POST",

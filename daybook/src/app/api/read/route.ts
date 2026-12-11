@@ -1,9 +1,12 @@
 import { readSettings } from "../../../lib/store";
 import { modelConfigured, parsePhotos, readWithModel } from "../../../lib/model";
 import { readNote } from "../../../lib/note";
+import { callerKey, endpointLimited } from "../../../lib/ratelimit";
 import { json, ownerKey, requireViewer } from "../../../lib/viewer";
 
 export const dynamic = "force-dynamic";
+
+const TOO_MANY = "Too many tries. Wait, then try again.";
 
 function phoneTowns(value: unknown, fallback: readonly string[]): string[] {
   if (!Array.isArray(value)) return [...fallback];
@@ -18,6 +21,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (await endpointLimited(callerKey(request), "read")) return json({ error: TOO_MANY }, 429);
   const viewer = await requireViewer(request);
   if (viewer instanceof Response) return viewer;
   const body = (await request.json().catch(() => null)) as {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEMO_ORGANIZER, hashPassword, sealPassword } from "./auth.ts";
+import { DEMO_ORGANIZER, hashPassword, memberHasLogin, sealPassword } from "./auth.ts";
 import { openBook } from "./book.ts";
 import { assignedTo, CREW_HELPER, CREW_OWNER, helperVisits, shortName, visitText, workflow } from "./crew.ts";
 
@@ -146,17 +146,19 @@ test("the organizer signs in with a username and password, and a helper does not
   assert.equal(JSON.stringify(visits).includes("120000"), false);
 });
 
-test("the demo organizer opens the sample, and her own sign-in replaces it", async () => {
+test("the sample book can get a phone lock, and her own sign-in replaces it", async () => {
   const book = openBook(memory());
   const planted = book.ensureDemo("2026-12-07");
   assert.equal(planted.sample, true);
   assert.equal(planted.signedIn, null);
   assert.ok(planted.jobs.length > 0);
   const owner = planted.crew.find((member) => member.role === "owner");
-  assert.equal(owner?.username, DEMO_ORGANIZER.username);
-  assert.equal(JSON.stringify(planted).includes(DEMO_ORGANIZER.password), false);
+  assert.equal(memberHasLogin(owner), false);
   assert.equal(book.ensureDemo("2026-12-08").clients.length, planted.clients.length);
 
+  const login = await sealPassword(DEMO_ORGANIZER.password);
+  const loginSet = book.setOrganizerLogin({ username: DEMO_ORGANIZER.username, ...login });
+  assert.ok(!("error" in loginSet));
   const hash = await hashPassword(DEMO_ORGANIZER.password, book.saltFor(DEMO_ORGANIZER.username));
   const signed = book.signInWith(DEMO_ORGANIZER.username, hash);
   assert.ok(!("error" in signed));
