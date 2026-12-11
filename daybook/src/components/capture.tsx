@@ -272,6 +272,7 @@ export function DraftCard({
   name,
   line,
   range,
+  photoUrl = "",
   people,
   onStart,
   onText,
@@ -281,6 +282,7 @@ export function DraftCard({
   name: string;
   line: string;
   range: string;
+  photoUrl?: string;
   people: { id: string; name: string }[] | null;
   onStart: () => void;
   onText: () => void;
@@ -290,6 +292,7 @@ export function DraftCard({
   return (
     <article className="draft-card">
       <p className="step-label">{RANGE_LABEL}</p>
+      {photoUrl ? <img className="row-thumb" src={photoUrl} alt="" /> : null}
       <p className="say">
         <strong>{name}</strong>
       </p>

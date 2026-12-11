@@ -58,7 +58,8 @@ import { LegalLinks, LegalScreen } from "./legal";
 import { TuneUpCard } from "./tuneup";
 import { clientBusinessName, icsForQuote, mailtoQuote, smsHello, smsQuote, textOnPhone, type Handoff } from "../lib/handoff";
 import { CaptureScreen, DraftCard, type CaptureSave } from "./capture";
-import { RANGE_LABEL, estimateFill, isOpen, rangeLine, rangeText, requestScope, spaceRanges, type Request } from "../lib/capture";
+import { RANGE_LABEL, estimateFill, isOpen, rangeLine, rangePrice, rangeText, requestScope, spaceRanges, type Request } from "../lib/capture";
+import { DEMO_JPEG, DEMO_PHOTO } from "../lib/demophoto";
 import { openPhotos } from "../lib/photo";
 import { spokenSpan } from "../lib/when";
 import { framesFromVideo, shrinkPhoto } from "../lib/frames";
@@ -150,6 +151,7 @@ type Job = {
   assigneeId?: string | null;
   visit?: Visit;
   depositOn?: string | null;
+  postOk?: boolean;
   sentAt?: string | null;
   nudgedAt?: string | null;
   nudge?: boolean;
@@ -263,6 +265,9 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [passed, setPassed] = useState<{ jobId: string; memberId: string; from: string | null } | null>(null);
   const [signedIn, setSignedIn] = useState<string | null>(null);
   const [sample, setSample] = useState(false);
+  useEffect(() => {
+    if (sample) openPhotos().seed(DEMO_PHOTO, DEMO_JPEG);
+  }, [sample]);
   const [sampleNote, setSampleNote] = useState(true);
   const [legal, setLegal] = useState<null | "privacy" | "terms">(null);
   const [creating, setCreating] = useState(false);
@@ -1972,6 +1977,12 @@ function Today({
                 {stop.statusText} · {stop.nextAction}
               </p>
               <h3>{stop.clientName}</h3>
+              {(() => {
+                const person = clients.find((item) => item.id === job.clientId);
+                const photoId = person?.photoIds?.[0];
+                const url = photoId ? openPhotos().get(photoId) : null;
+                return url ? <img className="row-thumb" src={url} alt="" /> : null;
+              })()}
               <a className="primary wide" href={stop.mapsUrl} target="_blank" rel="noopener noreferrer">
                 {stop.town}
               </a>
@@ -1997,6 +2008,16 @@ function Today({
                       </button>
                     ))}
                   </div>
+                  {room.beforeId || room.afterId ? (
+                    <div className="pair">
+                      {room.beforeId && openPhotos().get(room.beforeId) ? (
+                        <img src={openPhotos().get(room.beforeId) ?? ""} alt="Before" />
+                      ) : null}
+                      {room.afterId && openPhotos().get(room.afterId) ? (
+                        <img src={openPhotos().get(room.afterId) ?? ""} alt="After" />
+                      ) : null}
+                    </div>
+                  ) : null}
                   <label className="secondary wide file-btn">
                     {room.beforeId && room.afterId ? "Before and after saved" : room.beforeId ? "Add the after photo" : "Before / After"}
                     <input
@@ -2013,6 +2034,18 @@ function Today({
                   </label>
                 </div>
               ))}
+              <label className="run-check">
+                <input
+                  type="checkbox"
+                  checked={job.postOk === true}
+                  onChange={(event) => {
+                    const saved = openBook().updateJob(job.id, { postOk: event.target.checked });
+                    if (!saved || "error" in saved) onResult(!saved ? "That job isn't in the book." : saved.error);
+                    else onRefresh();
+                  }}
+                />
+                OK to post
+              </label>
               <label>
                 Notes
                 <textarea
@@ -3565,6 +3598,10 @@ function Clients({
           </div>
         ) : null}
         <div className="band">
+        {(() => {
+          const ranged = lead ? requests.find((item) => item.jobId === lead.id && item.draft) : undefined;
+          return ranged?.draft ? <p className="note-line">From the photos: {rangePrice(ranged.draft)}.</p> : null;
+        })()}
         {lead && plan.next ? (
           <DayRow
             card={plan.next}
@@ -3620,6 +3657,10 @@ function Clients({
                     {jobFace(job).statusText} · {jobFace(job).nextAction}
                     {job.scheduledOn ? ` · ${spokenDate(job.scheduledOn)}` : ""}
                   </p>
+                  {(() => {
+                    const ranged = requests.find((item) => item.jobId === job.id && item.draft);
+                    return ranged?.draft ? <p>From the photos: {rangePrice(ranged.draft)}</p> : null;
+                  })()}
                   <strong>{priceLine(job)}</strong>
                 </article>
               ))}
@@ -3672,6 +3713,11 @@ function Clients({
         {shown.length > 0 ? <div className="band-rows">
       {shown.map((row) => (
         <button className="job-open client-row" type="button" key={row.person.id} onClick={() => onOpen(row.person.id)}>
+          {(() => {
+            const photoId = row.person.photoIds?.[0] ?? requests.find((item) => item.clientId === row.person.id && item.imageIds[0])?.imageIds[0];
+            const url = photoId ? openPhotos().get(photoId) : null;
+            return url ? <img className="row-thumb" src={url} alt="" /> : null;
+          })()}
           <span>
             <h3>{row.person.name}</h3>
             <p>

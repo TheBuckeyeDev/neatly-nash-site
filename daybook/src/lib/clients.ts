@@ -22,6 +22,8 @@ export type Person = {
   notes: string;
   source: LeadSource | "";
   reached: boolean;
+  /** Intake photos, oldest first. The first one is the thumbnail. */
+  photoIds?: string[];
 };
 
 export type ClientJob = {
@@ -65,6 +67,9 @@ export function cleanPeople(value: unknown): Person[] {
     const name = text(body.name, 120);
     const id = typeof body.id === "string" && /^[0-9a-f-]{36}$/i.test(body.id) ? body.id : "";
     if (!id || name === "") continue;
+    const photoIds = Array.isArray(body.photoIds)
+      ? body.photoIds.filter((item): item is string => typeof item === "string" && /^[0-9a-f-]{36}$/i.test(item)).slice(0, 4)
+      : [];
     people.push({
       id,
       name,
@@ -74,6 +79,7 @@ export function cleanPeople(value: unknown): Person[] {
       notes: text(body.notes, 4000),
       source: cleanSource(body.source),
       reached: body.reached === true,
+      ...(photoIds.length > 0 ? { photoIds } : {}),
     });
   }
   return people.slice(0, 200);

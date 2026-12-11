@@ -5,6 +5,8 @@ import { CREW_HELPER, type CrewMember, defaultCrew } from "./crew";
 import type { Expense } from "./ledger";
 import type { Person } from "./clients";
 import type { SavedJob } from "./book";
+import { RANGE_LABEL, draftRange, type Request } from "./capture";
+import { DEMO_PHOTO } from "./demophoto";
 import { DEFAULT_SETTINGS, priceQuote, serviceName, type Quote, type QuoteInput, type Settings } from "./pricing";
 import type { JobState, JobTransition } from "./jobstate";
 
@@ -175,6 +177,7 @@ export function demoShelf(today: string): DemoShelf {
       notes: "",
       source: "friend",
       reached: true,
+      photoIds: [DEMO_PHOTO],
     },
     {
       id: DEMO_SAM,
@@ -206,7 +209,7 @@ export function demoShelf(today: string): DemoShelf {
       source: "",
       reached: false,
     },
-    person(DEMO_CASEY, "Casey Nguyen", "615-555-0133", "Franklin", "friend", true, ""),
+    person(DEMO_CASEY, "Casey Nguyen", "615-555-0133", "Franklin", "friend", true, "", [DEMO_PHOTO]),
     person(DEMO_PRIYA, "Priya Shah", "615-555-0128", "Brentwood", "google", true, ""),
     person(DEMO_HELEN, "Helen Brooks", "615-555-0119", "Nashville", "friend", true, "The closet is easy to keep."),
     person(DEMO_NOAH, "Noah Kim", "615-555-0155", "Franklin", "instagram", true, "Walked the office."),
@@ -286,8 +289,17 @@ function moved(state: JobState, today: string, days = 0): JobTransition[] {
   return [{ state, at: `${plusDays(today, days)}T15:00:00.000Z` }];
 }
 
-function person(id: string, name: string, phone: string, town: string, source: Person["source"], reached: boolean, notes: string): Person {
-  return { id, name, phone, email: "", town, notes, source, reached };
+function person(
+  id: string,
+  name: string,
+  phone: string,
+  town: string,
+  source: Person["source"],
+  reached: boolean,
+  notes: string,
+  photoIds: string[] = [],
+): Person {
+  return { id, name, phone, email: "", town, notes, source, reached, ...(photoIds.length > 0 ? { photoIds } : {}) };
 }
 
 function room(space: QuoteInput["spaceIds"][number], condition: QuoteInput["condition"], town: string): QuoteInput {
@@ -300,6 +312,56 @@ export function demoCrew(): CrewMember[] {
 
 export function demoExpenses(today: string): Expense[] {
   return [{ id: DEMO_EXPENSE, date: plusDays(today, -18), memo: "Shelf bins", cents: 4800, category: "supplies" }];
+}
+
+export function demoRequests(today: string): Request[] {
+  const settings: Settings = {
+    ...DEFAULT_SETTINGS,
+    serviceTowns: [...DEFAULT_SETTINGS.serviceTowns],
+    materialCosts: { ...DEFAULT_SETTINGS.materialCosts },
+  };
+  const ranged = draftRange(
+    { understood: "", service: "reset", spaceIds: ["closet"], rooms: 1, condition: "typical" },
+    settings,
+    "Nashville",
+  );
+  const draft = "error" in ranged ? null : ranged;
+  return [
+    {
+      id: "b2222222-2222-4222-8222-222222222210",
+      at: `${plusDays(today, -4)}T15:00:00.000Z`,
+      kind: "photo",
+      body: "A photo of the closet.",
+      understood: RANGE_LABEL,
+      clientId: DEMO_JORDAN,
+      jobId: DEMO_JORDAN_JOB,
+      proposedClientId: null,
+      proposedJobId: null,
+      confidence: "matched",
+      fill: { understood: "", service: "reset", spaceIds: ["closet"], rooms: 1, condition: "typical" },
+      draft,
+      status: "priced",
+      source: "photo",
+      imageIds: [DEMO_PHOTO],
+    },
+    {
+      id: "f1111111-1111-4111-8111-111111111110",
+      at: `${plusDays(today, -2)}T15:00:00.000Z`,
+      kind: "photo",
+      body: "The pantry before the visit.",
+      understood: "",
+      clientId: DEMO_CASEY,
+      jobId: DEMO_CASEY_JOB,
+      proposedClientId: null,
+      proposedJobId: null,
+      confidence: "matched",
+      fill: null,
+      draft: null,
+      status: "booked",
+      source: "photo",
+      imageIds: [DEMO_PHOTO],
+    },
+  ];
 }
 
 export function demoMessages() {

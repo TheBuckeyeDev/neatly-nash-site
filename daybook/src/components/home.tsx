@@ -6,6 +6,7 @@ import { commandCenter, type HomeCommand, type HomeJob, type HomeNext, type Home
 import type { Person } from "../lib/clients";
 import type { Request } from "../lib/capture";
 import { EMPTY } from "../lib/empty";
+import { openPhotos } from "../lib/photo";
 import { DraftCard } from "./capture";
 
 export function HomeScreen({
@@ -86,6 +87,7 @@ export function HomeScreen({
               name={draft.name}
               line={draft.line}
               range={draft.range}
+              photoUrl={draft.photoId ? openPhotos().get(draft.photoId) ?? "" : ""}
               people={draft.clientId ? null : clients}
               onStart={() => onDraft?.(draft.id, "start")}
               onText={() => onDraft?.(draft.id, "text")}
@@ -111,6 +113,9 @@ export function HomeScreen({
         {desk.next ? (
           <article className="home-next">
             <p className="step-label">Next · {desk.next.statusText}</p>
+            {desk.next.photoId && openPhotos().get(desk.next.photoId) ? (
+              <img className="row-thumb" src={openPhotos().get(desk.next.photoId) ?? ""} alt="" />
+            ) : null}
             <p className="say">{desk.next.nextAction}</p>
             <p className="note-line">{desk.next.why}</p>
             {desk.next.href ? (
@@ -212,6 +217,9 @@ function Rows({
         <div className="book">
           {rows.map((row) => (
             <button className="book-row" type="button" key={row.id} onClick={() => onOpen(row.place, row.openId)}>
+              {row.photoId && openPhotos().get(row.photoId) ? (
+                <img className="row-thumb" src={openPhotos().get(row.photoId) ?? ""} alt="" />
+              ) : null}
               <span>
                 <strong>
                   {row.name}

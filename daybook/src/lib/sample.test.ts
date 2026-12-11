@@ -3,7 +3,8 @@ import test from "node:test";
 import { sealPassword } from "./auth.ts";
 import { openBook } from "./book.ts";
 import { planDay } from "./day.ts";
-import { DEMO_MAYA_JOB, demoShelf } from "./sample.ts";
+import { DEMO_PHOTO } from "./demophoto.ts";
+import { DEMO_MAYA_JOB, demoRequests, demoShelf } from "./sample.ts";
 
 function memory() {
   const saved = new Map<string, string>();
@@ -14,6 +15,20 @@ function memory() {
     },
   };
 }
+
+test("sample photos sit on the client, and a sent estimate keeps its range", () => {
+  const shelf = demoShelf("2026-12-10");
+  const casey = shelf.clients.find((person) => person.name === "Casey Nguyen");
+  const jordan = shelf.clients.find((person) => person.name === "Jordan Hale");
+  assert.deepEqual(casey?.photoIds, [DEMO_PHOTO]);
+  assert.deepEqual(jordan?.photoIds, [DEMO_PHOTO]);
+  const requests = demoRequests("2026-12-10");
+  const closet = requests.find((item) => item.clientId === jordan?.id);
+  assert.equal(closet?.imageIds[0], DEMO_PHOTO);
+  assert.ok(closet?.draft);
+  assert.ok((closet?.draft?.lowCents ?? 0) < (closet?.draft?.highCents ?? 0));
+  assert.equal(requests.find((item) => item.clientId === casey?.id)?.imageIds[0], DEMO_PHOTO);
+});
 
 test("a first open already has a next step", () => {
   const shelf = demoShelf("2026-12-07");

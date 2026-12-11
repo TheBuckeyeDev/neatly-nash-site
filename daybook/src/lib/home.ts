@@ -55,6 +55,7 @@ export type HomeNext = {
   jobId: string | null;
   clientId: string | null;
   href: string | null;
+  photoId?: string;
 };
 
 export type HomeRecord = {
@@ -68,6 +69,7 @@ export type HomeRecord = {
   nextAction: string;
   /** The helper going, when it isn't her. */
   who?: string;
+  photoId?: string;
 };
 
 export type HomeDraft = {
@@ -77,6 +79,7 @@ export type HomeDraft = {
   line: string;
   range: string;
   label: string;
+  photoId?: string;
 };
 
 export type HomeCommand = {
@@ -195,6 +198,7 @@ export function commandCenter(
         line: request.draft ? `${capital(request.draft.room)} from ${sent}.` : request.understood || `From ${sent}.`,
         range: request.draft ? `About ${rangePrice(request.draft)}` : "",
         label: RANGE_LABEL,
+        photoId: request.imageIds[0] ?? "",
       };
     });
   const shown = next?.clientId ? requests.find((request) => isOpen(request) && request.draft && request.clientId === next.clientId) : undefined;
@@ -459,7 +463,33 @@ export function commandCenter(
     nextAction: card.label,
   }));
 
-  return { next, drafts, due, fresh, week, later, waiting, book, calendar, inbox, history, invoices, financing, estimate, posts, social, review, todo };
+  const photoFor = (name: string) => {
+    const person = clients.find((item) => item.name === name);
+    return person?.photoIds?.[0] ?? requests.find((item) => item.clientId === person?.id && item.imageIds[0])?.imageIds[0] ?? "";
+  };
+  const withPhoto = (rows: HomeRecord[]) => rows.map((row) => ({ ...row, photoId: photoFor(row.name) }));
+  if (next) next.photoId = photoFor(plan.next?.clientName ?? "");
+
+  return {
+    next,
+    drafts,
+    due,
+    fresh: withPhoto(fresh),
+    week: withPhoto(week),
+    later,
+    waiting: withPhoto(waiting),
+    book: withPhoto(book),
+    calendar,
+    inbox,
+    history,
+    invoices,
+    financing,
+    estimate,
+    posts,
+    social,
+    review,
+    todo: withPhoto(todo),
+  };
 }
 
 function todoPlace(card: DayCard): HomeRecord["place"] {

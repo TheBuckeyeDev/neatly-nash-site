@@ -164,7 +164,8 @@ test("a request lands on the client's record and Home as a Lead job, with no ope
   assert.deepEqual(saved.request.imageIds, [PHOTO]);
 
   const shelf = book.load();
-  assert.equal(shelf.requests.length, 1);
+  assert.equal(shelf.requests.length, before.requests.length + 1);
+  assert.ok(shelf.clients.find((person) => person.id === DEMO_SAM)?.photoIds?.includes(PHOTO));
   assert.equal(shelf.jobs.length, before.jobs.length + 1);
   const lead = shelf.jobs.find((job) => job.id === saved.request.jobId);
   assert.equal(lead?.status, "lead");
@@ -264,8 +265,8 @@ test("requests ride the book file out and back in", () => {
   const raw = book.exportJson();
   const other = openBook(memory());
   assert.equal("jobs" in other.importJson(raw), true);
-  assert.equal(other.load().requests.length, 1);
-  assert.equal(other.load().requests[0]?.clientId, DEMO_SAM);
+  assert.equal(other.load().requests.length, book.load().requests.length);
+  assert.equal(other.load().requests.some((item) => item.clientId === DEMO_SAM && item.body.includes("Pantry")), true);
 });
 
 test("a saved estimate carries a low-to-high band per space, and one most likely number", () => {

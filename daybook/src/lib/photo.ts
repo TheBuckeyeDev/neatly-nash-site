@@ -37,6 +37,19 @@ export function openPhotos(memory: Memory = browserMemory()) {
     get(id: string): string | null {
       return read(memory).find((item) => item.id === id)?.url ?? null;
     },
+    /** Keeps a known photo, such as the sample intake shot, without minting a new id. */
+    seed(id: string, dataUrl: string): void {
+      if (!/^[0-9a-f-]{36}$/i.test(id) || !dataUrl.startsWith("data:image/jpeg;base64,")) return;
+      const clean = stripMetadata(dataUrl);
+      if (!clean.startsWith("data:image/jpeg;base64,") || clean.length > MAX_CHARS) return;
+      const kept = read(memory);
+      if (kept.some((item) => item.id === id)) return;
+      try {
+        memory.setItem(PHOTO_KEY, JSON.stringify([...kept, { id, url: clean }].slice(-MAX_KEPT)));
+      } catch {
+        /* The phone is full. The rows still work without the thumbnail. */
+      }
+    },
     drop(ids: readonly string[]): void {
       const gone = new Set(ids);
       const kept = read(memory);

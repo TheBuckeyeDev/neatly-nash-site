@@ -22,7 +22,7 @@ import { DEFAULT_CONNECTIONS, cleanConnections, connectionProblem, type Connecti
 import { CREW_OWNER, MAX_CREW, cleanCrew, type CrewMember } from "./crew";
 import { cleanExpense, cleanExpenses, type Expense } from "./ledger";
 import { billedCents, cleanRun, runFromMaterials, spentCents, type ProductRun } from "./run";
-import { demoCrew, demoExpenses, demoMessages, demoShelf, demoWaiting, looksLikeSample, untouchedDemo, DEMO_SAM } from "./sample";
+import { demoCrew, demoExpenses, demoMessages, demoRequests, demoShelf, demoWaiting, looksLikeSample, untouchedDemo, DEMO_SAM } from "./sample";
 import { cleanDate, cleanPerson, isJobStatus, parseSettings, type JobStatus } from "./records";
 import { appendTransition, cleanTransitions, stateFromRecord, type JobTransition } from "./jobstate";
 import { cleanClock, clocksInOrder } from "./when";
@@ -71,6 +71,8 @@ export type SavedJob = {
   depositOn?: string | null;
   /** When to ask for a review, set when the visit is finished. */
   reviewOn?: string | null;
+  /** She said these before and after photos can be posted. Off until she turns it on. */
+  postOk?: boolean;
   sentAt?: string | null;
   nudgedAt?: string | null;
   run?: ProductRun;
@@ -169,7 +171,7 @@ export function openBook(memory: Memory = browserMemory()) {
         posted: [],
         crew,
         expenses: demoExpenses(today),
-        requests: [],
+        requests: demoRequests(today),
         signedIn: null,
         sample: true,
       });
@@ -185,7 +187,7 @@ export function openBook(memory: Memory = browserMemory()) {
           posted: [],
           crew: demoCrew(),
           expenses: demoExpenses(today),
-          requests: [],
+          requests: demoRequests(today),
           signedIn: null,
           sample: true,
         });
@@ -207,7 +209,7 @@ export function openBook(memory: Memory = browserMemory()) {
           posted: shelf.posted,
           crew: shelf.crew.length > 0 ? shelf.crew : demoCrew(),
           expenses: shelf.expenses.length > 0 ? shelf.expenses : demoExpenses(today),
-          requests: shelf.requests,
+          requests: shelf.requests.length > 0 ? shelf.requests : demoRequests(today),
           signedIn: shelf.signedIn,
           sample: true,
         });
@@ -524,6 +526,7 @@ export function openBook(memory: Memory = browserMemory()) {
       if (depositOn && typeof depositOn === "object") return depositOn;
       const reviewOn = record.reviewOn === undefined ? existing.reviewOn ?? null : cleanDate(record.reviewOn);
       if (reviewOn && typeof reviewOn === "object") return reviewOn;
+      const postOk = record.postOk === undefined ? existing.postOk === true : record.postOk === true;
       const sentAt = record.sentAt === undefined ? existing.sentAt ?? null : cleanStamp(record.sentAt);
       const nudgedAt = record.nudgedAt === undefined ? existing.nudgedAt ?? null : cleanStamp(record.nudgedAt);
       const checklist = record.checklist === undefined ? existing.checklist : cleanChecklist(record.checklist);
@@ -546,6 +549,7 @@ export function openBook(memory: Memory = browserMemory()) {
         paidOn: paid,
         depositOn,
         reviewOn,
+        postOk,
         sentAt,
         nudgedAt,
         checklist,
@@ -690,6 +694,13 @@ export function openBook(memory: Memory = browserMemory()) {
       if (request.jobId && !shelf.jobs.some((job) => job.id === request.jobId)) request.jobId = null;
       request.status = request.clientId ? "tied" : "captured";
       openLead(shelf, request);
+      if (request.clientId && request.imageIds.length > 0) {
+        const person = shelf.clients.find((item) => item.id === request.clientId);
+        if (person) {
+          const photoIds = [...new Set([...(person.photoIds ?? []), ...request.imageIds])].slice(0, 4);
+          person.photoIds = photoIds;
+        }
+      }
       shelf.requests = [request, ...shelf.requests].slice(0, 100);
       write(memory, shelf);
       return { request };
@@ -1094,6 +1105,7 @@ function normalizeJob(job: SavedJob): SavedJob {
   const assigneeId = cleanMember(job.assigneeId);
   const depositOn = typeof job.depositOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(job.depositOn) ? job.depositOn : null;
   const reviewOn = typeof job.reviewOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(job.reviewOn) ? job.reviewOn : null;
+  const postOk = job.postOk === true;
   const sentAt = cleanStamp(job.sentAt);
   const nudgedAt = cleanStamp(job.nudgedAt);
   const run = cleanRun(job.run);
@@ -1102,7 +1114,8 @@ function normalizeJob(job: SavedJob): SavedJob {
   const checklist = cleanChecklist(job.checklist);
   const startedAt = cleanStamp(job.startedAt);
   const transitions = cleanTransitions(job.transitions);
-  const rest: SavedJob = { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, reviewOn, sentAt, nudgedAt, run, invoiceNo, plan, checklist, startedAt, transitions };
+  const rest: SavedJob = { ...job, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, reviewOn, postOk, sentAt, nudgedAt, run, invoiceNo, plan, checklist, startedAt, transitions };
+  if (!postOk) delete rest.postOk;
   if (!plan) delete rest.plan;
   if (!checklist) delete rest.checklist;
   if (!visit) delete rest.visit;
