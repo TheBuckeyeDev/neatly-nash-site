@@ -263,6 +263,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [passed, setPassed] = useState<{ jobId: string; memberId: string; from: string | null } | null>(null);
   const [signedIn, setSignedIn] = useState<string | null>(null);
   const [sample, setSample] = useState(false);
+  const [sampleNote, setSampleNote] = useState(true);
   const [legal, setLegal] = useState<null | "privacy" | "terms">(null);
   const [creating, setCreating] = useState(false);
   const [ready, setReady] = useState(false);
@@ -1352,7 +1353,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     return (
       <main className="app">
         <header className="top">
-          <Mark />
+          <Mark slim />
         </header>
         {offline ? <p className="offline-note">Offline. This will send when you're back.</p> : null}
         {banner ? <p className="banner">{banner}</p> : null}
@@ -1378,15 +1379,18 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     <main className="app">
       <header className="top">
         <button className="brand" type="button" onClick={showHome} aria-label={`${PRODUCT_NAME}, Neatly Nash, home`}>
-          <Mark />
+          <Mark slim />
         </button>
         <Tabs on={sectionOn} onPick={pickSection} />
       </header>
-      {sample ? (
+      {sample && sampleNote ? (
         <p className="sample-ribbon">
           This is a sample book.{" "}
           <button className="text-btn" type="button" onClick={startMyOwn}>
             Start my own
+          </button>
+          <button className="text-btn" type="button" onClick={() => setSampleNote(false)}>
+            Hide
           </button>
         </p>
       ) : null}
@@ -2344,9 +2348,9 @@ function loadFrame(url: string): Promise<ImageBitmap> {
   });
 }
 
-function Mark({ large = false }: { large?: boolean }) {
+function Mark({ large = false, slim = false }: { large?: boolean; slim?: boolean }) {
   return (
-    <span className={large ? "mark large" : "mark"}>
+    <span className={large ? "mark large" : slim ? "mark slim" : "mark"}>
       <span className="mark-neatly">neatly</span>
       <svg className="mark-line" viewBox="180 688 660 56" aria-hidden="true" focusable="false">
         <path d="M212 702Q512 730 812 702" fill="none" stroke="currentColor" strokeWidth="14" strokeLinecap="round" />

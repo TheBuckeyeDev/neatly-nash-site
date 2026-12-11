@@ -105,6 +105,15 @@ h3, h4 { font-weight: 500; }
   align-items: flex-end;
   margin-bottom: 24px;
 }
+.app > header.top {
+  position: sticky;
+  top: 0;
+  z-index: 7;
+  height: 48px;
+  margin-bottom: 8px;
+  align-items: center;
+  background: var(--paper);
+}
 
 .brand {
   display: flex;
@@ -147,6 +156,8 @@ button.brand {
   color: var(--tan);
 }
 .mark.large { font-size: clamp(2.5rem, 14vw, 3.5rem); }
+.mark.slim { font-size: 15px; gap: 0; line-height: 1; }
+.mark.slim .mark-os { padding-bottom: 0.08em; }
 .back-row {
   display: flex;
   gap: 16px;
@@ -928,6 +939,7 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
   .quote-layout, .two, .space-list, .condition { grid-template-columns: 1fr; }
   .quote-layout { display: flex; flex-direction: column; }
   .top { flex-direction: column; align-items: stretch; margin-bottom: 24px; }
+  .app > header.top { flex-direction: row; align-items: center; height: 48px; margin-bottom: 8px; }
   .lede { display: none; }
   .tabs {
     display: grid;
@@ -1126,15 +1138,20 @@ label.file-btn.primary { background: var(--bark); border-color: var(--bark); col
 
 .sample-ribbon {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0 8px;
+  min-height: 28px;
   margin: 0 0 8px;
-  padding: 0 16px;
+  padding: 0 12px;
   border-radius: 999px;
   background: var(--melon);
   color: var(--bark);
+  font-size: 0.8rem;
+  line-height: 1.2;
+  white-space: nowrap;
 }
+.sample-ribbon .text-btn:last-child { margin-left: auto; }
 .sample-ribbon .text-btn { color: var(--bark); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
 .gate-choices { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 24px; }
 .gate-choices .primary, .gate-choices .secondary { width: 100%; }
