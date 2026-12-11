@@ -42,7 +42,7 @@ import type { DepositMatch } from "../lib/bank";
 import { PayAccountRow, PayAccountsProvider, PayButton, canAsk, usePayAccounts, type PayAsk } from "./pay";
 import { ToolList, useToolStatus } from "./tools";
 import { LATER_SECTIONS, LEAD_SECTIONS, connectBanner } from "../lib/tools";
-import { depositCents, nudgeText, withNudges } from "../lib/estimate";
+import { daysOut, depositCents, nudgeText, withNudges } from "../lib/estimate";
 import { ProductRunPanel } from "./run";
 import { DEMO_ORGANIZER, hashPassword, memberHasLogin, passwordProblem, sealPassword, usernameProblem } from "../lib/auth";
 import { stripSharedShelf } from "../lib/share";
@@ -158,6 +158,7 @@ type Job = {
   run?: ProductRun;
   checklist?: SpaceCheck[];
   startedAt?: string | null;
+  transitions?: { state: string; at: string }[] | null;
 };
 
 type QuoteSteps = {
@@ -1714,6 +1715,20 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           onQuote={priceARoom}
           onNew={(note) => void takeLead(note)}
           onDraft={draftStep}
+          onNudge={(jobId) => {
+            const job = jobs.find((item) => item.id === jobId);
+            if (!job) return;
+            const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
+            if (!person) {
+              setBanner("Add them as a client first.");
+              return;
+            }
+            setThreadFor(person.id);
+            setThreadDraft(nudgeText(job, daysOut(job, localToday()) ?? 1));
+            setSentTo(null);
+            setTool("thread");
+            setTab("desk");
+          }}
         />
       ) : null}
 

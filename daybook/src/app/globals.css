@@ -870,6 +870,8 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
 .visit-day .chips { width: 100%; }
 .visit-day textarea { min-height: 52px; }
 .row-thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 12px; flex: none; }
+.wait-row { display: flex; flex-direction: column; gap: 8px; }
+.wait-row .secondary { width: 100%; }
 .pair { display: flex; gap: 8px; }
 .pair img { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; }
 .day-act { margin-top: 8px; }

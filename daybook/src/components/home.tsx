@@ -28,6 +28,7 @@ export function HomeScreen({
   onQuote,
   onNew,
   onDraft,
+  onNudge,
   answer = null,
   onUndo,
 }: {
@@ -49,6 +50,7 @@ export function HomeScreen({
   onQuote?: () => void;
   onNew?: (note: string) => void;
   onDraft?: (requestId: string, step: "start" | "text" | "drop" | { tie: string }) => void;
+  onNudge?: (jobId: string) => void;
   answer?: Reply | null;
   onUndo?: () => void;
 }) {
@@ -179,12 +181,33 @@ export function HomeScreen({
             ) : null}
           </div>
           <div className="band">
-            <Rows
-              title="Waiting on them"
-              rows={desk.waiting}
-              onOpen={onOpen}
-              empty={EMPTY.waiting}
-            />
+            <h3>Waiting on them</h3>
+            {desk.waitingOld ? <p className="say">{desk.waitingOld}</p> : null}
+            {desk.waiting.length === 0 ? (
+              <p className="note-line">{EMPTY.waiting}</p>
+            ) : (
+              <div className="book">
+                {desk.waiting.map((row) => (
+                  <div className="wait-row" key={row.id}>
+                    <button className="book-row" type="button" onClick={() => onOpen(row.place, row.openId)}>
+                      {row.photoId && openPhotos().get(row.photoId) ? (
+                        <img className="row-thumb" src={openPhotos().get(row.photoId) ?? ""} alt="" />
+                      ) : null}
+                      <span>
+                        <strong>{row.name}</strong>
+                        <em>{[row.statusText, row.nextAction, row.line].filter(Boolean).join(" · ")}</em>
+                      </span>
+                      {row.money ? <b>{row.money}</b> : null}
+                    </button>
+                    {row.nudge && onNudge ? (
+                      <button className="secondary" type="button" onClick={() => onNudge(row.id)}>
+                        Nudge
+                      </button>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
             {waiting > 0 ? (
               <button className="text-btn" type="button" onClick={onCheck}>
                 {waiting === 1 ? "1 new text" : `${waiting} new texts`}

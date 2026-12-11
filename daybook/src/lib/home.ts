@@ -12,6 +12,7 @@ import { formatMoney, SPACES } from "./pricing";
 import { latestThreads } from "./thread";
 import { RANGE_LABEL, isOpen, rangePrice, type Request } from "./capture";
 import { bookTotals, owedCents, workCents } from "./money";
+import { daysOut } from "./estimate";
 
 const WRITTEN = new Set(["instagram", "facebook", "text", "google"]);
 
@@ -70,6 +71,8 @@ export type HomeRecord = {
   /** The helper going, when it isn't her. */
   who?: string;
   photoId?: string;
+  /** True when this row is an estimate she can nudge. */
+  nudge?: boolean;
 };
 
 export type HomeDraft = {
@@ -94,6 +97,8 @@ export type HomeCommand = {
   later: number;
   /** Estimates out and invoices open: the ball is in the client's court. */
   waiting: HomeRecord[];
+  /** Dollars on estimates that have been out more than 3 days. */
+  waitingOld: string;
   /** The action queue, other than the featured next visit. */
   todo: HomeRecord[];
   book: HomeRecord[];
@@ -390,9 +395,18 @@ export function commandCenter(
       return state === "estimate_sent" || state === "estimate_drafted" || state === "done" || state === "accepted";
     })
     .slice()
-    .sort((a, b) => (a.status === "done" ? 0 : 1) - (b.status === "done" ? 0 : 1))
+    .sort((a, b) => {
+      const aSent = jobFace(a).state === "estimate_sent";
+      const bSent = jobFace(b).state === "estimate_sent";
+      if (aSent && bSent) return (daysOut(b, today) ?? 0) - (daysOut(a, today) ?? 0) || a.clientName.localeCompare(b.clientName);
+      if (aSent) return -1;
+      if (bSent) return 1;
+      return (a.status === "done" ? 0 : 1) - (b.status === "done" ? 0 : 1);
+    })
     .map((job) => {
       const face = jobFace(job);
+      const days = face.state === "estimate_sent" ? daysOut(job, today) : null;
+      const age = days === null ? "" : days === 1 ? "1 day" : `${days} days`;
       return job.status === "done"
         ? {
             id: job.id,
@@ -408,14 +422,19 @@ export function commandCenter(
         : {
             id: job.id,
             name: job.clientName,
-            line: [room(job)].filter(Boolean).join(" · "),
+            line: [age, room(job)].filter(Boolean).join(" · "),
             money: formatMoney(workCents(job)),
             place: "estimate" as const,
             openId: job.id,
             statusText: face.statusText,
             nextAction: face.nextAction,
+            nudge: face.state === "estimate_sent",
           };
     });
+  const waitingOldCents = jobs
+    .filter((job) => jobFace(job).state === "estimate_sent" && (daysOut(job, today) ?? 0) > 3)
+    .reduce((sum, job) => sum + workCents(job), 0);
+  const waitingOld = waitingOldCents > 0 ? `${formatMoney(waitingOldCents)} waiting over 3 days` : "";
   const named = new Set(jobs.map((job) => job.clientId).filter((id): id is string => Boolean(id)));
   const people: HomeRecord[] = clients
     .filter((person) => !named.has(person.id) && !jobs.some((job) => job.clientName === person.name))
@@ -489,6 +508,7 @@ export function commandCenter(
     social,
     review,
     todo: withPhoto(todo),
+    waitingOld,
   };
 }
 

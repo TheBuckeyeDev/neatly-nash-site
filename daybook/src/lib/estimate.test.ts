@@ -187,10 +187,16 @@ test("one nudge after two quiet days, and never a second", () => {
   assert.equal(plan.next?.action, "text");
   assert.equal(plan.next?.label, "Nudge them");
   assert.equal(plan.next?.statusText, "Estimate out");
-  assert.equal(
-    nudgeText(saved()),
-    "Hi Sam, just checking in on the pantry estimate. If one of those days works, half holds it. No rush.",
-  );
+  const priced = saved();
+  const fresh = nudgeText(priced, 1);
+  const week = nudgeText(priced, 4);
+  const quiet = nudgeText(priced, 9);
+  assert.notEqual(fresh, week);
+  assert.notEqual(week, quiet);
+  assert.match(fresh, /pantry/);
+  assert.match(week, /pantry/);
+  assert.match(quiet, /No pressure/);
+  assert.match(fresh, /\$/);
 });
 
 test("the book keeps the deposit day and when the estimate went out", () => {

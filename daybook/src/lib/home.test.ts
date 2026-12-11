@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { FeedItem } from "./book.ts";
+import { daysOut, nudgeText } from "./estimate.ts";
 import { commandCenter } from "./home.ts";
 import { demoShelf } from "./sample.ts";
 
@@ -34,6 +35,27 @@ test("home is the business, and today's visit leads", () => {
   assert.match(desk.invoices.find((row) => row.name === "Maya Ellis")?.detail ?? "", /SL-/);
   assert.equal(desk.social?.name, "Sam Reyes");
   assert.match(desk.social?.line ?? "", /pantry post/);
+});
+
+test("waiting estimates are oldest first, and each age gets its own nudge", () => {
+  const today = "2026-12-10";
+  const shelf = demoShelf(today);
+  const desk = commandCenter(shelf.jobs, shelf.clients, today);
+  const names = desk.waiting.filter((row) => row.nudge).map((row) => row.name);
+  assert.deepEqual(names.slice(0, 4), ["Priya Shah", "Jordan Hale", "Quinn Harper", "Robin Blake"]);
+  assert.match(desk.waiting.find((row) => row.name === "Priya Shah")?.line ?? "", /9 days/);
+  assert.match(desk.waiting.find((row) => row.name === "Jordan Hale")?.line ?? "", /4 days/);
+  assert.match(desk.waiting.find((row) => row.name === "Robin Blake")?.line ?? "", /1 day/);
+  assert.match(desk.waitingOld, /waiting over 3 days/);
+  const drafts = ["Priya Shah", "Jordan Hale", "Robin Blake"].map((name) => {
+    const job = shelf.jobs.find((item) => item.clientName === name);
+    if (!job) throw new Error(name);
+    return nudgeText(job, daysOut(job, today) ?? 1);
+  });
+  assert.equal(new Set(drafts).size, 3);
+  assert.match(drafts[0] ?? "", /kitchen/);
+  assert.match(drafts[1] ?? "", /closet/);
+  assert.match(drafts[2] ?? "", /garage/);
 });
 
 test("her private notes on a client never become a review or a post", () => {

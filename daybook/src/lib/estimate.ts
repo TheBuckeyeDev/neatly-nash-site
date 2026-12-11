@@ -312,12 +312,29 @@ export function withNudges<T extends Pick<EstimateJob, "status" | "sentAt" | "nu
   return jobs.map((job) => ({ ...job, nudge: needsNudge(job, heard, today) }));
 }
 
-/** Short and warm, in her voice. */
-export function nudgeText(job: Pick<EstimateJob, "clientName" | "visit" | "serviceName">): string {
+/** Days since the estimate went out. Null when it was never sent. */
+export function daysOut(
+  job: { sentAt?: string | null; transitions?: { state: string; at: string }[] | null },
+  today: string,
+): number | null {
+  const stamp = [...(job.transitions ?? [])].reverse().find((item) => item.state === "estimate_sent")?.at ?? job.sentAt ?? "";
+  const sent = stamp.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(sent) || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return null;
+  const [year, month, day] = sent.split("-").map(Number);
+  const [nowYear, nowMonth, nowDay] = today.split("-").map(Number);
+  const diff = Math.round((Date.UTC(nowYear, nowMonth - 1, nowDay) - Date.UTC(year, month - 1, day)) / 86_400_000);
+  return diff >= 0 ? diff : null;
+}
+
+/** Short and warm, in her voice. The words change with how long it has been out. */
+export function nudgeText(job: Pick<EstimateJob, "clientName" | "visit" | "serviceName" | "totalCents">, days = 1): string {
   const first = job.clientName.trim().split(/\s+/)[0] || "there";
   const id = job.visit?.spaceIds[0];
   const what = id && job.visit?.service !== "whole-home" && job.visit?.service !== "move-in" ? WHERE[id].replace(/^the /, "") : job.serviceName.toLowerCase();
-  return `Hi ${first}, just checking in on the ${what} estimate. If one of those days works, half holds it. No rush.`;
+  const price = formatMoney(job.totalCents);
+  if (days >= 9) return `Hi ${first}, the ${what} estimate for ${price} is still here if you want it. No pressure.`;
+  if (days >= 4) return `Hi ${first}, just checking on the ${what}. ${price} holds a day whenever you're ready. No rush.`;
+  return `Hi ${first}, I sent the ${what} estimate at ${price}. Look it over when you have a minute.`;
 }
 
 function titleOf(id: SpaceId): string {
