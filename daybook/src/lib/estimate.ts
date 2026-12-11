@@ -2,7 +2,7 @@
 // Every dollar comes from the saved quote or from priceQuote. Sentences name only what is on the quote.
 
 import { isVisit, stateOf } from "./jobstate";
-import { spaceRanges } from "./capture";
+import { rangePrice, spaceRanges, type DraftRange } from "./capture";
 import { workCents } from "./money";
 import { MATERIALS, SPACES, formatMoney, priceQuote, type QuoteLine, type ServiceId, type Settings, type SpaceId } from "./pricing";
 
@@ -51,6 +51,7 @@ export type EstimateJob = {
   depositOn?: string | null;
   sentAt?: string | null;
   nudgedAt?: string | null;
+  intakeRange?: DraftRange | null;
 };
 
 export type EstimateSpace = { number: string; title: string; sentence: string };
@@ -258,6 +259,7 @@ export function clientEstimate(args: {
   const deposit = depositCents(job.totalCents, args.settings.depositPercent);
   const materials = job.lines.find((line) => line.label === "Materials")?.detail ?? "";
   const breakdown = [
+    ...(job.intakeRange ? [`From their photos, about ${rangePrice(job.intakeRange)}. Firm after I see it.`] : []),
     ...(job.materialsCents > 0 ? [`+ about ${formatMoney(job.materialsCents)} supplies${materials ? `, ${materials}` : ""}`] : []),
     ...(job.travelCents > 0 ? [`+ ${formatMoney(job.travelCents)} travel`] : []),
   ];

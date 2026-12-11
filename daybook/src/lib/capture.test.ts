@@ -1,7 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { openBook } from "./book.ts";
-import { RANGE_LABEL, cleanRequests, draftRange, estimateFill, proposeTie, rangeBasis, rangeText, requestScope, spaceRanges, type DraftRange } from "./capture.ts";
+import {
+  RANGE_LABEL,
+  cleanRequests,
+  draftRange,
+  estimateFill,
+  proposeTie,
+  rangeBasis,
+  rangeShareable,
+  rangeText,
+  requestScope,
+  spaceRanges,
+  type DraftRange,
+} from "./capture.ts";
 import { commandCenter } from "./home.ts";
 import { DEFAULT_SETTINGS, paceFor, priceQuote } from "./pricing.ts";
 import type { TaskId } from "./scope.ts";
@@ -141,6 +153,13 @@ test("a shared first name stays unsure", () => {
   assert.equal(proposeTie("Sam sent the pantry", people, []).confidence, "unsure");
 });
 
+test("the range is not shareable until she signs off", () => {
+  const draft = range(draftRange({ service: "reset", spaceIds: ["pantry"], condition: "typical", understood: "" }, DEFAULT_SETTINGS));
+  assert.equal(rangeShareable({ draft, rangeSignedAt: null }), false);
+  assert.equal(rangeShareable({ draft, rangeSignedAt: "2026-12-07T12:00:00.000Z" }), true);
+  assert.equal(rangeShareable({ draft: null, rangeSignedAt: "2026-12-07T12:00:00.000Z" }), false);
+});
+
 test("a request lands on the client's record and Home as a Lead job, with no open dollars", () => {
   const book = openBook(memory());
   book.plantDemo("2026-12-07");
@@ -175,11 +194,13 @@ test("a request lands on the client's record and Home as a Lead job, with no ope
     {
       clientName: "Sam Reyes",
       input: { service: "reset", spaceIds: ["pantry"], rooms: 1, condition: "typical", town: "Brentwood" },
+      intakeRange: draft,
     },
     lead?.id,
   );
   assert.equal("job" in priced && priced.job.id, lead?.id);
   assert.equal("job" in priced && priced.job.status, "estimate_drafted");
+  assert.deepEqual("job" in priced && priced.job.intakeRange?.lowCents, draft.lowCents);
   assert.equal(book.load().jobs.length, before.jobs.length + 1);
   const desk = commandCenter(shelf.jobs, shelf.clients, "2026-12-07", shelf.feed, shelf.messages, shelf.requests);
   const plain = commandCenter(shelf.jobs, shelf.clients, "2026-12-07", shelf.feed, shelf.messages);

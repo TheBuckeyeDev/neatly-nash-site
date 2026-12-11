@@ -26,7 +26,7 @@ import { demoCrew, demoExpenses, demoMessages, demoShelf, demoWaiting, looksLike
 import { cleanDate, cleanPerson, cleanPhotoRelease, isJobStatus, parseSettings, type PhotoRelease } from "./records";
 import { addTransition, canMove, cleanTransitions, stateFromLegacy, stateName, stateOf, type JobState, type Transition } from "./jobstate";
 import { cleanClock, clocksInOrder } from "./when";
-import { cleanRequests, newRequest, type Request, type RequestStatus } from "./capture";
+import { cleanDraft, cleanRequests, newRequest, type DraftRange, type Request, type RequestStatus } from "./capture";
 import { FIRST_INVOICE, numberInvoices } from "./invoice";
 import { cleanUsername, looksLikeHash, looksLikeSalt, nameFromUsername, usernameProblem, DECOY_SALT } from "./auth";
 import { PRODUCT_NAME } from "./product";
@@ -77,6 +77,8 @@ export type SavedJob = {
   transitions?: Transition[];
   photoRelease?: PhotoRelease;
   photoReleaseAt?: string | null;
+  /** The signed range from their photos, kept beside the walkthrough price. */
+  intakeRange?: DraftRange | null;
 };
 
 export type Visit = {
@@ -563,6 +565,8 @@ export function openBook(memory: Memory = bookMemory()) {
           ...(input.organizers && input.organizers > 1 ? { organizers: input.organizers } : {}),
         },
         run,
+        ...(previous?.intakeRange ? { intakeRange: previous.intakeRange } : {}),
+        ...(record.intakeRange !== undefined ? { intakeRange: cleanDraft(record.intakeRange) } : {}),
       };
       const linked = upsertPerson(shelf.clients, {
         id: previous?.clientId,
@@ -618,6 +622,8 @@ export function openBook(memory: Memory = bookMemory()) {
       const startedAt = record.startedAt === undefined ? existing.startedAt ?? null : cleanStamp(record.startedAt);
       const moved = moveState(existing, typeof record.status === "string" ? record.status : null, { sentAt, depositOn, scheduledOn: scheduled });
       if ("error" in moved) return moved;
+      const intakeRange =
+        record.intakeRange === undefined ? existing.intakeRange ?? null : cleanDraft(record.intakeRange);
       const job: SavedJob = {
         ...existing,
         clientName,
@@ -640,6 +646,7 @@ export function openBook(memory: Memory = bookMemory()) {
         photoReleaseAt,
         checklist,
         startedAt,
+        intakeRange,
       };
       shelf.jobs[index] = job;
       const linked = upsertPerson(shelf.clients, {
@@ -784,7 +791,7 @@ export function openBook(memory: Memory = bookMemory()) {
     },
     updateRequest(
       id: string,
-      patch: { clientId?: string | null; jobId?: string | null; status?: RequestStatus },
+      patch: { clientId?: string | null; jobId?: string | null; status?: RequestStatus; rangeSignedAt?: string | null },
     ): { request: Request } | { error: string } | null {
       const shelf = read(memory);
       const index = shelf.requests.findIndex((item) => item.id === id);
@@ -799,7 +806,8 @@ export function openBook(memory: Memory = bookMemory()) {
       const estimated = shelf.jobs.some((job) => job.id === jobId && job.status !== "lead");
       if (status === "priced" && !estimated) return { error: "Save the estimate first." };
       if (status === "captured" && clientId) status = "tied";
-      const request: Request = { ...existing, clientId, jobId, status };
+      const rangeSignedAt = patch.rangeSignedAt === undefined ? existing.rangeSignedAt ?? null : patch.rangeSignedAt;
+      const request: Request = { ...existing, clientId, jobId, status, rangeSignedAt };
       const lead = shelf.jobs.find((job) => job.id === existing.jobId && job.status === "lead");
       if (lead && (status === "dropped" || jobId !== lead.id || clientId !== existing.clientId)) {
         shelf.jobs = shelf.jobs.filter((job) => job.id !== lead.id);

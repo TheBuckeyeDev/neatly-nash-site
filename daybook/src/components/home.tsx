@@ -42,7 +42,7 @@ export function HomeScreen({
   onSwitch?: () => void;
   requests?: Request[];
   onCapture?: () => void;
-  onDraft?: (requestId: string, step: "start" | "text" | "drop" | { tie: string }) => void;
+  onDraft?: (requestId: string, step: "start" | "sign" | "text" | "drop" | { tie: string }) => void;
   answer?: Reply | null;
   onUndo?: () => void;
 }) {
@@ -81,8 +81,10 @@ export function HomeScreen({
               name={draft.name}
               line={draft.line}
               range={draft.range}
+              signed={draft.signed}
               people={draft.clientId ? null : clients}
               onStart={() => onDraft?.(draft.id, "start")}
+              onSign={() => onDraft?.(draft.id, "sign")}
               onText={() => onDraft?.(draft.id, "text")}
               onTie={(clientId) => onDraft?.(draft.id, { tie: clientId })}
               onDrop={() => onDraft?.(draft.id, "drop")}

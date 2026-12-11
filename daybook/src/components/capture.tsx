@@ -47,6 +47,7 @@ export function CaptureScreen({
   const [tapped, setTapped] = useState<SpaceId | null>(null);
   const [confirmed, setConfirmed] = useState<string | null>(presetClientId);
   const [picking, setPicking] = useState(false);
+  const [rangeOk, setRangeOk] = useState(false);
 
   const tie = useMemo(() => proposeTie(note, people, jobs, presetClientId), [note, people, jobs, presetClientId]);
   const proposed = people.find((person) => person.id === tie.proposedClientId) ?? null;
@@ -58,6 +59,10 @@ export function CaptureScreen({
   }, [fill, tapped]);
   const draft = useMemo(() => (scope ? draftRange(scope, settings, (who ?? proposed)?.town ?? "", jobs) : null), [scope, settings, who, proposed, jobs]);
   const range = draft && !("error" in draft) ? draft : null;
+
+  useEffect(() => {
+    setRangeOk(false);
+  }, [range?.lowCents, range?.highCents, range?.room, tapped]);
 
   useEffect(() => {
     if (shots.length === 0 && note.trim() === "") {
@@ -116,6 +121,10 @@ export function CaptureScreen({
       setProblem("Tap the room first, so the range has a room.");
       return;
     }
+    if (who && range && !rangeOk) {
+      setProblem("Tap Looks right before you save.");
+      return;
+    }
     const source = findSource(note);
     onSave({
       kind: shots.length > 0 ? "photo" : "note",
@@ -128,6 +137,7 @@ export function CaptureScreen({
       confidence: who && who.id === presetClientId ? "matched" : tie.confidence,
       fill: scope,
       draft: range,
+      rangeSignedAt: who && range ? new Date().toISOString() : null,
       source: source || "text",
       photos: shots,
     });
@@ -206,6 +216,13 @@ export function CaptureScreen({
               <p className="step-label">{RANGE_LABEL}</p>
               <p className="draft-range">About {rangeLine(range)}</p>
               <p className="note-line">{rangeBasis(range)}</p>
+              {who ? (
+                <button className={rangeOk ? "secondary" : "primary"} type="button" aria-pressed={rangeOk} onClick={() => setRangeOk(true)}>
+                  {rangeOk ? "Looks right" : "Looks right?"}
+                </button>
+              ) : (
+                <p className="note-line">Pick who sent these before the range can go out.</p>
+              )}
             </>
           ) : (
             <>
@@ -271,8 +288,10 @@ export function DraftCard({
   name,
   line,
   range,
+  signed,
   people,
   onStart,
+  onSign,
   onText,
   onTie,
   onDrop,
@@ -280,8 +299,10 @@ export function DraftCard({
   name: string;
   line: string;
   range: string;
+  signed: boolean;
   people: { id: string; name: string }[] | null;
   onStart: () => void;
+  onSign: () => void;
   onText: () => void;
   onTie: (clientId: string) => void;
   onDrop: () => void;
@@ -312,9 +333,15 @@ export function DraftCard({
             <button className="secondary" type="button" onClick={onStart}>
               Start the estimate
             </button>
-            <button className="text-btn" type="button" onClick={onText}>
-              Text the range
-            </button>
+            {signed ? (
+              <button className="text-btn" type="button" onClick={onText}>
+                Text the range
+              </button>
+            ) : (
+              <button className="primary" type="button" onClick={onSign}>
+                Looks right
+              </button>
+            )}
           </>
         ) : null}
         <button className="text-btn" type="button" onClick={onDrop}>

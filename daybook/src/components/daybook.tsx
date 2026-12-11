@@ -675,14 +675,24 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     if (request) setPricingRequest(request);
   }
 
-  function draftStep(requestId: string, step: "start" | "text" | "drop" | { tie: string }) {
+  function draftStep(requestId: string, step: "start" | "sign" | "text" | "drop" | { tie: string }) {
     const request = requests.find((item) => item.id === requestId);
     if (!request) return;
     if (step === "start") {
       startFromRequest(request);
       return;
     }
+    if (step === "sign") {
+      const saved = openBook().updateRequest(requestId, { rangeSignedAt: new Date().toISOString() });
+      if (saved && "error" in saved) setBanner(saved.error);
+      refreshBook();
+      return;
+    }
     if (step === "text") {
+      if (request.draft && !request.rangeSignedAt) {
+        setBanner("Tap Looks right before you text the range.");
+        return;
+      }
       const person = clients.find((item) => item.id === request.clientId);
       if (person && request.draft) textClient(person.id, rangeText(person.name, request.draft, rates));
       return;
@@ -1199,6 +1209,8 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     setSaving(true);
     setBanner("");
     try {
+      const signedDraft =
+        pricingRequest?.draft && pricingRequest.rangeSignedAt ? pricingRequest.draft : null;
       const saved = openBook().saveJob(
         {
           clientName: draft.clientName,
@@ -1207,6 +1219,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           notes: notes ?? draft.notes,
           scheduledOn: draft.scheduledOn,
           input,
+          ...(signedDraft ? { intakeRange: signedDraft } : {}),
         },
         openQuote && openQuote.name.toLowerCase() === draft.clientName.trim().toLowerCase()
           ? openQuote.id
@@ -3511,7 +3524,7 @@ function Clients({
   onStep: RunStep;
   requests: Request[];
   onPhotos: (person: Person) => void;
-  onDraft: (requestId: string, step: "start" | "text" | "drop") => void;
+  onDraft: (requestId: string, step: "start" | "sign" | "text" | "drop") => void;
 }) {
   const today = localToday();
   const [query, setQuery] = useState("");
@@ -3618,8 +3631,10 @@ function Clients({
                 name={open.person.name}
                 line={`${request.body || (request.imageIds.length === 1 ? "1 photo" : `${request.imageIds.length} photos`)} · ${spokenDate(request.at.slice(0, 10))}`}
                 range={request.draft ? `About ${rangeLine(request.draft)}` : ""}
+                signed={Boolean(request.rangeSignedAt)}
                 people={null}
                 onStart={() => onDraft(request.id, "start")}
+                onSign={() => onDraft(request.id, "sign")}
                 onText={() => onDraft(request.id, "text")}
                 onTie={() => undefined}
                 onDrop={() => onDraft(request.id, "drop")}

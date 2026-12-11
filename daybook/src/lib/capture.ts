@@ -62,10 +62,17 @@ export type Request = {
   confidence: Confidence;
   fill: NoteFill | null;
   draft: DraftRange | null;
+  /** She tapped Looks right before the range goes to the client. */
+  rangeSignedAt?: string | null;
   status: RequestStatus;
   source: RequestSource;
   imageIds: string[];
 };
+
+/** A range from photos is hers to share only after she signs off. */
+export function rangeShareable(request: Pick<Request, "draft" | "rangeSignedAt">): boolean {
+  return Boolean(request.draft) && Boolean(request.rangeSignedAt);
+}
 
 const KINDS = new Set<RequestKind>(["text", "photo", "voice", "note"]);
 const STATUSES = new Set<RequestStatus>(["captured", "tied", "priced", "booked", "done", "dropped"]);
@@ -352,6 +359,7 @@ function cleanRequest(value: unknown): Request | null {
       typeof body.confidence === "string" && CONFIDENCE.has(body.confidence as Confidence) ? (body.confidence as Confidence) : "unsure",
     fill: body.fill && typeof body.fill === "object" ? sanitizeModelFill(body.fill) : null,
     draft: cleanDraft(body.draft),
+    rangeSignedAt: isoOrNull(body.rangeSignedAt),
     status: !clientId && status === "tied" ? "captured" : status,
     source: typeof body.source === "string" && SOURCES.has(body.source as RequestSource) ? (body.source as RequestSource) : "photo",
     imageIds: Array.isArray(body.imageIds)
@@ -360,7 +368,7 @@ function cleanRequest(value: unknown): Request | null {
   };
 }
 
-function cleanDraft(value: unknown): DraftRange | null {
+export function cleanDraft(value: unknown): DraftRange | null {
   if (!value || typeof value !== "object") return null;
   const body = value as Record<string, unknown>;
   const fill = sanitizeModelFill({ service: body.service, spaceIds: body.spaceIds, rooms: body.rooms, condition: body.condition });
@@ -426,6 +434,12 @@ function words(value: string): string {
 
 function uuidOrNull(value: unknown): string | null {
   return typeof value === "string" && UUID.test(value) ? value : null;
+}
+
+function isoOrNull(value: unknown): string | null {
+  if (typeof value !== "string" || value.length < 10) return null;
+  const at = Date.parse(value);
+  return Number.isFinite(at) ? value.slice(0, 40) : null;
 }
 
 function text(value: unknown, max: number): string {

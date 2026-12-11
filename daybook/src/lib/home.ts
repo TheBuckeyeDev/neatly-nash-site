@@ -79,6 +79,7 @@ export type HomeDraft = {
   line: string;
   range: string;
   label: string;
+  signed: boolean;
 };
 
 export type HomeCommand = {
@@ -206,6 +207,7 @@ export function commandCenter(
         line: request.draft ? `${capital(request.draft.room)} from ${sent}.` : request.understood || `From ${sent}.`,
         range: request.draft ? `About ${rangePrice(request.draft)}` : "",
         label: RANGE_LABEL,
+        signed: Boolean(request.rangeSignedAt),
       };
     });
   const shown = next?.clientId ? requests.find((request) => isOpen(request) && request.draft && request.clientId === next.clientId) : undefined;
