@@ -17,6 +17,12 @@ export function stripeConfig(env: Env = process.env): StripeConfig | null {
   return { secretKey, clientId };
 }
 
+/** Signing secret for /api/pay/stripe/webhook. Without it, deposits from Stripe stay off. */
+export function stripeWebhookSecret(env: Env = process.env): string | null {
+  const secret = env.STRIPE_WEBHOOK_SECRET?.trim() ?? "";
+  return /^whsec_[A-Za-z0-9+/=_-]+$/.test(secret) ? secret : null;
+}
+
 export function squareConfig(env: Env = process.env): SquareConfig | null {
   const appId = env.SQUARE_APP_ID?.trim() ?? "";
   const appSecret = env.SQUARE_APP_SECRET?.trim() ?? "";
