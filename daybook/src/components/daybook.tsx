@@ -283,6 +283,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [threadFor, setThreadFor] = useState<string | null>(null);
   const [invoiceFor, setInvoiceFor] = useState<string | null>(null);
   const [threadDraft, setThreadDraft] = useState("");
+  const [nudgeJobId, setNudgeJobId] = useState<string | null>(null);
   const [openPerson, setOpenPerson] = useState<string | null>(null);
   const [addingClient, setAddingClient] = useState(false);
   const [draft, setDraft] = useState<Draft>(starter);
@@ -827,18 +828,17 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     setBanner(`${what} for ${job.clientName}, from the bank.`);
   }
 
-  function sendNudge(job: Job) {
+  function openNudge(job: Job) {
     const person = clients.find((item) => item.id === job.clientId || item.name === job.clientName);
     if (!person) {
       setBanner("Add them as a client first.");
       return;
     }
-    const saved = openBook().updateJob(job.id, { nudgedAt: new Date().toISOString() });
-    if (!saved || "error" in saved) {
-      setBanner(!saved ? "That job isn't in the book." : saved.error);
-      return;
-    }
-    textClient(person.id, nudgeText(job));
+    setNudgeJobId(job.id);
+    setThreadFor(person.id);
+    setThreadDraft(nudgeText(job));
+    setTool("thread");
+    setBanner("");
   }
 
   function markSent(job: Job) {
@@ -856,7 +856,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
       return openLead(request?.id ?? job.id);
     }
     if (action === "send") return openEstimate(job);
-    if (action === "nudge") return sendNudge(job);
+    if (action === "nudge") return openNudge(job);
     if (action === "deposit") return takeDeposit(job);
     if (action === "rebook") {
       setAfterDone({ jobId: job.id, tab, desk, offer: true, naming: false });
@@ -1559,12 +1559,18 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           }}
           onDraft={setThreadDraft}
           onSend={(clientId, body) => {
+            if (peekBlocked("Sample book. Texts don't send.")) return;
             const person = clients.find((item) => item.id === clientId);
             if (!person) return;
             const saved = openBook().appendMessage({ clientId, name: person.name, kind: "text", who: "her", body });
             if ("error" in saved) {
               setBanner(saved.error);
               return;
+            }
+            if (nudgeJobId) {
+              const nudged = jobs.find((item) => item.id === nudgeJobId && item.clientId === clientId);
+              if (nudged) openBook().updateJob(nudged.id, { nudgedAt: new Date().toISOString() });
+              setNudgeJobId(null);
             }
             remember("text", person.name, body, clientId);
             refreshBook();

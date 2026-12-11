@@ -96,6 +96,7 @@ export function HomeScreen({
         <div className="band">
           <div className="book-total" aria-label="Open dollars">
             <p>{report?.open ?? desk.due}</p>
+            {desk.staleWaiting ? <p className="stale-waiting">{desk.staleWaiting}</p> : null}
             {report?.lines.length ? <p className="note-line">{report.lines.join(" · ")}</p> : null}
           </div>
         </div>
@@ -197,7 +198,17 @@ function Rows({
       ) : (
         <div className="book">
           {rows.map((row) => (
-            <button className="book-row" type="button" key={row.id} onClick={() => onOpen(row.place, row.openId)}>
+            <button
+              className={[
+                "book-row",
+                row.ageDays !== undefined && row.ageDays >= 7 ? "age-hot" : row.ageDays !== undefined && row.ageDays >= 3 ? "age-warm" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              type="button"
+              key={row.id}
+              onClick={() => onOpen(row.place, row.openId)}
+            >
               <span>
                 <strong>
                   {row.name}

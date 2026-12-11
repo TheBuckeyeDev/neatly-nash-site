@@ -185,9 +185,9 @@ test("one nudge after two quiet days, and never a second", () => {
   const plan = planDay(withNudges([job], [], today), today);
   assert.equal(plan.next?.action, "nudge");
   assert.equal(plan.next?.label, "Nudge them");
-  assert.equal(
+  assert.match(
     nudgeText(saved()),
-    "Hi Sam, just checking in on the pantry estimate. If one of those days works, half holds it. No rush.",
+    /^Hi Sam, just checking in on the pantry estimate \(\$[\d,]+\)\. If one of those days works, half holds it\. No rush\.$/,
   );
 });
 

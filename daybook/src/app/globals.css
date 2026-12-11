@@ -411,6 +411,9 @@ button.brand {
 .book-row strong { font-size: 1rem; }
 .book-row em { margin-top: 4px; color: var(--muted); font-size: 0.8rem; }
 .book-row b { font-family: var(--font-display); font-weight: 500; white-space: nowrap; }
+.book-row.age-warm { border-color: #d4a574; background: #fff9f0; }
+.book-row.age-hot { border-color: #c68a50; background: #fff3e6; }
+.stale-waiting { margin-top: 4px; color: var(--bark); font-size: 0.9rem; font-weight: 500; }
 .door-row { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; }
 .door-row button {
   margin: 0;

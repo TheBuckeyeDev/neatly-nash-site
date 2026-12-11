@@ -7,6 +7,7 @@ import { spokenSpan } from "./when";
 import { planDay, type DayAction } from "./day";
 import { invoiceNumber } from "./invoice";
 import { deskPosts, revealPair, type DeskPost } from "./posts";
+import { daysSinceSent, staleWaitingCents } from "./estimate";
 import { formatMoney, SPACES } from "./pricing";
 import { latestThreads } from "./thread";
 import { RANGE_LABEL, isOpen, rangePrice, type Request } from "./capture";
@@ -65,6 +66,8 @@ export type HomeRecord = {
   /** Where the work stands and what comes next, both worded by jobFace. */
   status?: string;
   next?: string;
+  /** Days since the estimate went out, for coloring the row. */
+  ageDays?: number;
   /** The helper going, when it isn't her. */
   who?: string;
 };
@@ -90,6 +93,8 @@ export type HomeCommand = {
   later: number;
   /** Estimates out and invoices open: the ball is in the client's court. */
   waiting: HomeRecord[];
+  /** Dollars in quotes waiting more than three days. Empty when none. */
+  staleWaiting: string;
   book: HomeRecord[];
   calendar: { id: string; name: string; when: string; detail: string }[];
   inbox: { id: string; name: string; kind: "text" | "call"; line: string; reply: string; clientId: string }[];
@@ -383,16 +388,30 @@ export function commandCenter(
       };
     });
   const later = visits.filter((job) => (job.scheduledOn ?? "") > weekEnd).length;
-  const waiting: HomeRecord[] = jobs
-    .filter((job) => {
-      if (job.id === shownId || job.paidOn) return false;
-      const state = stateOf(job);
-      return state === "estimate_sent" || state === "accepted" || state === "done";
-    })
+  const waitingJobs = jobs.filter((job) => {
+    if (job.id === shownId || job.paidOn) return false;
+    const state = stateOf(job);
+    return state === "estimate_sent" || state === "accepted" || state === "done";
+  });
+  const stale = staleWaitingCents(jobs, today);
+  const staleWaiting = stale > 0 ? `${formatMoney(stale)} waiting over 3 days` : "";
+  const waiting: HomeRecord[] = waitingJobs
     .slice()
-    .sort((a, b) => (stateOf(a) === "done" ? 0 : 1) - (stateOf(b) === "done" ? 0 : 1))
+    .sort((a, b) => {
+      const doneA = stateOf(a) === "done" ? 1 : 0;
+      const doneB = stateOf(b) === "done" ? 1 : 0;
+      if (doneA !== doneB) return doneA - doneB;
+      const daysA = daysSinceSent(a.sentAt, today) ?? -1;
+      const daysB = daysSinceSent(b.sentAt, today) ?? -1;
+      return daysB - daysA;
+    })
     .map((job) => {
       const face = jobFace(job, today);
+      const ageDays = daysSinceSent(job.sentAt, today) ?? undefined;
+      const sentLine =
+        ageDays !== undefined && ageDays >= 0 && (stateOf(job) === "estimate_sent" || stateOf(job) === "accepted")
+          ? `${ageDays === 0 ? "Sent today" : ageDays === 1 ? "1 day out" : `${ageDays} days out`}`
+          : "";
       return stateOf(job) === "done"
         ? {
             id: job.id,
@@ -408,12 +427,13 @@ export function commandCenter(
         : {
             id: job.id,
             name: job.clientName,
-            line: [face.statusText, room(job)].filter(Boolean).join(" · "),
+            line: [sentLine || face.statusText, room(job)].filter(Boolean).join(" · "),
             money: formatMoney(workCents(job)),
             place: "estimate" as const,
             openId: job.id,
             status: face.statusText,
             next: face.nextAction,
+            ageDays,
           };
     });
   const named = new Set(jobs.map((job) => job.clientId).filter((id): id is string => Boolean(id)));
@@ -447,7 +467,7 @@ export function commandCenter(
     ...people,
   ];
 
-  return { next, drafts, due, fresh, week, later, waiting, book, calendar, inbox, history, invoices, financing, estimate, posts, social, review };
+  return { next, drafts, due, fresh, week, later, waiting, staleWaiting, book, calendar, inbox, history, invoices, financing, estimate, posts, social, review };
 }
 
 function capital(value: string): string {

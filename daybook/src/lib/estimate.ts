@@ -3,6 +3,7 @@
 
 import { isVisit, stateOf } from "./jobstate";
 import { spaceRanges } from "./capture";
+import { workCents } from "./money";
 import { MATERIALS, SPACES, formatMoney, priceQuote, type QuoteLine, type ServiceId, type Settings, type SpaceId } from "./pricing";
 
 /** The first brand kit. Client pages use it, never the app chrome. */
@@ -311,12 +312,13 @@ export function withNudges<T extends Pick<EstimateJob, "status" | "sentAt" | "nu
   return jobs.map((job) => ({ ...job, nudge: needsNudge(job, heard, today) }));
 }
 
-/** Short and warm, in her voice. */
-export function nudgeText(job: Pick<EstimateJob, "clientName" | "visit" | "serviceName">): string {
+/** Short and warm, in her voice, with the room and the price. */
+export function nudgeText(job: Pick<EstimateJob, "clientName" | "visit" | "serviceName" | "totalCents" | "laborCents" | "materialsCents" | "travelCents">): string {
   const first = job.clientName.trim().split(/\s+/)[0] || "there";
   const id = job.visit?.spaceIds[0];
   const what = id && job.visit?.service !== "whole-home" && job.visit?.service !== "move-in" ? WHERE[id].replace(/^the /, "") : job.serviceName.toLowerCase();
-  return `Hi ${first}, just checking in on the ${what} estimate. If one of those days works, half holds it. No rush.`;
+  const price = formatMoney(workCents(job));
+  return `Hi ${first}, just checking in on the ${what} estimate (${price}). If one of those days works, half holds it. No rush.`;
 }
 
 function titleOf(id: SpaceId): string {
@@ -328,6 +330,30 @@ function parseDay(iso: string): Date | null {
   const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) return null;
   return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+}
+
+/** Whole days since the estimate went out. */
+export function daysSinceSent(sentAt: string | null | undefined, today: string): number | null {
+  if (!sentAt) return null;
+  const sent = parseDay(sentAt.slice(0, 10));
+  const now = parseDay(today);
+  if (!sent || !now) return null;
+  return Math.floor((now.getTime() - sent.getTime()) / 86400000);
+}
+
+/** Quotes still out after three days, at the quoted work total. */
+export function staleWaitingCents(
+  jobs: readonly Pick<EstimateJob, "status" | "sentAt" | "totalCents" | "laborCents" | "materialsCents" | "travelCents" | "paidOn">[],
+  today: string,
+): number {
+  let cents = 0;
+  for (const job of jobs) {
+    if (job.paidOn || stateOf(job) !== "estimate_sent") continue;
+    const days = daysSinceSent(job.sentAt, today);
+    if (days === null || days < 3) continue;
+    cents += workCents(job);
+  }
+  return cents;
 }
 
 function listOf(items: string[], joiner = "and"): string {

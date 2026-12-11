@@ -145,7 +145,8 @@ test("Home is her day: Next, every visit this week, then what waits on clients, 
     const job = shelf.jobs.find((item) => item.id === row.id);
     assert.ok(job?.scheduledOn && job.scheduledOn >= "2026-12-07" && job.scheduledOn <= "2026-12-13");
   }
-  assert.equal(desk.waiting.some((row) => row.name === "Jordan Hale" && row.line.startsWith("Estimate out")), true);
+  assert.equal(desk.waiting.some((row) => row.name === "Jordan Hale" && /days out/.test(row.line)), true);
+  assert.match(desk.staleWaiting, /\$[\d,]+ waiting over 3 days/);
 });
 
 test("a Lead job from photos asks her to start the estimate", () => {
