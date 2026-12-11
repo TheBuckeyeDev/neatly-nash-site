@@ -4891,6 +4891,9 @@ function RatesPanel({
             onChange={(event) => setDraft({ ...draft, travelFeeCents: Math.round(Number(event.target.value || 0) * 100) })}
           />
         </label>
+        <p className="step-label" style={{ gridColumn: "1 / -1", marginBottom: 0 }}>
+          Booking and texts
+        </p>
         <label>
           Deposit to hold the day, %
           <input
