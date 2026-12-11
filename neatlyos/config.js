@@ -13,13 +13,13 @@ window.NEATLYOS = {
   currentAppUrl: "https://neatly-os.netlify.app",
   /* Public support address. Empty until you choose one.
      The app itself currently names hello@neatlynash.com inside the product. */
-  supportEmail: "",
+  supportEmail: "hello@neatlynash.com",
   /* Where the "tell me at launch" form should post. Empty means the
      form does not store the address anywhere. */
   notifyEndpoint: "",
   pricing: {
     name: "The book",
-    /* Leave blank to keep [PLACEHOLDER: pricing] on the page. */
+    /* Leave blank and the page says "Free today." */
     price: "",
     period: "",
     note: ""

@@ -16,7 +16,7 @@
         anyMissing = true;
         var soon = document.createElement("span");
         soon.className = "store store-soon";
-        soon.textContent = node.getAttribute("data-label") + ". Coming soon";
+        soon.textContent = node.getAttribute("data-label") + ", coming soon";
         node.replaceWith(soon);
         return;
       }
@@ -68,7 +68,7 @@
         status.textContent = "Your mail app should open with this address. Nothing is stored on this site.";
         return;
       }
-      status.textContent = "[PLACEHOLDER: launch list] This page does not store email addresses yet.";
+      status.textContent = "This page does not store email addresses yet.";
     });
   }
 
@@ -101,7 +101,7 @@
       var status = form.querySelector("[data-form-status]");
       var email = (cfg.supportEmail || "").trim();
       if (!email) {
-        status.textContent = "[PLACEHOLDER: delete account] There is no delete-account flow in the app, and no support address is set on this page.";
+        status.textContent = "There is no delete-account screen in the app, and no support address is set on this page.";
         return;
       }
       var who = (form.querySelector("input[name=email]") || {}).value || "";
