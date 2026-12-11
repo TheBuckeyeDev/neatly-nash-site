@@ -197,12 +197,17 @@ p { margin: 0 0 0.85rem; }
 .for-line { margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
 .flow {
   list-style: none;
-  padding: 0;
+  padding: 0 0 0.25rem;
   margin: 1.75rem 0 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
-  align-items: start;
+  display: flex;
+  gap: 0.85rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+}
+.flow li {
+  flex: 0 0 78%;
+  scroll-snap-align: start;
 }
 .flow .phone { width: 100%; }
 .flow figcaption {
@@ -325,7 +330,14 @@ textarea { min-height: 8rem; resize: vertical; }
 
 @media (min-width: 860px) {
   section { scroll-margin-top: 5.5rem; }
-  .flow { gap: 1.5rem; max-width: 56rem; }
+  .flow {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow: visible;
+    gap: 1.5rem;
+    max-width: 56rem;
+  }
+  .flow li { flex: none; }
   .flow .phone { width: min(100%, 240px); }
   .feature { grid-template-columns: 1fr 280px; }
   .feature:nth-of-type(even) .phone { order: -1; }
