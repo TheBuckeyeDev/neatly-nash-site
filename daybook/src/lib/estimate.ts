@@ -21,6 +21,16 @@ export const NEATLY_NASH_KIT = {
 export const GOOD_FOR_DAYS = 14;
 export const TERMS = `Half holds the day. Good for ${GOOD_FOR_DAYS} days.`;
 
+export function bookingTerms(settings: Pick<Settings, "depositPercent" | "cancelWindowHours" | "cancelKeepsDeposit">): string {
+  const percent = settings.depositPercent ?? 50;
+  const hours = settings.cancelWindowHours ?? 48;
+  const window =
+    settings.cancelKeepsDeposit === false
+      ? `Cancel at least ${hours} hours before the visit to move the day.`
+      : `Cancel at least ${hours} hours before the visit to move the day. Inside that window, the deposit stays.`;
+  return `${percent}% holds the day. Good for ${GOOD_FOR_DAYS} days. ${window}`;
+}
+
 /** Two days without a reply, then one nudge. There is never a second. */
 export const NUDGE_AFTER_DAYS = 2;
 
@@ -103,9 +113,10 @@ const ADD_ON: Record<SpaceId, SpaceId> = {
   lunch: "pantry",
 };
 
-/** Half holds the day, the same split Home already uses. */
-export function depositCents(totalCents: number): number {
-  return Math.max(0, Math.floor(totalCents / 2));
+/** The deposit from her settings, default half. */
+export function depositCents(totalCents: number, depositPercent = 50): number {
+  const pct = Math.min(100, Math.max(0, Math.round(depositPercent)));
+  return Math.max(0, Math.floor((totalCents * pct) / 100));
 }
 
 /** The tasks the saved quote actually carries, read from its lines. */
@@ -244,7 +255,7 @@ export function clientEstimate(args: {
 }): ClientEstimate {
   const { job, settings } = args;
   const tasks = tasksOnJob(job);
-  const deposit = depositCents(job.totalCents);
+  const deposit = depositCents(job.totalCents, args.settings.depositPercent);
   const materials = job.lines.find((line) => line.label === "Materials")?.detail ?? "";
   const breakdown = [
     ...(job.materialsCents > 0 ? [`+ about ${formatMoney(job.materialsCents)} supplies${materials ? `, ${materials}` : ""}`] : []),
@@ -266,7 +277,7 @@ export function clientEstimate(args: {
     total: formatMoney(job.laborCents),
     breakdown,
     addOn: args.offerAddOn === false ? null : addOnFor(job, settings),
-    terms: TERMS,
+    terms: bookingTerms(args.settings),
     goodThrough: goodThrough(job.sentAt ?? args.today),
     depositCents: deposit,
     deposit: formatMoney(deposit),

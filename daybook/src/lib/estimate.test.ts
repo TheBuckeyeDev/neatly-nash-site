@@ -114,7 +114,7 @@ test("the client estimate carries one number, one add-on, the terms, and the dep
   assert.equal(estimate.madeFor, "Made for Sam Reyes");
   assert.equal(estimate.total, "$1,350");
   assert.deepEqual(estimate.breakdown, ["+ about $90 supplies, at cost, no markup"]);
-  assert.equal(estimate.terms, "Half holds the day. Good for 14 days.");
+  assert.match(estimate.terms, /^50% holds the day\. Good for 14 days\./);
   assert.equal(estimate.deposit, "$720");
   assert.equal(estimate.goodThrough, "Dec 21");
   assert.equal(estimate.openDays.length, 2);

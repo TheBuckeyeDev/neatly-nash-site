@@ -1,4 +1,11 @@
 import { clientBusinessName } from "./handoff";
+
+export type PhotoRelease = "dont_post" | "post_no_names" | "post_tag";
+
+export function cleanPhotoRelease(value: unknown): PhotoRelease {
+  if (value === "post_no_names" || value === "post_tag") return value;
+  return "dont_post";
+}
 import { JOB_STATES, isJobState, stateName, type JobState } from "./jobstate";
 import { DEFAULT_HOURS_PER_DAY, DEFAULT_SETTINGS, MATERIALS, defaultMaterialCosts, type Settings } from "./pricing";
 
@@ -36,6 +43,12 @@ export function parseSettings(value: unknown): Settings | { error: string } {
   const materialCosts = parseMaterialCosts(body.materialCosts);
   if ("error" in materialCosts) return materialCosts;
 
+  const depositPercent = wholeOrDefault(body.depositPercent, 50);
+  if (depositPercent < 10 || depositPercent > 100) return { error: "The deposit should be between 10% and 100%." };
+
+  const cancelWindowHours = wholeOrDefault(body.cancelWindowHours, 48);
+  if (cancelWindowHours < 12 || cancelWindowHours > 168) return { error: "The cancel window should be between 12 hours and 7 days." };
+
   return {
     businessName,
     dayRateCents,
@@ -49,7 +62,15 @@ export function parseSettings(value: unknown): Settings | { error: string } {
     donationsSameDay: Boolean(body.donationsSameDay),
     measuredFactor: paceOrDefault(body.measuredFactor),
     hoursPerDay,
+    depositPercent,
+    cancelWindowHours,
+    cancelKeepsDeposit: body.cancelKeepsDeposit === false ? false : true,
   };
+}
+
+function wholeOrDefault(value: unknown, fallback: number): number {
+  if (value === undefined || value === null || value === "") return fallback;
+  return whole(value);
 }
 
 /** Missing means 8. Anything else has to be a real working day, in half hours. */
@@ -107,6 +128,9 @@ export function settingsFromRow(row: {
     donationsSameDay: row.donations_same_day,
     measuredFactor: 1,
     hoursPerDay: hoursOrDefault(row.hours_per_day) ?? DEFAULT_HOURS_PER_DAY,
+    depositPercent: DEFAULT_SETTINGS.depositPercent,
+    cancelWindowHours: DEFAULT_SETTINGS.cancelWindowHours,
+    cancelKeepsDeposit: DEFAULT_SETTINGS.cancelKeepsDeposit,
   };
 }
 

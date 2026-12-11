@@ -133,6 +133,12 @@ export type Settings = {
   measuredFactor: number;
   /** Hours in her working day. The hourly figure is the day rate over these hours; the price is still days × day rate. */
   hoursPerDay: number;
+  /** Percent of the total that holds the day. Default 50. */
+  depositPercent: number;
+  /** Hours before the visit she needs to cancel without losing the deposit. Default 48. */
+  cancelWindowHours: number;
+  /** When true, canceling inside the window keeps the deposit. */
+  cancelKeepsDeposit: boolean;
 };
 
 export const DEFAULT_HOURS_PER_DAY = 8;
@@ -150,6 +156,9 @@ export const DEFAULT_SETTINGS: Settings = {
   donationsSameDay: true,
   measuredFactor: 1,
   hoursPerDay: DEFAULT_HOURS_PER_DAY,
+  depositPercent: 50,
+  cancelWindowHours: 48,
+  cancelKeepsDeposit: true,
 };
 
 export type MaterialLine = {

@@ -103,7 +103,7 @@ export async function mintLink(owner: string, request: PayRequest): Promise<stri
     if (request.provider === "stripe") {
       const config = stripeConfig();
       if (!config) throw new ProviderError("Stripe isn't set up on this server.", false);
-      minted = await stripeMint(config, record.externalAccountId, request, idempotencyKey);
+      minted = await stripeMint(config, record.externalAccountId, request, idempotencyKey, fetch, owner);
     } else {
       const config = squareConfig();
       if (!config) throw new ProviderError("Square isn't set up on this server.", false);
