@@ -261,6 +261,7 @@ section + section { border-top: 1px solid var(--line); }
 .feature { padding: 1.6rem 0; border-top: 1px solid var(--line); }
 .feature:first-of-type { border-top: 0; padding-top: 0.4rem; }
 .outcome { font-size: 1.15rem; }
+.feature .detail { color: var(--muted); max-width: 38rem; }
 
 .price-list { padding: 0; margin: 1rem 0 0; list-style: none; }
 .price-list li { padding: 0.7rem 0; border-top: 1px solid var(--line); }
@@ -315,6 +316,7 @@ textarea { min-height: 8rem; resize: vertical; }
 .faq details p { margin: 0.7rem 0 0.2rem; max-width: 42rem; }
 .placeholder { color: var(--tan-ink); }
 
+.download-grid { display: grid; gap: 2rem; align-items: start; }
 .final { text-align: left; }
 .site-footer {
   border-top: 1px solid var(--line);
@@ -322,8 +324,16 @@ textarea { min-height: 8rem; resize: vertical; }
   color: var(--muted);
   font-size: 0.95rem;
 }
-.site-footer .wrap { display: flex; flex-wrap: wrap; gap: 0.7rem 1.3rem; }
+.site-footer .wrap { display: grid; gap: 1rem; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 0.55rem 1.2rem; }
 .site-footer a { color: var(--ink); }
+.hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
 
 .page-main { padding: var(--space) 0 3rem; max-width: 42rem; }
 .form-note { min-height: 1.4rem; }
@@ -341,6 +351,8 @@ textarea { min-height: 8rem; resize: vertical; }
   .flow .phone { width: min(100%, 240px); }
   .feature { grid-template-columns: 1fr 280px; }
   .feature:nth-of-type(even) .phone { order: -1; }
+  .download-grid { grid-template-columns: 1fr 1fr; gap: 2.5rem; }
+  .footer-grid { grid-template-columns: 1fr auto; align-items: end; }
   .split { grid-template-columns: 1fr 1fr; }
   .steps { grid-template-columns: 1fr 1fr; }
   .steps li:nth-child(odd) { padding-right: 1.5rem; }

@@ -63,25 +63,35 @@
     });
   }
 
+  function postForm(form, fields) {
+    var status = form.querySelector("[data-form-status]");
+    var bot = form.querySelector("input[name=bot-field]");
+    if (bot && bot.value) return;
+    var body = new URLSearchParams();
+    Object.keys(fields).forEach(function (key) {
+      body.set(key, fields[key]);
+    });
+    status.textContent = "Saving.";
+    fetch("/", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: body.toString()
+    }).then(function (res) {
+      if (!res.ok) throw new Error("bad");
+      form.reset();
+      status.textContent = form.getAttribute("data-success");
+    }).catch(function () {
+      status.textContent = "That did not save. Email hello@neatlynash.com.";
+    });
+  }
+
   function bindNotify() {
     var form = document.querySelector("[data-notify-form]");
     if (!form) return;
     form.addEventListener("submit", function (event) {
       event.preventDefault();
-      var status = form.querySelector("[data-form-status]");
       var address = (form.querySelector("input[type=email]") || {}).value || "";
-      var endpoint = (cfg.notifyEndpoint || "").trim();
-      var email = (cfg.supportEmail || "").trim();
-      if (endpoint) {
-        status.textContent = "This form is set to post to " + endpoint + ". That connection is not built on this page yet.";
-        return;
-      }
-      if (email && address) {
-        window.location.href = "mailto:" + email + "?subject=" + encodeURIComponent("Tell me when Neatly OS is in the App Store") + "&body=" + encodeURIComponent(address);
-        status.textContent = "Your mail app should open with this address. Nothing is stored on this site.";
-        return;
-      }
-      status.textContent = "This page does not store email addresses. Use the support address when you want a note at launch.";
+      postForm(form, { "form-name": "notify", email: address });
     });
   }
 
@@ -90,16 +100,9 @@
     if (!form) return;
     form.addEventListener("submit", function (event) {
       event.preventDefault();
-      var status = form.querySelector("[data-form-status]");
-      var email = (cfg.supportEmail || "").trim();
       var who = (form.querySelector("input[name=email]") || {}).value || "";
       var note = (form.querySelector("textarea[name=note]") || {}).value || "";
-      if (!email) {
-        status.textContent = "No support address is set. On iPhone, delete the app to remove what is stored on that phone. This site does not delete anything by itself.";
-        return;
-      }
-      window.location.href = "mailto:" + email + "?subject=" + encodeURIComponent("Delete my Neatly OS account") + "&body=" + encodeURIComponent(note + "\n\nAccount email: " + who);
-      status.textContent = "Your mail app should open. This site does not delete anything by itself.";
+      postForm(form, { "form-name": "delete", email: who, note: note });
     });
   }
 

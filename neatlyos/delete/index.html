@@ -23,16 +23,17 @@
       </nav>
       <div class="actions">
         <a class="login-link" href="/login/">Log in</a>
-        <a class="button button-primary" data-app-link href="https://neatly-os.netlify.app">Open the app</a>
+        <a class="button button-primary" data-app-link href="https://app.neatlyos.com">Open the app</a>
       </div>
     </div>
   </header>
   <main id="main" class="wrap page-main">
     <p class="eyebrow">Account</p>
     <h1>Delete my account</h1>
-    <p>Neatly OS keeps your clients and jobs on the phone. This site cannot delete that. On iPhone, delete the app to remove what is stored there.</p>
-    <p>If you shared a code, or connected a pay account, email <a data-support-email href="mailto:hello@neatlynash.com">hello@neatlynash.com</a> and ask for that copy or key to be removed. The form below opens your mail app. It does not delete anything by itself.</p>
-    <form class="stack" data-delete-form>
+    <p>What is on your phone is removed when you delete the app there. This form saves a request for a share code, a pay-link key, or an email you left on this site. It does not delete what is on your phone by itself.</p>
+    <form class="stack" name="delete" method="POST" action="/" data-netlify="true" netlify-honeypot="bot-field" data-delete-form data-success="Request saved. We'll reply at the address you gave. What is on your phone stays until you delete the app there.">
+      <input type="hidden" name="form-name" value="delete">
+      <p class="hp"><label>Leave this empty<input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
       <label>Email on the account
         <input type="email" name="email" autocomplete="email" required>
       </label>
