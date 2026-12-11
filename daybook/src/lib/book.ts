@@ -624,12 +624,25 @@ export function openBook(memory: Memory = bookMemory()) {
       if ("error" in moved) return moved;
       const intakeRange =
         record.intakeRange === undefined ? existing.intakeRange ?? null : cleanDraft(record.intakeRange);
+      let laborCents = existing.laborCents;
+      let totalCents = existing.totalCents;
+      if (record.laborCents !== undefined || record.totalCents !== undefined) {
+        const labor = record.laborCents !== undefined ? Number(record.laborCents) : existing.laborCents;
+        const total = record.totalCents !== undefined ? Number(record.totalCents) : existing.totalCents;
+        if (!Number.isInteger(labor) || labor < 0 || !Number.isInteger(total) || total < 0) {
+          return { error: "That amount didn't save." };
+        }
+        laborCents = labor;
+        totalCents = total;
+      }
       const job: SavedJob = {
         ...existing,
         clientName,
         phone,
         email,
         notes,
+        laborCents,
+        totalCents,
         status: moved.state,
         transitions: moved.transitions,
         assigneeId,

@@ -2,6 +2,7 @@
 
 import { spokenDate } from "./connections";
 import { byRank, isSettled, jobFace, ownJobs, personFace, stateOf, type JobAction } from "./jobstate";
+import { SPACES } from "./pricing";
 
 export type DayJob = {
   id: string;
@@ -18,6 +19,9 @@ export type DayJob = {
   paidOn?: string | null;
   depositOn?: string | null;
   sentAt?: string | null;
+  notes?: string;
+  startsAt?: string | null;
+  visit?: { spaceIds: readonly string[] };
   /** Set by withNudges: the estimate went out a while ago and nobody answered. */
   nudge?: boolean;
 };
@@ -110,4 +114,88 @@ function leadCard(lead: DayLead): DayCard {
 
 function hasWork(lead: DayLead, jobs: readonly DayJob[]): boolean {
   return ownJobs(lead, jobs).length > 0;
+}
+
+export type TodayStop = {
+  id: string;
+  clientName: string;
+  town: string;
+  mapsUrl: string;
+  driveMinutes: number;
+  from: string;
+  serviceName: string;
+  rooms: string[];
+  notes: string;
+  startsAt: string | null;
+  statusText: string;
+  nextAction: string;
+};
+
+/** Visits on this calendar day, earliest first. */
+export function todayStops(jobs: readonly DayJob[], today: string, baseTown = "Mount Juliet"): TodayStop[] {
+  const due = jobs
+    .filter((job) => {
+      const state = stateOf(job);
+      return job.scheduledOn === today && (state === "scheduled" || state === "in_progress");
+    })
+    .slice()
+    .sort((a, b) => `${a.startsAt ?? "99"}${a.clientName}`.localeCompare(`${b.startsAt ?? "99"}${b.clientName}`));
+  let previous = baseTown;
+  return due.map((job) => {
+    const face = jobFace(job, today);
+    const town = job.town.trim();
+    const stop: TodayStop = {
+      id: job.id,
+      clientName: job.clientName,
+      town,
+      mapsUrl: mapsUrl(town),
+      driveMinutes: driveMinutes(previous, town),
+      from: previous,
+      serviceName: job.serviceName,
+      rooms: (job.visit?.spaceIds ?? []).map(roomName),
+      notes: job.notes?.trim() ?? "",
+      startsAt: job.startsAt ?? null,
+      statusText: face.statusText,
+      nextAction: face.nextAction,
+    };
+    if (town) previous = town;
+    return stop;
+  });
+}
+
+export function nextVisitAfter(jobs: readonly DayJob[], today: string): { clientName: string; when: string } | null {
+  const next = jobs
+    .filter((job) => {
+      const state = stateOf(job);
+      return job.scheduledOn && job.scheduledOn > today && (state === "scheduled" || state === "in_progress");
+    })
+    .slice()
+    .sort((a, b) => `${a.scheduledOn}${a.startsAt ?? ""}`.localeCompare(`${b.scheduledOn}${b.startsAt ?? ""}`))[0];
+  if (!next?.scheduledOn) return null;
+  return { clientName: next.clientName, when: spokenDate(next.scheduledOn) };
+}
+
+export function nothingToday(next: { clientName: string; when: string } | null): string {
+  if (!next) return "Nothing on today.";
+  return `Nothing on today. Next visit is ${next.clientName} on ${next.when}.`;
+}
+
+export function driveMinutes(fromTown: string, toTown: string): number {
+  const from = normTown(fromTown);
+  const to = normTown(toTown);
+  if (from === "" || to === "") return 0;
+  if (from === to) return 12;
+  return 28;
+}
+
+export function mapsUrl(town: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${town.trim()} TN`)}`;
+}
+
+function roomName(id: string): string {
+  return SPACES.find((space) => space.id === id)?.name ?? id;
+}
+
+function normTown(town: string): string {
+  return town.toLowerCase().replace(/\./g, " ").replace(/\s+/g, " ").trim().replace(/^mt\b/, "mount");
 }

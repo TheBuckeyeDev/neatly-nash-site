@@ -81,6 +81,7 @@ test("Today, Clients, and Business use the same section break", () => {
   const today = between(screen, "function Today(", "function DayRow");
   assert.match(today, /className="today banded"/);
   ownBands(today, ["Also", "Price a room"]);
+  assert.match(today, /Finish visit/);
   const price = today.indexOf("Price a room", today.indexOf("Also"));
   const someone = today.indexOf("Someone new");
   assert.equal(today.lastIndexOf('className="band"', price), today.lastIndexOf('className="band"', someone));

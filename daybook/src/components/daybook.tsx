@@ -36,7 +36,8 @@ import {
   suppliesFromLines,
   type Connections,
 } from "../lib/connections";
-import { dayCard, planDay, type DayAction, type DayCard } from "../lib/day";
+import { dayCard, planDay, todayStops, type DayAction, type DayCard } from "../lib/day";
+import { VisitDayMode } from "./visit-day";
 import { lineFor, type HomeNext } from "../lib/home";
 import { clientFace, isBooked, isFinished, isQuote, isVisit, jobFace, movesFrom, stateName, stateOf, type Transition } from "../lib/jobstate";
 import { InvoiceScreen, MonthScreen, PostsScreen, ReviewsScreen, ThreadScreen } from "./desk";
@@ -167,6 +168,8 @@ type Job = {
   checklist?: SpaceCheck[];
   startedAt?: string | null;
   transitions?: Transition[];
+  photoRelease?: import("../lib/records").PhotoRelease;
+  photoReleaseAt?: string | null;
 };
 
 /** Every screen runs a job's next step through this one handler. */
@@ -1848,10 +1851,13 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
           onStep={runStep}
           clients={visibleClients}
           connections={connections}
+          baseTown={rates.serviceTowns[0] ?? "Mount Juliet"}
           onQuote={priceARoom}
           onSentence={(note) => void takeLead(note)}
           onRefresh={refreshBook}
           onResult={setBanner}
+          onRemember={remember}
+          onJobFinished={jobFinished}
           onReachPerson={(person, kind) => {
             if (kind === "call") callClient(person.id);
             else textClient(person.id, `Hi ${person.name.split(" ")[0]}, I can help with that. What day works?`);
@@ -1996,23 +2002,30 @@ function Today({
   onStep,
   clients,
   connections,
+  baseTown,
   onQuote,
   onSentence,
   onRefresh,
   onResult,
+  onRemember,
+  onJobFinished,
   onReachPerson,
 }: {
   jobs: Job[];
   onStep: RunStep;
   clients: Person[];
   connections: Connections;
+  baseTown: string;
   onQuote: (person?: Person) => void;
   onSentence: (note: string) => void;
   onRefresh: () => void;
   onResult: (message: string) => void;
+  onRemember: (kind: FeedKind, name: string, line: string, clientId?: string, jobId?: string) => void;
+  onJobFinished: (job: Job) => void;
   onReachPerson: (person: Person, kind: "text" | "call") => void;
 }) {
   const today = localToday();
+  const visitDay = todayStops(jobs, today, baseTown).length > 0;
   const [dates, setDates] = useState<Record<string, string>>({});
   const [line, setLine] = useState("");
   const [writing, setWriting] = useState(jobs.length === 0 && clients.length === 0);
@@ -2115,6 +2128,23 @@ function Today({
   return (
     <section className="today banded">
       <h2>Today</h2>
+      {visitDay ? (
+        <div className="band" aria-label="Job-day mode, Finish visit">
+          <VisitDayMode
+            today={today}
+            jobs={jobs}
+            baseTown={baseTown}
+            onRefresh={onRefresh}
+            onResult={onResult}
+            onRemember={onRemember}
+            onJobDone={(jobId) => {
+              const done = openBook().load().jobs.find((item) => item.id === jobId);
+              if (done) onJobFinished(done as Job);
+            }}
+          />
+        </div>
+      ) : null}
+      {visitDay ? null : (
       <div className="band">
         {jobs.flatMap((job) =>
           (job.checklist ?? []).flatMap((row) =>
@@ -2131,12 +2161,14 @@ function Today({
         {plan.owedCents > 0 && plan.next?.action !== "pay" ? <p className="say say-next">{bookTotals(jobs).line}.</p> : null}
         {plan.next ? row(plan.next, true) : null}
       </div>
-      {plan.waiting.length > 0 ? (
+      )}
+      {!visitDay && plan.waiting.length > 0 ? (
         <div className="band">
           <h3 className="today-wait">Also</h3>
           <div className="band-rows">{plan.waiting.map((card) => row(card, false))}</div>
         </div>
       ) : null}
+      {!visitDay ? (
       <div className="band">
       {writing ? (
         <form
@@ -2165,6 +2197,7 @@ function Today({
         Price a room
       </button>
       </div>
+      ) : null}
     </section>
   );
 }
