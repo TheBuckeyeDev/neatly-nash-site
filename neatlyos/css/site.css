@@ -36,7 +36,8 @@
 
 :root {
   --paper: #FBF7EE;
-  --card: #fdfaf5;
+  /* Same cream as the page, so caption text and the frame around a shot share one fill. */
+  --card: #FBF7EE;
   --ink: #3a2a18;
   --muted: #6b6053;
   --line: #e7d9c3;
