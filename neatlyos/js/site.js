@@ -128,6 +128,147 @@
     });
   }
 
+  function bindReveal() {
+    if (!document.documentElement.classList.contains("motion")) return;
+    var nodes = document.querySelectorAll("[data-reveal]");
+    if (!nodes.length) return;
+    if (!("IntersectionObserver" in window)) {
+      nodes.forEach(function (node) { node.classList.add("is-in"); });
+      return;
+    }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-in");
+        io.unobserve(entry.target);
+      });
+    }, { threshold: 0, rootMargin: "0px 0px -32px 0px" });
+    nodes.forEach(function (node) { io.observe(node); });
+  }
+
+  function mountLottie(slot, src) {
+    var box = document.createElement("div");
+    box.className = "motion-lottie";
+    function run(lottie) {
+      slot.appendChild(box);
+      slot.classList.add("is-ready");
+      slot.removeAttribute("aria-hidden");
+      lottie.loadAnimation({
+        container: box,
+        renderer: "svg",
+        loop: true,
+        autoplay: true,
+        path: src
+      });
+    }
+    if (window.lottie) {
+      run(window.lottie);
+      return;
+    }
+    var script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/lottie-web@5.12.2/build/player/lottie_light.min.js";
+    script.onload = function () {
+      if (window.lottie) run(window.lottie);
+    };
+    script.onerror = function () {
+      slot.classList.remove("is-ready");
+    };
+    document.head.appendChild(script);
+  }
+
+  function bindMotion() {
+    var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function srcOf(slot) {
+      return (slot.getAttribute("data-src") || "").trim();
+    }
+    function mount(slot) {
+      if (slot.dataset.mounted) return;
+      var src = srcOf(slot);
+      if (!src) return;
+      slot.dataset.mounted = "1";
+      var poster = (slot.getAttribute("data-poster") || "").trim();
+      var alt = slot.getAttribute("data-alt") || "";
+      if (reduce) {
+        if (!poster) return;
+        var still = document.createElement("img");
+        still.className = "motion-poster";
+        still.alt = alt;
+        still.src = poster;
+        slot.appendChild(still);
+        slot.classList.add("is-ready");
+        slot.removeAttribute("aria-hidden");
+        return;
+      }
+      var path = src.split("?")[0].toLowerCase();
+      if (path.endsWith(".json") || path.endsWith(".lottie")) {
+        mountLottie(slot, src);
+        return;
+      }
+      var video = document.createElement("video");
+      video.muted = true;
+      video.defaultMuted = true;
+      video.loop = true;
+      video.playsInline = true;
+      video.setAttribute("muted", "");
+      video.setAttribute("playsinline", "");
+      video.preload = slot.hasAttribute("data-eager") ? "auto" : "none";
+      if (poster) video.poster = poster;
+      if (alt) video.setAttribute("aria-label", alt);
+      var source = document.createElement("source");
+      source.src = src;
+      video.appendChild(source);
+      slot.appendChild(video);
+      slot.classList.add("is-ready");
+      slot.removeAttribute("aria-hidden");
+      var play = function () {
+        var pending = video.play();
+        if (pending && pending.catch) pending.catch(function () {});
+      };
+      if (slot.hasAttribute("data-eager")) {
+        play();
+        return;
+      }
+      if (!("IntersectionObserver" in window)) {
+        play();
+        return;
+      }
+      var playIo = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) play();
+          else video.pause();
+        });
+      }, { rootMargin: "160px" });
+      playIo.observe(slot);
+    }
+    function arm(slot) {
+      if (!srcOf(slot) || slot.dataset.mounted) return;
+      var host = slot.closest("section") || slot;
+      if (slot.hasAttribute("data-eager") || !("IntersectionObserver" in window)) {
+        mount(slot);
+        return;
+      }
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          mount(slot);
+          io.unobserve(host);
+        });
+      }, { rootMargin: "200px" });
+      io.observe(host);
+    }
+    var slots = document.querySelectorAll(".motion-slot");
+    slots.forEach(arm);
+    if (!("MutationObserver" in window)) return;
+    var mo = new MutationObserver(function (records) {
+      records.forEach(function (record) {
+        if (record.attributeName === "data-src") arm(record.target);
+      });
+    });
+    slots.forEach(function (slot) {
+      mo.observe(slot, { attributes: true, attributeFilter: ["data-src"] });
+    });
+  }
+
   function bindDelete() {
     var form = document.querySelector("[data-delete-form]");
     if (!form) return;
@@ -140,6 +281,8 @@
   }
 
   ready(function () {
+    bindReveal();
+    bindMotion();
     fillStores();
     fillPrice();
     fillEmail();
