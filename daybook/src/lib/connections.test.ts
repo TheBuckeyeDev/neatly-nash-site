@@ -4,6 +4,7 @@ import {
   BIN_AMAZON,
   BIN_STORE,
   booksCsv,
+  quickBooksCsv,
   booksMailto,
   businessLink,
   calendarHome,
@@ -144,6 +145,13 @@ test("the books file names the money, and a formula in a name stays text", () =>
   const mail = booksMailto(connected, handoff);
   assert.match(mail ?? "", /^mailto:books%40example.com\?/);
   assert.equal(booksMailto({ ...connected, bookkeeperEmail: "" }, handoff), null);
+  const quick = quickBooksCsv([
+    { ...job("Maya", "done", 60000, "2026-12-13"), paidOn: "2026-12-13", town: "Franklin" },
+    job("Sam", "quoted", 40000, "2026-12-01"),
+  ]);
+  assert.match(quick, /Date,Description,Amount/);
+  assert.match(quick, /600\.00/);
+  assert.equal(quick.includes("Sam"), false);
 });
 
 test("HoneyBook opens at home, and a pasted address has to be theirs", () => {

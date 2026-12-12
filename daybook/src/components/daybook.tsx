@@ -22,6 +22,7 @@ import {
   CLIENT_TOOLS,
   PAY_TOOLS,
   booksCsv,
+  quickBooksCsv,
   booksMailto,
   calendarHome,
   callUrl,
@@ -36,7 +37,7 @@ import {
   suppliesFromLines,
   type Connections,
 } from "../lib/connections";
-import { dayCard, planDay, todayStops, type DayAction, type DayCard } from "../lib/day";
+import { dayCard, planDay, reviewIsDue, todayStops, type DayAction, type DayCard } from "../lib/day";
 import { VisitDayMode } from "./visit-day";
 import { lineFor, type HomeNext } from "../lib/home";
 import { clientFace, inThisWeek, isBooked, isFinished, isQuote, isVisit, jobFace, movesFrom, stateName, stateOf, type Transition } from "../lib/jobstate";
@@ -66,6 +67,10 @@ import type { ProductRun } from "../lib/run";
 import { DEMO_SAM } from "../lib/sample";
 import { bookings, pipeline, type PipelineStage } from "../lib/pipeline";
 import { deskPosts, revealPair } from "../lib/posts";
+import { readQuoteToken } from "../lib/quote-link";
+import { nextOn, type Repeat } from "../lib/repeat";
+import { clientTimeline } from "../lib/timeline";
+import { ClientQuoteView } from "./client-quote";
 import { Answer, HomeScreen } from "./home";
 import { LegalLinks, LegalScreen } from "./legal";
 import { TuneUpCard } from "./tuneup";
@@ -172,6 +177,8 @@ type Job = {
   photoRelease?: import("../lib/records").PhotoRelease;
   photoReleaseAt?: string | null;
   invoiceNo?: number | null;
+  helperName?: string;
+  repeat?: Repeat | null;
 };
 
 /** Every screen runs a job's next step through this one handler. */
@@ -300,6 +307,7 @@ function DaybookScreens({
   const [stalled, setStalled] = useState(false);
   const [ribbonHidden, setRibbonHidden] = useState(false);
   const [ready, setReady] = useState(false);
+  const [clientQuote, setClientQuote] = useState<import("../lib/quote-link").ClientQuote | null>(null);
   const [posted, setPosted] = useState<string[]>([]);
   const [calling, setCalling] = useState<string | null>(null);
   const [callNote, setCallNote] = useState("");
@@ -402,6 +410,10 @@ function DaybookScreens({
     }
     return () => window.clearTimeout(timer);
   }, [startOnToday]);
+
+  useEffect(() => {
+    setClientQuote(readQuoteToken(window.location.hash));
+  }, []);
 
   useEffect(() => {
     let sentNew = false;
@@ -1447,6 +1459,14 @@ function DaybookScreens({
   const board = workflow(jobs, crew);
   const who = crew.find((member) => member.id === signedIn);
 
+  if (clientQuote) {
+    return (
+      <main className="app gate">
+        <ClientQuoteView quote={clientQuote} />
+      </main>
+    );
+  }
+
   if (legal) {
     return (
       <main className="app gate">
@@ -1812,13 +1832,32 @@ function DaybookScreens({
           }}
           onAssign={passJob}
           onUndo={undoPass}
-          onAdd={async (name, phone) => {
+          onAdd={async (name, phone, login) => {
             const digits = phone.replace(/\D/g, "");
             if (digits.length < 10 || digits.length > 15) return "Enter a real cell number.";
-            const added = openBook().addHelper({ name, phone });
+            if (login) {
+              const problem = usernameProblem(login.username) ?? passwordProblem(login.password);
+              if (problem) return problem;
+            }
+            const sealed = login ? await sealPassword(login.password) : null;
+            const added = openBook().addHelper({
+              name,
+              phone,
+              ...(sealed ? { username: login?.username, ...sealed } : {}),
+            });
             if ("error" in added) return added.error;
             refreshBook();
             setBanner(`${added.member.name} is on the crew.`);
+            return null;
+          }}
+          onSetLogin={async (memberId, username, password) => {
+            const problem = usernameProblem(username) ?? passwordProblem(password);
+            if (problem) return problem;
+            const sealed = await sealPassword(password);
+            const saved = openBook().setHelperLogin(memberId, { username, ...sealed });
+            if ("error" in saved) return saved.error;
+            refreshBook();
+            setBanner(`${saved.member.name} can log in. Prices stay with you.`);
             return null;
           }}
           onCopy={(line) => void copyLine(line)}
@@ -1852,6 +1891,7 @@ function DaybookScreens({
               const day = jobs.find((job) => job.scheduledOn)?.scheduledOn;
               return day ? spokenDate(day) : "";
             })(),
+            reviewName: feed.find((item) => item.kind === "review")?.name ?? "",
             reviewLine: feed.find((item) => item.kind === "review")?.line ?? "",
             offerAmount: (() => {
               const quoted = jobs.find((job) => isQuote(job));
@@ -2112,6 +2152,158 @@ function DaybookScreens({
   );
 }
 
+function RepeatVisit({
+  job,
+  onRefresh,
+  onResult,
+}: {
+  job: Job;
+  onRefresh: () => void;
+  onResult: (message: string) => void;
+}) {
+  const [day, setDay] = useState(job.scheduledOn ?? "");
+  function save(patch: { repeat?: Repeat | null; scheduledOn?: string }, done: string) {
+    const saved = openBook().updateJob(job.id, patch);
+    if (!saved || "error" in saved) onResult(!saved ? "That job isn't in the book." : saved.error);
+    else {
+      onRefresh();
+      onResult(done);
+    }
+  }
+  return (
+    <div className="day-act">
+      <label>
+        Repeats
+        <select
+          className="paper-field"
+          aria-label={`Repeat for ${job.clientName}`}
+          value={job.repeat ?? ""}
+          onChange={(event) => {
+            const repeat = event.target.value === "weekly" || event.target.value === "biweekly" || event.target.value === "monthly" ? event.target.value : null;
+            save({ repeat }, repeat ? `${job.clientName.split(" ")[0]} repeats.` : "This visit does not repeat.");
+          }}
+        >
+          <option value="">Does not repeat</option>
+          <option value="weekly">Every week</option>
+          <option value="biweekly">Every other week</option>
+          <option value="monthly">Every month</option>
+        </select>
+      </label>
+      {job.repeat && job.scheduledOn ? (
+        <>
+          <label>
+            Move the date
+            <input className="paper-field" type="date" value={day} aria-label={`New date for ${job.clientName}`} onChange={(event) => setDay(event.target.value)} />
+          </label>
+          <button
+            className="secondary"
+            type="button"
+            onClick={() => save({ scheduledOn: day }, "Date moved. The repeat stays.")}
+          >
+            Move this visit
+          </button>
+          <button
+            className="text-btn"
+            type="button"
+            onClick={() => {
+              const next = nextOn(job.scheduledOn ?? "", job.repeat ?? "weekly");
+              if (!next) return;
+              save({ scheduledOn: next }, `Skipped. Next is ${spokenDate(next)}.`);
+            }}
+          >
+            Skip this one
+          </button>
+        </>
+      ) : null}
+      <button
+        className="text-btn"
+        type="button"
+        onClick={() => {
+          const line = clientTimeline(job.clientName, job.checklist);
+          void navigator.clipboard.writeText(line).then(
+            () => onResult("Timeline copied. Photos stay on this phone."),
+            () => onResult(line),
+          );
+        }}
+      >
+        Copy the timeline
+      </button>
+    </div>
+  );
+}
+
+function TodayGlance({
+  jobs,
+  today,
+  onStep,
+}: {
+  jobs: Job[];
+  today: string;
+  onStep: RunStep;
+}) {
+  const booked = todayStops(jobs, today);
+  const unpaid = jobs.filter((job) => stateOf(job) === "done" && !job.paidOn);
+  const replies = jobs.filter((job) => job.nudge);
+  const reviews = jobs.filter((job) => reviewIsDue(job, today));
+  return (
+    <div className="band" aria-label="Today at a glance">
+      <h3>Booked today</h3>
+      {booked.length === 0 ? (
+        <p className="note-line">Nothing booked today.</p>
+      ) : (
+        booked.map((stop) => {
+          const job = jobs.find((item) => item.id === stop.id);
+          const who = job?.helperName?.trim() || "You";
+          return (
+            <p key={stop.id}>
+              {stop.clientName}. {who} is going.
+            </p>
+          );
+        })
+      )}
+      <h3>Unpaid</h3>
+      {unpaid.length === 0 ? (
+        <p className="note-line">Nothing unpaid.</p>
+      ) : (
+        unpaid.map((job) => (
+          <p key={job.id}>
+            {job.clientName}. {formatMoney(owedCents(job))}{" "}
+            <button className="text-btn" type="button" onClick={() => onStep(job, "pay")}>
+              Mark paid
+            </button>
+          </p>
+        ))
+      )}
+      <h3>Needs a reply</h3>
+      {replies.length === 0 ? (
+        <p className="note-line">Nobody is waiting on a reply.</p>
+      ) : (
+        replies.map((job) => (
+          <p key={job.id}>
+            {job.clientName}{" "}
+            <button className="text-btn" type="button" onClick={() => onStep(job, "nudge")}>
+              Nudge
+            </button>
+          </p>
+        ))
+      )}
+      <h3>Ask for a review</h3>
+      {reviews.length === 0 ? (
+        <p className="note-line">No review is due. A request shows the day after a job is marked paid.</p>
+      ) : (
+        reviews.map((job) => (
+          <p key={job.id}>
+            {job.clientName}{" "}
+            <button className="text-btn" type="button" onClick={() => onStep(job, "review")}>
+              Ask
+            </button>
+          </p>
+        ))
+      )}
+    </div>
+  );
+}
+
 function Today({
   jobs,
   onStep,
@@ -2235,6 +2427,8 @@ function Today({
         onDate={(value) => setDates((current) => ({ ...current, [card.id]: value }))}
         onAct={act}
         onPhone={savePhone}
+        onRefresh={onRefresh}
+        onResult={onResult}
         lead={featured}
       />
     );
@@ -2243,6 +2437,7 @@ function Today({
   return (
     <section className="today banded">
       <h2>Today</h2>
+      <TodayGlance jobs={jobs} today={today} onStep={onStep} />
       {visitDay ? (
         <div className="band" aria-label="Job-day mode, Finish visit">
           <VisitDayMode
@@ -2350,6 +2545,8 @@ function DayRow({
   onDate,
   onAct,
   onPhone,
+  onRefresh,
+  onResult,
   lead = false,
 }: {
   card: DayCard;
@@ -2359,6 +2556,8 @@ function DayRow({
   onDate: (value: string) => void;
   onAct: (job: Job, action: DayAction, day?: string, photoRelease?: import("../lib/records").PhotoRelease) => void;
   onPhone: (job: Job, phone: string) => void;
+  onRefresh: () => void;
+  onResult: (message: string) => void;
   lead?: boolean;
 }) {
   const [phone, setPhone] = useState("");
@@ -2384,6 +2583,7 @@ function DayRow({
         <strong className="money">{formatMoney(card.action === "pay" ? owedCents(job) : workCents(job))}</strong>
         {job.depositOn && !job.paidOn ? <small>deposit {formatMoney(job.totalCents - owedCents(job))} in</small> : extrasLine(job) ? <small>{extrasLine(job)}</small> : null}
       </span>
+      {job.scheduledOn ? <RepeatVisit job={job} onRefresh={onRefresh} onResult={onResult} /> : null}
       {card.action === "calendar" && calendarHref ? (
         <div className="day-act one">
           <a className="primary" href={calendarHref} target="_blank" rel="noopener noreferrer" onClick={() => onAct(job, "calendar")}>
@@ -3254,14 +3454,12 @@ function QuotePanel({
         offer = scopeFromSight(seen).offer;
         return sightFill(seen);
       };
-      if (shots.length > 0 && !modelOn) {
+      if (shots.length > 0) {
         fill = await fromThePicture();
       } else {
         try {
           const result = await sendJson<{ fill: NoteFill; source: "note" | "model" }>("/api/read", {
             note: trimmed,
-            photos: shots,
-            fromVideo,
             towns,
           });
           fill = result.fill;
@@ -3945,6 +4143,8 @@ function Clients({
             onDate={setWhen}
             onAct={act}
             onPhone={savePhone}
+            onRefresh={onRefresh}
+            onResult={onResult}
             lead
           />
         ) : (
@@ -4819,6 +5019,18 @@ function ConnectionsPanel({
     setMessage("Saved. A job can open those tools with the price filled in.");
   }
 
+  function downloadQuickBooks() {
+    const blob = new Blob([quickBooksCsv(jobs)], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "neatly-os-quickbooks.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+    setMessage("");
+    setBooksNote("Downloaded. Paid jobs only, as Date, Description, and Amount. This is not a live QuickBooks sign-in.");
+  }
+
   function downloadBooks() {
     const blob = new Blob([booksCsv(jobs)], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
@@ -4957,6 +5169,9 @@ function ConnectionsPanel({
         <div className="row-actions">
           <button className="secondary" type="button" onClick={downloadBooks}>
             Download the books file
+          </button>
+          <button className="secondary" type="button" onClick={downloadQuickBooks}>
+            Download for QuickBooks
           </button>
         </div>
         {booksNote ? <p className="note">{booksNote}</p> : null}

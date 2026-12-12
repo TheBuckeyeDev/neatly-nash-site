@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { planDay, todayStops, nothingToday, nextVisitAfter, type DayJob } from "./day.ts";
+import { planDay, reviewIsDue, todayStops, nothingToday, nextVisitAfter, type DayJob } from "./day.ts";
 
 const today = "2026-12-06";
 
@@ -121,4 +121,12 @@ test("once the visit is on the calendar, the next step is a text", () => {
     today,
   );
   assert.equal(plan.next?.action, "text");
+});
+
+test("a review ask waits until the day after the job is marked paid", () => {
+  const paid = job({ id: "paid", clientName: "Maya", status: "done", paidOn: "2026-12-06" });
+  assert.equal(reviewIsDue(paid, "2026-12-06"), false);
+  assert.equal(reviewIsDue(paid, "2026-12-07"), true);
+  assert.equal(reviewIsDue({ ...paid, status: "review_asked" }, "2026-12-07"), false);
+  assert.equal(reviewIsDue(job({ id: "open", clientName: "Maya", status: "done" }), "2026-12-07"), false);
 });

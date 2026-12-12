@@ -254,6 +254,17 @@ export function booksCsv(jobs: readonly DeskJob[]): string {
   return [header.join(","), ...rows.map((row) => row.join(","))].join("\r\n") + "\r\n";
 }
 
+/** Paid jobs only, in the columns a bookkeeper can import. Not a live QuickBooks sign-in. */
+export function quickBooksCsv(jobs: readonly DeskJob[]): string {
+  const header = ["Date", "Description", "Amount"];
+  const rows = jobs
+    .filter((job) => Boolean(job.paidOn))
+    .map((job) =>
+      [job.paidOn ?? "", `${job.serviceName} ${job.town}`.trim(), dollars(job.totalCents)].map(csvCell),
+    );
+  return [header.join(","), ...rows.map((row) => row.join(","))].join("\r\n") + "\r\n";
+}
+
 export function clientHome(connections: Connections): string {
   return connections.clientUrl || CLIENT_HOME[connections.clientTool];
 }

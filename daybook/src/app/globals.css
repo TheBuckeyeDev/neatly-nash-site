@@ -1072,11 +1072,15 @@ body:has(.app.gate)::before { background: var(--melon); }
   color: var(--bark);
   background: transparent;
 }
+.paper-field,
 .gate-screen input {
   min-height: 48px;
   background: var(--paper);
   color: var(--ink);
 }
+.paper-field:-webkit-autofill,
+.paper-field:-webkit-autofill:hover,
+.paper-field:-webkit-autofill:focus,
 .gate-screen input:-webkit-autofill,
 .gate-screen input:-webkit-autofill:hover,
 .gate-screen input:-webkit-autofill:focus {

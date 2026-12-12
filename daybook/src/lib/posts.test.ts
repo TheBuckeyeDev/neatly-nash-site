@@ -17,6 +17,9 @@ test("marketing is three posts from the book", () => {
   assert.match(posts[1]?.body ?? "", /pantry finally makes sense/);
   assert.equal(posts[2]?.body, "A Nashville closet is open at $1,050. Half holds the day.");
   assert.doesNotMatch(posts.map((post) => post.body).join("\n"), /Avery|Jordan/);
+  const named = deskPosts({ reviewName: "Avery Quinn", reviewLine: "Avery Quinn said the pantry finally makes sense." });
+  assert.doesNotMatch(named[1]?.body ?? "", /Avery Quinn/);
+  assert.match(named[1]?.body ?? "", /pantry finally makes sense/);
   assert.equal(new Set(posts.map((post) => post.body)).size, 3);
 });
 

@@ -229,6 +229,15 @@ export function rangeLine(draft: Pick<DraftRange, "lowCents" | "highCents">): st
   return `${formatMoney(draft.lowCents)} to ${formatMoney(draft.highCents)}`;
 }
 
+/** The organizer's numbers replace the draft. The room and the rate stay. */
+export function editedRange(draft: DraftRange, lowCents: number, highCents: number): DraftRange | { error: string } {
+  if (!Number.isInteger(lowCents) || !Number.isInteger(highCents) || lowCents < 0 || highCents < 0 || lowCents > MAX_CENTS || highCents > MAX_CENTS) {
+    return { error: "Use a dollar amount." };
+  }
+  if (lowCents > highCents) return { error: "The low end has to be the smaller number." };
+  return { ...draft, lowCents, highCents };
+}
+
 /** The range with supplies and travel beside it, the way every price is written: "$600 to $900 + about $90 supplies". */
 export function rangePrice(draft: Pick<DraftRange, "lowCents" | "highCents" | "materialsCents" | "travelCents">): string {
   return [
