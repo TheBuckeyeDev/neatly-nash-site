@@ -3,18 +3,28 @@
 import { useCallback, useEffect, useState } from "react";
 import { cleanToolStatus, emptyToolStatus, toolsIn, type OrganizerTool, type ToolStatus } from "../lib/tools";
 
-export function useToolStatus(): { phase: "loading" | "ready" | "error"; status: ToolStatus; refresh: () => void } {
-  const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
+export function useToolStatus(enabled = true): { phase: "loading" | "ready" | "error"; status: ToolStatus; refresh: () => void } {
+  const [phase, setPhase] = useState<"loading" | "ready" | "error">(enabled ? "loading" : "ready");
   const [status, setStatus] = useState<ToolStatus>(emptyToolStatus());
   const refresh = useCallback(() => {
+    if (!enabled) {
+      setStatus(emptyToolStatus());
+      setPhase("ready");
+      return;
+    }
     void fetch("/api/tools", { headers: { accept: "application/json" } })
-      .then((response) => (response.ok ? response.json() : Promise.reject(new Error("check"))))
-      .then((body: unknown) => {
-        setStatus(cleanToolStatus(body));
+      .then(async (response) => {
+        if (response.status === 401) {
+          setStatus(emptyToolStatus());
+          setPhase("ready");
+          return;
+        }
+        if (!response.ok) throw new Error("check");
+        setStatus(cleanToolStatus(await response.json()));
         setPhase("ready");
       })
       .catch(() => setPhase("error"));
-  }, []);
+  }, [enabled]);
   useEffect(refresh, [refresh]);
   return { phase, status, refresh };
 }

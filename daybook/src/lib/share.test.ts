@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { makeShareCode, mergeShelfJson, shelfCore, validShareCode } from "./share.ts";
+import { joinShareError, makeShareCode, mergeShelfJson, shelfCore, validShareCode } from "./share.ts";
+
+test("a visitor sees a sign-in sentence, a missing code, or a failed book", () => {
+  assert.equal(joinShareError(401, "unauthorized"), "Sign in before opening a shared copy.");
+  assert.equal(joinShareError(403, "Sign in to use Neatly OS."), "Sign in to use Neatly OS.");
+  assert.equal(joinShareError(404, "No shared copy uses that code."), "No shared copy uses that code.");
+  assert.equal(joinShareError(404), "No shared copy uses that code.");
+  assert.equal(joinShareError(429, "Too many tries. Wait, then try again."), "Too many tries. Wait, then try again.");
+  assert.equal(joinShareError(500, "nope"), "The book server failed. Try again.");
+  assert.equal(joinShareError(503), "The book server failed. Try again.");
+});
 
 test("a share code is eight letters she can read aloud", () => {
   const code = makeShareCode([0, 1, 2, 3, 4, 5, 6, 7]);
