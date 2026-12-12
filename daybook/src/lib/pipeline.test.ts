@@ -5,7 +5,7 @@ import { demoShelf } from "./sample.ts";
 
 test("the book is a pipeline, not five cards", () => {
   const shelf = demoShelf("2026-12-07");
-  const board = pipeline(shelf.clients, shelf.jobs);
+  const board = pipeline(shelf.clients, shelf.jobs, "2026-12-07");
   assert.ok(board.count > 5);
   assert.ok((board.stages.find((stage) => stage.id === "lead")?.count ?? 0) >= 2);
   assert.equal(board.stages.find((stage) => stage.id === "quoted")?.people.some((person) => person.name === "Jordan Hale"), true);

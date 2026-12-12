@@ -7,6 +7,10 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # Set these in the Netlify UI (not here): DATABASE_URL for the book Postgres,
+  # CURSOR_APP_ID (and optionally CURSOR_APP_IDENTITY_ISSUER) so verified
+  # identity tokens admit a real person. Without CURSOR_APP_ID, unsigned
+  # requests stay 401 and token verification returns app_id_unset.
 
 # The app is a Next.js server, not a folder of HTML files.
 # Without this, Netlify uploads .next as a static site and every page 404s.

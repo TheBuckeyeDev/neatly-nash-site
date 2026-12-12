@@ -23,8 +23,9 @@ SITE_URL = "https://www.neatlynash.com"
 SITE_NAME = "Neatly Nash"
 TAGLINE = "Less to manage. More to love."
 FOUNDER = "Krista Halliwell"
-PHONE_DISPLAY = "(615) 555-0148"
-PHONE_TEL = "+16155550148"
+# No live business line yet. Footer and form copy use email only until one exists.
+PHONE_DISPLAY = ""
+PHONE_TEL = ""
 EMAIL = "hello@neatlynash.com"
 OPENING_YEAR = "2027"
 BUSINESS_ID = f"{SITE_URL}/#business"
@@ -350,25 +351,26 @@ def founder_node():
 
 def business_ref():
     """Compact LocalBusiness node for `provider`/`publisher`, sharing the full node's @id."""
-    return {
+    node = {
         "@type": "LocalBusiness",
         "@id": BUSINESS_ID,
         "name": SITE_NAME,
         "url": f"{SITE_URL}/",
-        "telephone": PHONE_TEL,
         "address": ADDRESS,
         "logo": f"{SITE_URL}/images/neatly-nash-monogram-1024.png",
     }
+    if PHONE_TEL:
+        node["telephone"] = PHONE_TEL
+    return node
 
 
 def local_business_schema():
-    # NOTE: phone/email are the placeholders flagged in the handoff README as
-    # not-yet-real. Street address and opening hours are intentionally
-    # omitted rather than invented — both are still blocked on the client.
-    # schema.org has no "openingDate", so the 2027 opening is foundingDate.
-    # `url` is deliberately the same on every page (the homepage) since this
-    # schema describes one business entity (@id).
-    return {
+    # NOTE: phone is omitted until a real business line exists. Street address
+    # and opening hours are intentionally omitted rather than invented — both
+    # are still blocked on the client. schema.org has no "openingDate", so the
+    # 2027 opening is foundingDate. `url` is deliberately the same on every
+    # page (the homepage) since this schema describes one business entity (@id).
+    node = {
         "@context": "https://schema.org",
         "@type": "LocalBusiness",
         "@id": BUSINESS_ID,
@@ -378,7 +380,6 @@ def local_business_schema():
         "image": f"{SITE_URL}/images/og-image.jpg",
         "logo": f"{SITE_URL}/images/neatly-nash-monogram-1024.png",
         "url": f"{SITE_URL}/",
-        "telephone": PHONE_TEL,
         "email": EMAIL,
         "address": ADDRESS,
         "geo": GEO,
@@ -387,9 +388,16 @@ def local_business_schema():
         "areaServed": [city(t) for t in SERVICE_AREA_TOWNS],
         "knowsAbout": ["Home organizing", "Pantry organization", "Closet organization",
                        "Playroom organization", "Mudroom and drop zone organization", "Move-in unpacking"],
-        "hasOfferCatalog": offer_catalog(),
-        "sameAs": ["https://instagram.com/neatly_nash", "https://www.facebook.com/profile.php?id=61593257018075", "https://www.google.com/maps?cid=1298827974941317734"],
     }
+    if PHONE_TEL:
+        node["telephone"] = PHONE_TEL
+    node["hasOfferCatalog"] = offer_catalog()
+    node["sameAs"] = [
+        "https://instagram.com/neatly_nash",
+        "https://www.facebook.com/profile.php?id=61593257018075",
+        "https://www.google.com/maps?cid=1298827974941317734",
+    ]
+    return node
 
 
 def service_node(sid, name, desc, area=None):

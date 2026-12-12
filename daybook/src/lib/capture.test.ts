@@ -305,7 +305,10 @@ test("a saved estimate carries a low-to-high band per space, and one most likely
 });
 
 test("an edited range keeps her numbers and rejects a backwards pair", () => {
-  const draft = draftRange({ service: "reset", spaceIds: ["pantry"], condition: "typical" }, DEFAULT_SETTINGS);
+  const draft = draftRange(
+    { service: "reset", spaceIds: ["pantry"], condition: "typical", understood: "A typical pantry reset." },
+    DEFAULT_SETTINGS,
+  );
   assert.equal("error" in draft, false);
   if ("error" in draft) return;
   const edited = editedRange(draft, 50000, 80000);

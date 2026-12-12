@@ -330,7 +330,8 @@ button.brand {
 }
 .day-card h3 { margin: 0; font-size: 1.2rem; font-weight: 500; }
 .day-card p { margin: 4px 0 0; color: var(--muted); }
-.day-card p.day-status, .job-open p.day-status { color: var(--sage-deep); font-size: 0.9rem; }
+/* Status words sit on cream paper; sage-deep is only 3.1:1 there, so use a darker sage. */
+.day-card p.day-status, .job-open p.day-status { color: #55665c; font-size: 0.9rem; }
 .day-card .money { font-family: var(--font-display); font-weight: 500; font-size: 1.6rem; }
 .day-card .money-cell { display: grid; justify-items: end; align-content: start; }
 .day-card .money-cell small { color: var(--muted); font-size: 0.8rem; }
