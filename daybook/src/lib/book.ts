@@ -18,6 +18,7 @@ import {
   type SpaceId,
 } from "./pricing";
 import { cleanPeople, ensurePeople, upsertPerson, type Person } from "./clients";
+import { cleanRepeat } from "./repeat";
 import { DEFAULT_CONNECTIONS, cleanConnections, connectionProblem, type Connections } from "./connections";
 import { CREW_OWNER, MAX_CREW, cleanCrew, stripShelfSecrets, type CrewMember } from "./crew";
 import { cleanExpense, cleanExpenses, type Expense } from "./ledger";
@@ -79,6 +80,8 @@ export type SavedJob = {
   photoReleaseAt?: string | null;
   /** The signed range from their photos, kept beside the walkthrough price. */
   intakeRange?: DraftRange | null;
+  /** The next visit for a repeating clean. Absent when the job does not repeat. */
+  repeat?: "weekly" | "biweekly" | "monthly" | null;
 };
 
 export type Visit = {
@@ -624,6 +627,7 @@ export function openBook(memory: Memory = bookMemory()) {
       if ("error" in moved) return moved;
       const intakeRange =
         record.intakeRange === undefined ? existing.intakeRange ?? null : cleanDraft(record.intakeRange);
+      const repeat = record.repeat === undefined ? existing.repeat ?? null : cleanRepeat(record.repeat);
       let laborCents = existing.laborCents;
       let totalCents = existing.totalCents;
       if (record.laborCents !== undefined || record.totalCents !== undefined) {
@@ -660,7 +664,9 @@ export function openBook(memory: Memory = bookMemory()) {
         checklist,
         startedAt,
         intakeRange,
+        ...(repeat ? { repeat } : {}),
       };
+      if (!repeat) delete job.repeat;
       shelf.jobs[index] = job;
       const linked = upsertPerson(shelf.clients, {
         id: job.clientId,
@@ -881,6 +887,29 @@ export function openBook(memory: Memory = bookMemory()) {
         ...(code ? { passcode: code } : {}),
       };
       shelf.crew = [...shelf.crew, member];
+      write(memory, shelf);
+      return { member };
+    },
+    setHelperLogin(
+      memberId: string,
+      value: { username?: unknown; passwordSalt?: unknown; passwordHash?: unknown },
+    ): { member: CrewMember } | { error: string } {
+      const login = readLogin(value);
+      if ("error" in login) return { error: login.message };
+      const shelf = read(memory);
+      const index = shelf.crew.findIndex((member) => member.id === memberId && member.role === "helper");
+      const existing = shelf.crew[index];
+      if (!existing) return { error: "That person isn't on the crew." };
+      if (shelf.crew.some((member) => member.username === login.username && member.id !== existing.id)) {
+        return { error: "That username is already on the crew." };
+      }
+      const member: CrewMember = {
+        ...existing,
+        username: login.username,
+        passwordSalt: login.passwordSalt,
+        passwordHash: login.passwordHash,
+      };
+      shelf.crew[index] = member;
       write(memory, shelf);
       return { member };
     },
@@ -1289,7 +1318,9 @@ function normalizeJob(job: SavedJob): SavedJob {
   const startedAt = cleanStamp(job.startedAt);
   const status = stateFromLegacy({ ...job, depositOn, sentAt });
   const transitions = cleanTransitions(job.transitions);
-  const rest: SavedJob = { ...job, status, transitions, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt, run, invoiceNo, plan, checklist, startedAt };
+  const repeat = cleanRepeat(job.repeat);
+  const rest: SavedJob = { ...job, status, transitions, visit, clientId, onCalendar, paidOn, assigneeId, depositOn, sentAt, nudgedAt, run, invoiceNo, plan, checklist, startedAt, ...(repeat ? { repeat } : {}) };
+  if (!repeat) delete rest.repeat;
   if (!plan) delete rest.plan;
   if (!checklist) delete rest.checklist;
   if (!visit) delete rest.visit;

@@ -172,6 +172,12 @@ export function todayStops(jobs: readonly DayJob[], today: string, baseTown = "M
   });
 }
 
+/** A review ask shows the day after the job is marked paid, not the same day. */
+export function reviewIsDue(job: Pick<DayJob, "status" | "paidOn">, today: string): boolean {
+  if (stateOf(job) !== "done" || !job.paidOn) return false;
+  return job.paidOn < today;
+}
+
 export function nextVisitAfter(jobs: readonly DayJob[], today: string): { clientName: string; when: string } | null {
   const next = jobs
     .filter((job) => {

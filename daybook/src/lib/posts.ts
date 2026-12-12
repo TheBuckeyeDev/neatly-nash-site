@@ -23,6 +23,7 @@ export function deskPosts(facts: {
   town?: string;
   room?: string;
   when?: string;
+  /** Removed from the quote so the post does not name them. */
   reviewName?: string;
   reviewLine?: string;
   offerAmount?: string;
@@ -40,9 +41,8 @@ export function deskPosts(facts: {
   const visit = town
     ? `A ${town} ${room}.${when ? ` ${when}.` : ""} One day.${named}`
     : `One day in a home. That's the work.${named}`;
-  const quote = facts.reviewLine?.trim()
-    ? `"${facts.reviewLine.trim()}"`
-    : "A short note from a client helps the next person find the work.";
+  const spoken = facts.reviewLine?.trim() ? stripClientName(facts.reviewLine, facts.reviewName ?? "") : "";
+  const quote = spoken ? `"${spoken}"` : "A short note from a client helps the next person find the work.";
   const place = facts.offerTown?.trim() || town || "Nashville";
   const offer = facts.offerAmount
     ? `A ${place} ${facts.offerRoom || "room"} is open at ${facts.offerAmount}. Half holds the day.`
@@ -57,4 +57,16 @@ export function deskPosts(facts: {
     { title: "In their words", body: quote },
     { title: "The open price", body: offer },
   ];
+}
+
+/** Takes the client's name out of a line that will be posted. */
+export function stripClientName(body: string, name: string): string {
+  const full = name.trim();
+  if (full === "") return body.trim();
+  const escaped = full.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return body
+    .replace(new RegExp(escaped, "gi"), "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/^[,.\s]+|[,.\s]+$/g, "")
+    .trim();
 }

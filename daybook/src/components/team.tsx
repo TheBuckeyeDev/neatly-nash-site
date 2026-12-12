@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { assignedTo, MAX_CREW, workflow, type CrewMember } from "../lib/crew";
+import { assignedTo, MAX_CREW, memberHasLogin, workflow, type CrewMember } from "../lib/crew";
 import { textOnPhone } from "../lib/handoff";
 import { PRODUCT_NAME } from "../lib/product";
 import { EMPTY } from "../lib/empty";
@@ -29,6 +29,7 @@ export function TeamScreen({
   onAssign,
   onUndo,
   onAdd,
+  onSetLogin,
   onCopy,
   onBack,
   onHome,
@@ -39,7 +40,8 @@ export function TeamScreen({
   passText: (jobId: string, memberId: string) => { href: string | null; body: string };
   onAssign: (jobId: string, memberId: string) => void;
   onUndo: () => void;
-  onAdd: (name: string, phone: string) => Promise<string | null>;
+  onAdd: (name: string, phone: string, login?: { username: string; password: string }) => Promise<string | null>;
+  onSetLogin: (memberId: string, username: string, password: string) => Promise<string | null>;
   onCopy: (line: string) => void;
   onBack: () => void;
   onHome: () => void;
@@ -47,6 +49,8 @@ export function TeamScreen({
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [problem, setProblem] = useState("");
   const totals = bookTotals(jobs, crew, (job) => assignedTo(job, crew));
   const board = workflow(
@@ -62,14 +66,16 @@ export function TeamScreen({
   const stages = board.stages.filter((stage) => stage.rows.length > 0 && stage.id === "booked");
 
   async function add() {
-    const error = await onAdd(name, phone);
+    const login = username.trim() || password ? { username: username.trim(), password } : undefined;
+    const error = await onAdd(name, phone, login);
     if (error) {
       setProblem(error);
       return;
     }
     const first = name.trim().split(/\s+/)[0] || "there";
-    const link = typeof window !== "undefined" ? window.location.origin : "";
-    const invite = `Hi ${first}, you're invited to ${PRODUCT_NAME}. Open ${link} and make your own login.`;
+    const invite = login
+      ? `Hi ${first}, log in to ${PRODUCT_NAME} on this phone with the username I gave you. You see your visits, not the prices.`
+      : `Hi ${first}, you're on the crew in ${PRODUCT_NAME}. I'll add your sign-in on this phone. You see your visits, not the prices.`;
     const sms = textOnPhone(phone, invite);
     const phoneDevice = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     if (phoneDevice && sms) window.location.href = sms;
@@ -78,6 +84,8 @@ export function TeamScreen({
     }
     setName("");
     setPhone("");
+    setUsername("");
+    setPassword("");
     setProblem("");
     setAdding(false);
   }
@@ -104,6 +112,14 @@ export function TeamScreen({
               {person.role === "owner" ? "Runs the book" : "On the visits"} · {person.open} open
             </p>
             <strong>{formatMoney(person.cents)}</strong>
+            {person.role === "helper" ? (
+              <div>
+                <HelperLogin
+                  member={crew.find((item) => item.id === person.id)}
+                  onSetLogin={onSetLogin}
+                />
+              </div>
+            ) : null}
           </article>
         ))}
       </div>
@@ -118,18 +134,26 @@ export function TeamScreen({
         >
           <label className={`field${problem.includes("name") || problem.includes("crew") ? " bad" : ""}`}>
             <span>Their name</span>
-            <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" autoFocus />
+            <input className="paper-field" value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" autoFocus aria-label="Their name" />
           </label>
           <label className={`field${problem.includes("phone") || problem.includes("number") ? " bad" : ""}`}>
             <span>Their cell</span>
-            <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" autoComplete="off" aria-label="Their cell" />
+            <input className="paper-field" value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" autoComplete="off" aria-label="Their cell" />
+          </label>
+          <label className="field">
+            <span>Username</span>
+            <input className="paper-field" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="off" autoCapitalize="none" aria-label="Helper username" />
+          </label>
+          <label className="field">
+            <span>Password</span>
+            <input className="paper-field" value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete="new-password" aria-label="Helper password" />
           </label>
           {problem ? (
             <p className="field-error" role="alert">
               {problem}
             </p>
           ) : null}
-          <p className="note-line">This texts them a link to make their own login. They see only the visit you assign, never the prices.</p>
+          <p className="note-line">Their sign-in stays on this phone. They see the visits you assign, and the checklist, never the prices. A share does not copy the password.</p>
           <div className="gate-choices">
             <button className="primary" type="submit">
               Send an invite
@@ -201,5 +225,51 @@ export function TeamScreen({
         ))
       )}
     </section>
+  );
+}
+
+function HelperLogin({
+  member,
+  onSetLogin,
+}: {
+  member: CrewMember | undefined;
+  onSetLogin: (memberId: string, username: string, password: string) => Promise<string | null>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [problem, setProblem] = useState("");
+  if (!member) return null;
+  if (memberHasLogin(member)) return <p className="note-line">Signs in as {member.username}. Prices stay with you.</p>;
+  if (!open) {
+    return (
+      <button className="text-btn" type="button" onClick={() => setOpen(true)}>
+        Add a sign-in
+      </button>
+    );
+  }
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void onSetLogin(member.id, username.trim(), password).then((error) => {
+          if (error) setProblem(error);
+          else setOpen(false);
+        });
+      }}
+    >
+      <label>
+        Username
+        <input className="paper-field" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="off" autoCapitalize="none" aria-label={`Username for ${member.name}`} />
+      </label>
+      <label>
+        Password
+        <input className="paper-field" value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete="new-password" aria-label={`Password for ${member.name}`} />
+      </label>
+      {problem ? <p className="field-error">{problem}</p> : null}
+      <button className="secondary" type="submit">
+        Save sign-in
+      </button>
+    </form>
   );
 }

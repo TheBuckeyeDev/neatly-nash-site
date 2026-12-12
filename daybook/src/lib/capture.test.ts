@@ -8,6 +8,7 @@ import {
   estimateFill,
   proposeTie,
   rangeBasis,
+  editedRange,
   rangeShareable,
   rangeText,
   requestScope,
@@ -301,4 +302,17 @@ test("a saved estimate carries a low-to-high band per space, and one most likely
   const one = spaceRanges({ service: "reset", spaceIds: ["linen"], rooms: 1, condition: "packed" }, DEFAULT_SETTINGS);
   assert.equal(one.length, 1);
   assert.match(one[0] ?? "", /most likely/);
+});
+
+test("an edited range keeps her numbers and rejects a backwards pair", () => {
+  const draft = draftRange({ service: "reset", spaceIds: ["pantry"], condition: "typical" }, DEFAULT_SETTINGS);
+  assert.equal("error" in draft, false);
+  if ("error" in draft) return;
+  const edited = editedRange(draft, 50000, 80000);
+  assert.equal("error" in edited, false);
+  if ("error" in edited) return;
+  assert.equal(edited.lowCents, 50000);
+  assert.equal(edited.highCents, 80000);
+  assert.equal(edited.room, draft.room);
+  assert.equal("error" in editedRange(draft, 80000, 50000), true);
 });

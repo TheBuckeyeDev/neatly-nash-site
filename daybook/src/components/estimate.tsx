@@ -5,6 +5,7 @@ import { CHIME_PAY_PAGE, chimeSign, payInstruction, paymentUrl, type Connections
 import {
   NEATLY_NASH_KIT,
   TERMS,
+  bookingTerms,
   clientEstimate,
   depositCents,
   estimateLines,
@@ -12,6 +13,7 @@ import {
   type EstimateJob,
 } from "../lib/estimate";
 import { mailtoQuote, quoteBody, smsQuote, type Handoff } from "../lib/handoff";
+import { quoteToken } from "../lib/quote-link";
 import type { Settings } from "../lib/pricing";
 import css from "./estimate.module.css";
 import { usePayHref } from "./pay";
@@ -78,6 +80,25 @@ export function EstimateScreen({
   const first = job.clientName.trim().split(/\s+/)[0] || "they";
   const text = job.phone.replace(/\D/g, "").length >= 10 ? smsQuote(handoff) : null;
   const mail = job.email.includes("@") ? mailtoQuote(handoff) : null;
+
+  async function copyQuote() {
+    const token = quoteToken({
+      who: first,
+      business: business || "Neatly OS",
+      service: job.serviceName || "The visit",
+      totalCents: job.totalCents,
+      depositCents: depositCents(job.totalCents, settings.depositPercent),
+      terms: bookingTerms(settings),
+      payUrl: payUrl && payUrl.startsWith("https://") ? payUrl : "",
+    });
+    const link = `${window.location.origin}${window.location.pathname}#q=${token}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setMessage("Link copied. They can open it without an account.");
+    } catch {
+      setMessage(link);
+    }
+  }
 
   async function sendPicture() {
     setDrawing(true);
@@ -183,6 +204,9 @@ export function EstimateScreen({
           {drawing ? "Getting it ready…" : making ? "Making the pay link…" : `Send it to ${first}`}
         </button>
         <div className="day-quiet">
+          <button className="text-btn" type="button" onClick={() => void copyQuote()}>
+            Copy the client link
+          </button>
           {text && !making ? (
             <a className="text-btn" href={text} onClick={() => onSent("text")}>
               Send as a text

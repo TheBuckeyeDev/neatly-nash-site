@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { RANGE_LABEL, draftRange, proposeTie, rangeBasis, rangeLine, type Request } from "../lib/capture";
+import { RANGE_LABEL, draftRange, editedRange, proposeTie, rangeBasis, rangeLine, type DraftRange, type Request } from "../lib/capture";
 import { EMPTY } from "../lib/empty";
 import type { Person } from "../lib/clients";
 import { shrinkPhoto } from "../lib/frames";
 import { findSource, mergeNote, readNote, type NoteFill } from "../lib/note";
-import { networkOutbox } from "../lib/outbox";
 import { SPACES, type PacedJob, type Settings, type SpaceId } from "../lib/pricing";
 import { readSight, samplePixels, type SightSample } from "../lib/sight";
 
@@ -48,6 +47,8 @@ export function CaptureScreen({
   const [confirmed, setConfirmed] = useState<string | null>(presetClientId);
   const [picking, setPicking] = useState(false);
   const [rangeOk, setRangeOk] = useState(false);
+  const [lowDollars, setLowDollars] = useState("");
+  const [highDollars, setHighDollars] = useState("");
 
   const tie = useMemo(() => proposeTie(note, people, jobs, presetClientId), [note, people, jobs, presetClientId]);
   const proposed = people.find((person) => person.id === tie.proposedClientId) ?? null;
@@ -62,6 +63,8 @@ export function CaptureScreen({
 
   useEffect(() => {
     setRangeOk(false);
+    setLowDollars(range ? dollars(range.lowCents) : "");
+    setHighDollars(range ? dollars(range.highCents) : "");
   }, [range?.lowCents, range?.highCents, range?.room, tapped]);
 
   useEffect(() => {
@@ -121,7 +124,12 @@ export function CaptureScreen({
       setProblem("Tap the room first, so the range has a room.");
       return;
     }
-    if (who && range && !rangeOk) {
+    const priced = range ? pricedDraft(range, lowDollars, highDollars) : null;
+    if (priced && "error" in priced) {
+      setProblem(priced.error);
+      return;
+    }
+    if (who && priced && !rangeOk) {
       setProblem("Tap Looks right before you save.");
       return;
     }
@@ -136,7 +144,7 @@ export function CaptureScreen({
       proposedJobId: tie.proposedJobId,
       confidence: who && who.id === presetClientId ? "matched" : tie.confidence,
       fill: scope,
-      draft: range,
+      draft: priced && !("error" in priced) ? priced : null,
       rangeSignedAt: who && range ? new Date().toISOString() : null,
       source: source || "text",
       photos: shots,
@@ -216,6 +224,32 @@ export function CaptureScreen({
               <p className="step-label">{RANGE_LABEL}</p>
               <p className="draft-range">About {rangeLine(range)}</p>
               <p className="note-line">{rangeBasis(range)}</p>
+              <label>
+                Low end, $
+                <input
+                  className="paper-field"
+                  inputMode="decimal"
+                  value={lowDollars}
+                  aria-label="Low end in dollars"
+                  onChange={(event) => {
+                    setLowDollars(event.target.value);
+                    setRangeOk(false);
+                  }}
+                />
+              </label>
+              <label>
+                High end, $
+                <input
+                  className="paper-field"
+                  inputMode="decimal"
+                  value={highDollars}
+                  aria-label="High end in dollars"
+                  onChange={(event) => {
+                    setHighDollars(event.target.value);
+                    setRangeOk(false);
+                  }}
+                />
+              </label>
               {who ? (
                 <button className={rangeOk ? "secondary" : "primary"} type="button" aria-pressed={rangeOk} onClick={() => setRangeOk(true)}>
                   {rangeOk ? "Looks right" : "Looks right?"}
@@ -352,27 +386,10 @@ export function DraftCard({
   );
 }
 
-async function readThem(shots: string[], note: string, towns: string[], modelOn: boolean): Promise<NoteFill> {
+async function readThem(shots: string[], note: string, towns: string[], _modelOn: boolean): Promise<NoteFill> {
   const words = readNote(note, towns);
   if (shots.length === 0) return words;
-  if (typeof navigator !== "undefined" && !navigator.onLine) {
-    window.dispatchEvent(new Event("sortlight-offline"));
-    void networkOutbox.send("/api/read", JSON.stringify({ note, photos: shots, towns }), false);
-  } else if (modelOn) {
-    try {
-      const response = await fetch("/api/read", {
-        method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ note, photos: shots, towns }),
-      });
-      if (response.ok) {
-        const body = (await response.json()) as { fill?: NoteFill };
-        if (body.fill) return withoutPerson(body.fill);
-      }
-    } catch {
-      // The read on this phone still prices the room.
-    }
-  }
+  // Photos are priced on this phone. They are not sent to a model.
   const seen = readSight(await sampleShots(shots), false);
   const understood = seen.understood.replace(/ The price uses your rates\.$/, "");
   const sight: NoteFill = seen.spaceId
@@ -388,6 +405,25 @@ function withoutPerson(fill: NoteFill): NoteFill {
   delete next.phone;
   delete next.email;
   return next;
+}
+
+function dollars(cents: number): string {
+  return (cents / 100).toFixed(cents % 100 === 0 ? 0 : 2);
+}
+
+function dollarsToCents(value: string): number | null {
+  const trimmed = value.trim().replace(/[$,]/g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return null;
+  const cents = Math.round(Number(trimmed) * 100);
+  if (!Number.isInteger(cents) || cents < 0 || cents > 10_000_000) return null;
+  return cents;
+}
+
+function pricedDraft(draft: DraftRange, low: string, high: string): DraftRange | { error: string } {
+  const lowCents = dollarsToCents(low);
+  const highCents = dollarsToCents(high);
+  if (lowCents === null || highCents === null) return { error: "Use a dollar amount." };
+  return editedRange(draft, lowCents, highCents);
 }
 
 async function sampleShots(urls: string[]): Promise<SightSample[]> {
