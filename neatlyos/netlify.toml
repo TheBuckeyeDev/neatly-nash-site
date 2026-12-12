@@ -3,7 +3,7 @@
 # Do not point this file at daybook/ or the Neatly Nash site at the repo root.
 [build]
   publish = "."
-  command = "echo neatlyos static site"
+  command = "npm install --omit=dev"
 
 [[headers]]
   for = "/*"
