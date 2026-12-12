@@ -243,15 +243,31 @@ const starter: Draft = {
   tasks: [...STARTING_TASKS],
 };
 
-export function Daybook({ initialTab = "home", startOnToday = true }: { initialTab?: Tab; startOnToday?: boolean }) {
+export function Daybook({
+  initialTab = "home",
+  startOnToday = true,
+  initialUsername = "",
+}: {
+  initialTab?: Tab;
+  startOnToday?: boolean;
+  initialUsername?: string;
+}) {
   return (
     <PayAccountsProvider>
-      <DaybookScreens initialTab={initialTab} startOnToday={startOnToday} />
+      <DaybookScreens initialTab={initialTab} startOnToday={startOnToday} initialUsername={initialUsername} />
     </PayAccountsProvider>
   );
 }
 
-function DaybookScreens({ initialTab, startOnToday }: { initialTab: Tab; startOnToday: boolean }) {
+function DaybookScreens({
+  initialTab,
+  startOnToday,
+  initialUsername,
+}: {
+  initialTab: Tab;
+  startOnToday: boolean;
+  initialUsername: string;
+}) {
   const [seed] = useState(() => demoShelf(utcToday()));
   const [tab, setTab] = useState<Tab>(initialTab);
   const [face, setFace] = useState<Face>("today");
@@ -1495,6 +1511,7 @@ function DaybookScreens({ initialTab, startOnToday }: { initialTab: Tab; startOn
           />
         ) : (
           <SignIn
+            initialUsername={initialUsername}
             onLookAround={startLookAround}
             onForgot={() => setForgotting(true)}
             onCreate={() => {
@@ -2790,19 +2807,21 @@ function FirstRun({
 }
 
 function SignIn({
+  initialUsername = "",
   onSubmit,
   onLegal,
   onLookAround,
   onForgot,
   onCreate,
 }: {
+  initialUsername?: string;
   onSubmit: (username: string, password: string) => Promise<string | null>;
   onLegal: (kind: "privacy" | "terms") => void;
   onLookAround: () => void;
   onForgot: () => void;
   onCreate: () => void;
 }) {
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(initialUsername);
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState("");
 

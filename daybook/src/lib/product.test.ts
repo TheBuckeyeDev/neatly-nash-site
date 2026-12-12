@@ -138,3 +138,27 @@ test("a desktop pin uses the home screen icon", () => {
   assert.match(worker, /pathname === "\/favicon\.ico"/);
   assert.match(worker, /pathname === "\/apple-touch-icon\.png"/);
 });
+
+test("the marketing page hands a username to the app and keeps each shot distinct", () => {
+  const home = readFileSync(new URL("../../../neatlyos/index.html", import.meta.url), "utf8");
+  const login = readFileSync(new URL("../../../neatlyos/login/index.html", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../../../neatlyos/css/site.css", import.meta.url), "utf8");
+  const page = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
+  assert.match(home, /You do the work\. Neatly OS runs the book\./);
+  assert.match(home, /home organizers and house cleaners/);
+  assert.match(home, /Already have an account\?/);
+  assert.match(home, /Also used by stagers, move managers, and declutterers\./);
+  assert.match(home, /Neatly Nash runs on Neatly OS/);
+  assert.match(home, /\$1,050/);
+  assert.match(home, /Get the app/);
+  assert.doesNotMatch(home, /card-deposit\.png/);
+  const shots = [...home.matchAll(/src="(img\/[^"]+\.png)"/g)].map((match) => match[1]);
+  assert.equal(new Set(shots).size, shots.length);
+  assert.ok(shots.every((src) => src.startsWith("img/") && !src.includes("card-")));
+  assert.match(login, /name="username"/);
+  assert.doesNotMatch(login, /type="password"/);
+  assert.match(css, /background: var\(--paper\)/);
+  assert.doesNotMatch(css, /\.site-header \.login-link \{ display: none/);
+  assert.match(page, /initialUsername/);
+  assert.doesNotMatch(page, /password/);
+});

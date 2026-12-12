@@ -95,6 +95,39 @@
     });
   }
 
+  function bindLogin() {
+    var live = (cfg.currentAppUrl || "https://app.neatlyos.com").trim();
+    document.querySelectorAll("[data-login-form]").forEach(function (form) {
+      form.action = live;
+    });
+    document.querySelectorAll("[data-open-login]").forEach(function (node) {
+      node.addEventListener("click", function (event) {
+        if (document.querySelector("main [data-login-form]")) return;
+        event.preventDefault();
+        var panel = document.getElementById("login-panel");
+        if (!panel) {
+          panel = document.createElement("dialog");
+          panel.id = "login-panel";
+          panel.className = "login-panel";
+          panel.setAttribute("aria-labelledby", "login-title");
+          panel.innerHTML =
+            '<form method="get" data-login-form>' +
+            '<h2 id="login-title">Log in</h2>' +
+            '<p>Your password stays in the app. This page does not take it. Continue opens the app with your username filled in.</p>' +
+            '<label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="40"></label>' +
+            '<div class="cta-row"><button type="submit">Continue</button><button class="button-quiet" type="button" data-close-login>Close</button></div>' +
+            "</form>";
+          document.body.appendChild(panel);
+          panel.querySelector("[data-login-form]").action = live;
+          panel.querySelector("[data-close-login]").addEventListener("click", function () {
+            panel.close();
+          });
+        }
+        if (panel.showModal) panel.showModal();
+      });
+    });
+  }
+
   function bindDelete() {
     var form = document.querySelector("[data-delete-form]");
     if (!form) return;
@@ -111,6 +144,7 @@
     fillPrice();
     fillEmail();
     fillAppLinks();
+    bindLogin();
     bindNotify();
     bindDelete();
   });

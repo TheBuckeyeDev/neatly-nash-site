@@ -32,6 +32,7 @@ test("no shared demo password ships, and the sign-in screen shows Look around on
   assert.match(signIn, /Create account/);
   assert.match(signIn, /VALUE_LINE/);
   assert.match(signIn, /<SiteLink \/>/);
+  assert.match(signIn, /initialUsername/);
   assert.doesNotMatch(signIn, /Demo organizer/);
   assert.doesNotMatch(signIn, /neatly-os/);
   assert.doesNotMatch(signIn, /Opening the book/);
