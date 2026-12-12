@@ -158,13 +158,22 @@ p { margin: 0 0 0.85rem; }
   align-items: center;
 }
 .nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   text-decoration: none;
   color: var(--ink);
   font-size: var(--fs-body);
 }
 .nav a[aria-current="page"] { text-decoration: underline; text-underline-offset: 0.25rem; }
 .actions { display: flex; align-items: center; gap: 0.85rem; }
-.login-link { color: var(--ink); text-decoration: none; }
+.login-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  text-decoration: none;
+}
 
 .button, button, .store {
   display: inline-flex;
@@ -304,7 +313,18 @@ textarea { min-height: 8rem; resize: vertical; }
 
 .faq details { border-top: 1px solid var(--line); padding: 0.85rem 0; }
 .faq details:last-child { border-bottom: 1px solid var(--line); }
-.faq summary { cursor: pointer; font-size: var(--fs-lede); }
+.faq summary {
+  cursor: pointer;
+  font-size: var(--fs-lede);
+  min-height: 44px;
+  padding-block: 0.55rem;
+}
+.faq details ul {
+  margin: 0.7rem 0 0.2rem;
+  padding-left: 1.15rem;
+  max-width: 42rem;
+}
+.faq details li { margin: 0.4rem 0; }
 .faq summary:focus-visible { outline-offset: 4px; }
 .faq details p { margin: 0.7rem 0 0.2rem; max-width: 42rem; }
 .placeholder { color: var(--tan-ink); }
@@ -319,7 +339,12 @@ textarea { min-height: 8rem; resize: vertical; }
 }
 .site-footer .wrap { display: grid; gap: 1rem; }
 .footer-links { display: flex; flex-wrap: wrap; gap: 0.55rem 1.2rem; }
-.site-footer a { color: var(--ink); }
+.site-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+}
 .hp {
   position: absolute;
   left: -10000px;
