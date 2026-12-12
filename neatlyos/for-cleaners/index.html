@@ -99,7 +99,7 @@
             </div>
           </div>
           <button type="button" class="notify-open" data-notify-open aria-expanded="false" aria-controls="notify-form-footer">Notify me</button>
-          <form class="stack notify-form" id="notify-form-footer" name="notify" method="POST" data-netlify="true" netlify-honeypot="bot-field" data-notify-form data-success="We'll email you when it's on the App Store.">
+          <form class="stack notify-form" id="notify-form-footer" name="notify" method="POST" action="/api/notify" data-netlify="true" netlify-honeypot="bot-field" data-notify-form data-success="We'll email you when it's on the App Store.">
             <input type="hidden" name="form-name" value="notify">
             <p class="hp"><label>Leave this empty<input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
             <label>Email

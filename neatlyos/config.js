@@ -8,7 +8,7 @@ window.NEATLYOS = {
   currentAppUrl: "https://app.neatlyos.com",
   /* Public support address. Same address the app and neatlynash.com use. */
   supportEmail: "hello@neatlynash.com",
-  /* Unused. The notify form posts to Netlify Forms. */
+  /* Unused. The notify form posts to /api/notify. */
   notifyEndpoint: "",
   pricing: {
     name: "Free while we build",
