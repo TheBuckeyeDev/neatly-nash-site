@@ -73,7 +73,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(shell(request));
     return;
   }
-  if (url.pathname.startsWith("/fonts/")) {
+  if (url.pathname.startsWith("/fonts/") || url.pathname === "/opening.js") {
     event.respondWith(reuse(request));
     return;
   }

@@ -9,6 +9,7 @@ export default async function Page({
 }) {
   const params = await searchParams;
   const raw = Array.isArray(params.tab) ? params.tab[0] : params.tab;
-  const initialTab: Tab = raw === "today" ? "flat" : raw === "clients" ? "people" : raw === "business" ? "desk" : "home";
-  return <Daybook initialTab={initialTab} />;
+  const asked: Tab | null = raw === "today" ? "flat" : raw === "clients" ? "people" : raw === "business" ? "desk" : null;
+  const initialTab: Tab = asked ?? "home";
+  return <Daybook initialTab={initialTab} startOnToday={asked === null} />;
 }
