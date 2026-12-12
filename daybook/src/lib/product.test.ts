@@ -151,6 +151,10 @@ test("the marketing page hands a username to the app and keeps each shot distinc
   assert.match(home, /Neatly Nash runs on Neatly OS/);
   assert.match(home, /\$1,050/);
   assert.match(home, /Get the app/);
+  assert.match(home, /a sign-in on this phone/);
+  assert.match(home, /every week, every other week, or every month/);
+  assert.doesNotMatch(home, /do not get a separate login yet/);
+  assert.doesNotMatch(home, /Weekly, every other week, and monthly repeats are not in this version/);
   assert.doesNotMatch(home, /card-deposit\.png/);
   const shots = [...home.matchAll(/src="(img\/[^"]+\.png)"/g)].map((match) => match[1]);
   assert.equal(new Set(shots).size, shots.length);
