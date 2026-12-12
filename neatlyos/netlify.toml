@@ -4,9 +4,6 @@
 [build]
   publish = "."
   command = "echo neatlyos static site"
-  # A merge commit can match the deploy-preview tree. Netlify then
-  # skips the production publish. Exit 1 tells it to build anyway.
-  ignore = "exit 1"
 
 [[headers]]
   for = "/*"
