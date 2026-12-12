@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { isProductName, PRODUCT_NAME } from "./product.ts";
+import { isProductName, PAGE_COLOR, PRODUCT_NAME, THEME_COLOR, VALUE_LINE } from "./product.ts";
 
 test("the product name is Neatly OS, and older names still stay off a client's page", () => {
   assert.equal(PRODUCT_NAME, "Neatly OS");
@@ -12,6 +12,10 @@ test("the product name is Neatly OS, and older names still stay off a client's p
   assert.equal(isProductName("Neatly Nash"), false);
   assert.equal(isProductName(""), false);
   assert.equal(isProductName(undefined), false);
+  assert.equal(VALUE_LINE, "The price for the work, said in the room.");
+  assert.equal(THEME_COLOR, "#F2C9A0");
+  assert.equal(PAGE_COLOR, "#FBF7EE");
+  assert.doesNotMatch(VALUE_LINE, /\u2014/);
 });
 
 test("the installed app and the phone page are named Neatly OS", () => {
@@ -46,7 +50,14 @@ test("the installed app and the phone page are named Neatly OS", () => {
   assert.equal(screen.includes("mark-rule"), false);
   assert.equal(screen.includes("mark-business"), false);
   assert.match(layout, /title: PRODUCT_NAME/);
+  assert.match(layout, /themeColor: THEME_COLOR/);
+  assert.match(layout, /src="\/opening\.js"/);
   assert.match(manifest, /name: PRODUCT_NAME/);
+  assert.match(manifest, /theme_color: THEME_COLOR/);
+  assert.match(manifest, /background_color: PAGE_COLOR/);
+  const watch = readFileSync(new URL("../../public/opening.js", import.meta.url), "utf8");
+  assert.match(watch, /data-opening-retry/);
+  assert.match(watch, /2500/);
   const plist = readFileSync(new URL("../../ios/App/App/Info.plist", import.meta.url), "utf8");
   assert.match(plist, /<key>CFBundleDisplayName<\/key>\s*<string>Neatly OS<\/string>/);
   assert.match(plist, /<key>CFBundleName<\/key>\s*<string>Neatly OS<\/string>/);
@@ -98,6 +109,7 @@ test("a desktop pin uses the home screen icon", () => {
   assert.match(mobile, /rel="apple-touch-icon" href="\/apple-touch-icon\.png"/);
   assert.match(mobile, /rel="icon" href="\/favicon\.ico"/);
   assert.match(mobile, /rel="icon" href="\/icon-192\.png"/);
+  assert.match(mobile, /name="theme-color" content="#F2C9A0"/);
 
   const png = (name: string) => readFileSync(new URL(`../../public/${name}`, import.meta.url));
   const size = (bytes: Buffer) => ({ w: bytes.readUInt32BE(16), h: bytes.readUInt32BE(20) });

@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { Install } from "../components/install";
-import { PRODUCT_NAME } from "../lib/product";
+import { PRODUCT_NAME, THEME_COLOR, VALUE_LINE } from "../lib/product";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: PRODUCT_NAME,
-  description: "The price for the work, said in the room.",
+  description: VALUE_LINE,
   applicationName: PRODUCT_NAME,
   robots: { index: false, follow: false },
   appleWebApp: {
@@ -28,7 +28,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#FBF7EE",
+  themeColor: THEME_COLOR,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -37,6 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {children}
         <Install />
+        <script src="/opening.js" defer />
       </body>
     </html>
   );
