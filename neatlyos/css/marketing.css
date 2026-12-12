@@ -38,14 +38,20 @@ body {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: var(--cream);
+  background: var(--melon-band);
   color: var(--bark);
   font-family: "Jost", "Avenir Next", "Segoe UI", sans-serif;
   font-weight: 400;
   font-size: 17px;
   line-height: 26px;
 }
-main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--melon-band);
+}
 img { max-width: 100%; height: auto; }
 a { color: var(--bark); }
 :focus-visible {
@@ -85,7 +91,7 @@ h1 {
   top: 0;
   z-index: 2;
   background: var(--cream);
-  border-bottom: 4px solid var(--sage);
+  border-bottom: 0;
 }
 .bar {
   display: flex;
