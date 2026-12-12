@@ -25,6 +25,8 @@
   --bark: #63421F;
   --melon: #F2C9A0;
   --sage: #A9C0B4;
+  /* Palette sage is 1.8:1 on cream. Lockup “os” uses a deeper sage, 4.5:1 on cream. */
+  --sage-ink: #587968;
   --tan: #C68A50;
   /* Sampled from the How it works Melon band. Solid --melon is stronger. */
   --melon-band: #F2DBC1;
@@ -143,7 +145,7 @@ h2 {
 }
 .lockup-neatly { color: var(--bark); }
 .lockup-os {
-  color: var(--bark);
+  color: var(--sage-ink);
   text-align: center;
   margin-top: 0.28rem;
 }
