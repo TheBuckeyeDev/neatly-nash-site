@@ -26,7 +26,7 @@
   --melon: #F2C9A0;
   --sage: #A9C0B4;
   --tan: #C68A50;
-  --sage-band: color-mix(in srgb, var(--sage) 42%, var(--cream));
+  --melon-band: var(--melon);
   color-scheme: light;
 }
 
@@ -172,7 +172,7 @@ h1 {
   align-items: center;
   min-height: 0;
   padding: 28px 0 16px;
-  background: var(--sage-band);
+  background: var(--melon-band);
 }
 .hero-grid {
   display: flex;
