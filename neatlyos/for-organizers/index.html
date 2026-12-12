@@ -50,14 +50,25 @@
   </header>
   <main id="main">
     <section class="band band-cream">
-      <div class="wrap prose">
-        <h1>For organizers</h1>
-        <p>You do the work. Neatly OS runs the book.</p>
-        <p>A draft from the photos <span class="tag">Beta</span>. You edit the price before it goes out.</p>
-        <p>A deposit holds the day. You see who said yes and who still owes.</p>
-        <p>Leads, quotes, and booked visits stay together.</p>
-        <p>A helper on the visit <span class="tag">Soon</span>. Name, cell, and a sign-in on this phone. They see the visit, not your prices.</p>
-        <p><a href="/features/">See what it does</a></p>
+      <div class="wrap split">
+        <div class="prose">
+          <h1>For organizers</h1>
+          <p>You do the work. Neatly OS runs the book.</p>
+          <p>A draft from the photos <span class="tag">Beta</span>. You edit the price before it goes out.</p>
+          <p>A deposit holds the day. You see who said yes and who still owes.</p>
+          <p>Leads, quotes, and booked visits stay together.</p>
+          <p class="placeholder" data-flag="nicholas">[PLACEHOLDER — Nicholas: Crew/helpers are tagged Soon on Features, but this page described helpers as if they work today. Confirm which is right, then replace this line.]</p>
+          <p><a href="/features/">See what it does</a></p>
+        </div>
+        <figure class="device">
+          <div class="device-frame">
+            <div class="device-screen">
+              <div class="device-island" aria-hidden="true"><span></span></div>
+              <img src="../img/quote.png" width="780" height="1150" alt="A pantry draft at $750, most likely $750, from $750 to $1,200, plus about $90 in supplies." decoding="async">
+              <div class="device-home" aria-hidden="true"></div>
+            </div>
+          </div>
+        </figure>
       </div>
     </section>
     <section class="band band-bark">
@@ -78,6 +89,25 @@
           </svg>
         </span>
       </a>
+      <div class="iphone-lockup" id="notify">
+          <div class="iphone-lockup-row">
+            <img class="iphone-lockup-icon" src="../icon-192.png" width="48" height="48" alt="">
+            <div class="iphone-lockup-copy">
+              <p class="iphone-lockup-name">Neatly OS for iPhone</p>
+              <span class="tag">Coming soon</span>
+            </div>
+          </div>
+          <button type="button" class="notify-open" data-notify-open aria-expanded="false" aria-controls="notify-form-footer">Notify me</button>
+          <form class="stack notify-form" id="notify-form-footer" name="notify" method="POST" data-netlify="true" netlify-honeypot="bot-field" data-notify-form data-success="We'll email you when it's on the App Store.">
+            <input type="hidden" name="form-name" value="notify">
+            <p class="hp"><label>Leave this empty<input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+            <label>Email
+              <input type="email" name="email" autocomplete="email" required>
+            </label>
+            <button class="button" type="submit">Notify me</button>
+            <p class="form-note" data-form-status role="status"></p>
+          </form>
+        </div>
       <nav class="footer-links" aria-label="More">
         <a href="/for-organizers/" aria-current="page">For organizers</a>
         <a href="/for-cleaners/">For cleaners</a>
@@ -89,5 +119,7 @@
       <p>© 2026 Neatly OS</p>
     </div>
   </footer>
+  <script src="../config.js"></script>
+  <script src="../js/site.js"></script>
 </body>
 </html>

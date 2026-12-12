@@ -25,6 +25,8 @@
   --bark: #63421F;
   --melon: #F2C9A0;
   --sage: #A9C0B4;
+  /* Darkened sage for lockup "os" — ≥3:1 on cream; keeps sage hue */
+  --sage-os: #55665c;
   --tan: #C68A50;
   --space-4: 4px;
   --space-8: 8px;
@@ -102,7 +104,7 @@ h2 {
   line-height: 32px;
 }
 .eyebrow {
-  margin: 0 0 var(--space-8);
+  margin: 0;
   font-size: 13px;
   line-height: 1.2;
   font-weight: 500;
@@ -149,8 +151,8 @@ h2 {
 }
 .lockup-neatly { color: var(--bark); }
 .lockup-os {
-  /* Sage #A9C0B4 is 1.8:1 on cream; this darker sage clears 4.5:1. */
-  color: #55665c;
+  /* Sage #A9C0B4 is ~1.8:1 on cream; --sage-os clears ≥3:1. */
+  color: var(--sage-os);
   text-align: center;
   margin-top: var(--space-4);
 }
@@ -246,29 +248,129 @@ h2 {
   margin-top: var(--space-24);
   min-height: 48px;
 }
-.app-store {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-8);
-  margin: 0;
-  min-height: 48px;
-  color: var(--bark);
-  white-space: nowrap;
-}
-.app-store-mark {
-  font-size: 15px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  line-height: 1;
-}
-.app-store-soon {
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 1;
+.cta-row-iphone {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-24);
+  margin-top: var(--space-24);
 }
 .hero-note {
-  margin: var(--space-12) 0 0;
+  margin: 0;
   max-width: var(--measure);
+}
+.iphone-lockup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-8);
+  margin: 0;
+  max-width: 20rem;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.iphone-lockup-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+.iphone-lockup-icon {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  display: block;
+}
+.iphone-lockup-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+.iphone-lockup-name {
+  margin: 0;
+  font-size: 17px;
+  line-height: 26px;
+  font-weight: 500;
+}
+.iphone-lockup .tag {
+  background: var(--sage);
+  color: var(--bark);
+}
+.band-bark .iphone-lockup,
+.band-bark .iphone-lockup-name,
+.band-bark .notify-open {
+  color: var(--cream);
+}
+.band-bark .iphone-lockup .tag {
+  background: var(--melon);
+  color: var(--bark);
+}
+.band-melon .iphone-lockup .tag {
+  background: var(--cream);
+  color: var(--bark);
+}
+.notify-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bark);
+  font: inherit;
+  font-size: 17px;
+  line-height: 26px;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--tan);
+  text-underline-offset: 0.28em;
+  cursor: pointer;
+}
+form.stack.notify-form {
+  display: none;
+  width: min(100%, 20rem);
+  margin-top: 0;
+}
+form.stack.notify-form.is-open {
+  display: grid;
+}
+.site-footer .iphone-lockup {
+  margin: var(--space-16) 0 var(--space-12);
+}
+.placeholder {
+  margin: var(--space-12) 0 0;
+  padding: var(--space-12);
+  max-width: var(--measure);
+  border: 1px dashed var(--tan);
+  background: color-mix(in srgb, var(--melon) 35%, var(--cream));
+  font-size: 15px;
+  line-height: 22px;
+}
+.placeholder-slot {
+  display: grid;
+  place-items: center;
+  margin: var(--space-16) 0 0;
+  min-height: 12rem;
+  max-width: var(--measure);
+  border: 1px dashed var(--tan);
+  background: color-mix(in srgb, var(--melon) 35%, var(--cream));
+  font-size: 15px;
+  line-height: 22px;
+  text-align: center;
+  padding: var(--space-16);
+}
+.pull-quote-slot {
+  margin: var(--space-16) 0 0;
+  max-width: var(--measure);
+  padding: var(--space-16) 0 0;
+  border-top: 1px dashed var(--tan);
+  font-family: "Cormorant Garamond", "Palatino Linotype", Palatino, serif;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 500;
 }
 
 .device { margin: 0; }
@@ -279,6 +381,10 @@ h2 {
   background: var(--bark);
   border-radius: 2.35rem;
   padding: var(--space-12);
+}
+.split .device,
+.feature .device {
+  margin-top: var(--space-24);
 }
 .device-screen {
   display: flex;
@@ -349,10 +455,14 @@ h2 {
   .header-cta {
     display: inline-flex;
     padding: 0 var(--space-12);
-    min-height: 40px;
+    min-height: 44px;
     font-size: 15px;
   }
-  .device { margin-top: 0; }
+  .device-frame {
+    width: min(var(--phone), 75%);
+    max-width: 75%;
+    padding: var(--space-12);
+  }
 }
 
 @media (min-width: 860px) {
@@ -370,8 +480,15 @@ h2 {
   .split .device,
   .feature-grid .device {
     justify-self: end;
+    margin-top: 0;
   }
   .header-cta { display: inline-flex; }
+  .cta-row-iphone {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-16);
+  }
 }
 
 .band { padding: var(--space-48) 0; scroll-margin-top: 8rem; }
@@ -396,6 +513,13 @@ h2 {
 .page-main p {
   margin: 0;
 }
+.band .eyebrow,
+.page-main .eyebrow {
+  margin: 0 0 var(--space-8);
+}
+.hero .hero-note {
+  margin: var(--space-12) 0 0;
+}
 .band p + p,
 .page-main p + p {
   margin-top: var(--space-12);
@@ -406,25 +530,34 @@ h2 {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: var(--space-8);
+  gap: var(--space-12);
   counter-reset: step;
 }
 .steps li {
   display: flex;
-  align-items: center;
-  gap: var(--space-16);
+  align-items: baseline;
+  gap: var(--space-12);
   counter-increment: step;
+  min-height: 0;
 }
 .steps li::before {
   content: counter(step);
   flex: none;
-  width: 2.4rem;
-  font-family: "Cormorant Garamond", "Palatino Linotype", Palatino, serif;
-  font-size: 48px;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  margin-top: -1px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--bark);
+  border-radius: 50%;
+  font-family: inherit;
+  font-size: 15px;
   line-height: 1;
   font-weight: 500;
-  /* Tan #C68A50 is 2.75:1 on cream; this shade clears 3:1 for large text. */
-  color: #BC834C;
+  font-variant-numeric: lining-nums tabular-nums;
+  /* Bark on cream is ~8.4:1, above the 4.5:1 floor for small text. */
+  color: var(--bark);
 }
 .motion {
   margin: var(--space-24) 0 0;
@@ -661,7 +794,17 @@ html.has-reveal [data-reveal].in { animation: rise 300ms ease; }
     column-gap: var(--space-48);
     align-items: center;
   }
-  .feature .device { margin-top: 0; }
+  .feature .device,
+  .split .device { margin-top: 0; }
+}
+.about-bands .band:not(.band-bark) {
+  display: flex;
+  align-items: center;
+  min-height: 12rem;
+}
+.iphone-lockup form.stack {
+  margin-top: 0;
+  max-width: 20rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

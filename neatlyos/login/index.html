@@ -33,25 +33,52 @@
       </nav>
       <div class="header-actions">
         <a class="login-link" href="/login/" aria-current="page">Log in</a>
-        <a class="button header-cta" href="https://app.neatlyos.com" rel="noopener">Use it on the web</a>
+        <a class="button header-cta" href="https://app.neatlyos.com" rel="noopener">Try it free</a>
       </div>
     </div>
   </header>
-  <main id="main" class="page-main">
-    <div class="wrap">
-      <p class="eyebrow">Sign in</p>
-      <h1>Log in</h1>
-      <p>Your sign-in is a username and password kept on this phone. This page does not take the password. Continue opens the app with your username filled in.</p>
-      <form class="stack" data-login-form method="get" action="https://app.neatlyos.com">
-        <label>Username
-          <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="40">
-        </label>
-        <button class="button" type="submit">Continue</button>
-      </form>
-      <p>No account yet? <a href="https://app.neatlyos.com" rel="noopener">Create one in the app</a>.</p>
-      <h2>On your iPhone</h2>
-      <p>Open Neatly OS in Safari, tap Share, then Add to Home Screen. The App Store listing is not up yet.</p>
-    </div>
+  <main id="main">
+    <section class="band band-cream">
+      <div class="wrap prose">
+        <p class="eyebrow">Sign in</p>
+        <h1>Log in</h1>
+        <p>Your sign-in is a username and password kept on this phone. This page does not take the password. Continue opens the app with your username filled in.</p>
+        <form class="stack" data-login-form method="get" action="https://app.neatlyos.com">
+          <label>Username
+            <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="40">
+          </label>
+          <button class="button" type="submit">Continue</button>
+        </form>
+        <p>No account yet? <a href="https://app.neatlyos.com" rel="noopener">Create one in the app</a>.</p>
+        <h2>On your iPhone</h2>
+        <p>Open Neatly OS in Safari, tap Share, then Add to Home Screen. The App Store listing is not up yet.</p>
+        <div class="iphone-lockup">
+          <div class="iphone-lockup-row">
+            <img class="iphone-lockup-icon" src="../icon-192.png" width="48" height="48" alt="">
+            <div class="iphone-lockup-copy">
+              <p class="iphone-lockup-name">Neatly OS for iPhone</p>
+              <span class="tag">Coming soon</span>
+            </div>
+          </div>
+          <button type="button" class="notify-open" data-notify-open aria-expanded="false" aria-controls="notify-form-login">Notify me</button>
+          <form class="stack notify-form" id="notify-form-login" name="notify" method="POST" data-notify-form data-success="We'll email you when it's on the App Store.">
+            <input type="hidden" name="form-name" value="notify">
+            <p class="hp"><label>Leave this empty<input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+            <label>Email
+              <input type="email" name="email" autocomplete="email" required>
+            </label>
+            <button class="button" type="submit">Notify me</button>
+            <p class="form-note" data-form-status role="status"></p>
+          </form>
+        </div>
+      </div>
+    </section>
+    <section class="band band-bark" id="close">
+      <div class="wrap">
+        <h2>Price the next job.</h2>
+        <a class="button" href="https://app.neatlyos.com" rel="noopener">Use it on the web</a>
+      </div>
+    </section>
   </main>
   <footer class="site-footer">
     <div class="wrap">
@@ -64,6 +91,25 @@
           </svg>
         </span>
       </a>
+      <div class="iphone-lockup" id="notify">
+          <div class="iphone-lockup-row">
+            <img class="iphone-lockup-icon" src="../icon-192.png" width="48" height="48" alt="">
+            <div class="iphone-lockup-copy">
+              <p class="iphone-lockup-name">Neatly OS for iPhone</p>
+              <span class="tag">Coming soon</span>
+            </div>
+          </div>
+          <button type="button" class="notify-open" data-notify-open aria-expanded="false" aria-controls="notify-form-footer">Notify me</button>
+          <form class="stack notify-form" id="notify-form-footer" name="notify" method="POST" data-netlify="true" netlify-honeypot="bot-field" data-notify-form data-success="We'll email you when it's on the App Store.">
+            <input type="hidden" name="form-name" value="notify">
+            <p class="hp"><label>Leave this empty<input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+            <label>Email
+              <input type="email" name="email" autocomplete="email" required>
+            </label>
+            <button class="button" type="submit">Notify me</button>
+            <p class="form-note" data-form-status role="status"></p>
+          </form>
+        </div>
       <nav class="footer-links" aria-label="More">
         <a href="/for-organizers/">For organizers</a>
         <a href="/for-cleaners/">For cleaners</a>
@@ -71,7 +117,6 @@
         <a href="/support/">Support</a>
         <a href="/privacy/">Privacy</a>
         <a href="/terms/">Terms</a>
-        <a href="/delete/">Delete my account</a>
       </nav>
       <p>© 2026 Neatly OS</p>
     </div>

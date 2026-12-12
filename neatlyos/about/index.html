@@ -48,11 +48,10 @@
       </div>
     </div>
   </header>
-  <main id="main">
+  <main id="main" class="about-bands">
     <section class="band band-cream">
       <div class="wrap prose">
         <h1>About</h1>
-        <h2>Vision</h2>
         <p>Every home in order, and a good living for the people who bring it.</p>
       </div>
     </section>
@@ -66,6 +65,8 @@
       <div class="wrap prose">
         <h2>Neatly Nash</h2>
         <p>Neatly Nash runs on Neatly OS. <a href="https://www.neatlynash.com/">Krista Halliwell</a> runs that business in Mount Juliet.</p>
+        <div class="placeholder-slot" data-flag="nicholas" role="img" aria-label="Placeholder for a photo of Krista">[PLACEHOLDER — Nicholas: photo of Krista for About]</div>
+        <blockquote class="pull-quote-slot placeholder" data-flag="nicholas">[PLACEHOLDER — Nicholas: pull quote from Krista. Do not invent one.]</blockquote>
       </div>
     </section>
     <section class="band band-bark">
@@ -86,6 +87,25 @@
           </svg>
         </span>
       </a>
+      <div class="iphone-lockup" id="notify">
+          <div class="iphone-lockup-row">
+            <img class="iphone-lockup-icon" src="../icon-192.png" width="48" height="48" alt="">
+            <div class="iphone-lockup-copy">
+              <p class="iphone-lockup-name">Neatly OS for iPhone</p>
+              <span class="tag">Coming soon</span>
+            </div>
+          </div>
+          <button type="button" class="notify-open" data-notify-open aria-expanded="false" aria-controls="notify-form-footer">Notify me</button>
+          <form class="stack notify-form" id="notify-form-footer" name="notify" method="POST" data-netlify="true" netlify-honeypot="bot-field" data-notify-form data-success="We'll email you when it's on the App Store.">
+            <input type="hidden" name="form-name" value="notify">
+            <p class="hp"><label>Leave this empty<input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+            <label>Email
+              <input type="email" name="email" autocomplete="email" required>
+            </label>
+            <button class="button" type="submit">Notify me</button>
+            <p class="form-note" data-form-status role="status"></p>
+          </form>
+        </div>
       <nav class="footer-links" aria-label="More">
         <a href="/for-organizers/">For organizers</a>
         <a href="/for-cleaners/">For cleaners</a>
@@ -97,5 +117,7 @@
       <p>© 2026 Neatly OS</p>
     </div>
   </footer>
+  <script src="../config.js"></script>
+  <script src="../js/site.js"></script>
 </body>
 </html>

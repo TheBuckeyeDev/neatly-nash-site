@@ -52,7 +52,7 @@
     <section class="band band-cream">
       <div class="wrap prose">
         <h1>Privacy</h1>
-        <p>A lawyer has not signed this page. What follows is what the app itself does today.</p>
+        <p class="placeholder" data-flag="nicholas">[PLACEHOLDER — Nicholas: final opening wording for Privacy. Flagged for your review. Do not ship lawyer-disclaimer copy.]</p>
         <p>Neatly OS keeps your business name, day rate, clients, jobs, notes, and photos on the device. On the web, that device is the browser you opened.</p>
         <p>Photos stay on the device. They are not served on a web link, and they are not uploaded for browsing. Cloud vision stays off. A photo is still priced on the device. If you share a code, photos are not included in the share file.</p>
         <p>Before any photo could be posted with your marketing, you choose whether names stay off, names stay on, or you want to be tagged. That choice is saved with a time stamp.</p>
@@ -62,7 +62,7 @@
         <p>If you make a share code, a copy is stored so another device can open that code. If you connect a pay account, that account's key stays on the Neatly OS server so a job can get a pay link. The password for the pay account stays on that company's site.</p>
         <p>A helper you add sees only the visits you pass, not your prices and not the rest of your clients.</p>
         <p>The app is for your business, not for children.</p>
-        <p>If you leave an email to hear when the iPhone app is ready, or you ask for something to be deleted, that message is saved so we can reply. It is not sold.</p>
+        <p>If you <a href="#notify">leave an email</a> to hear when the iPhone app is ready, or you ask for something to be deleted, that message is saved so we can reply. It is not sold.</p>
         <p>Questions: <a href="mailto:hello@neatlynash.com">hello@neatlynash.com</a></p>
       </div>
     </section>
@@ -84,6 +84,25 @@
           </svg>
         </span>
       </a>
+      <div class="iphone-lockup" id="notify">
+          <div class="iphone-lockup-row">
+            <img class="iphone-lockup-icon" src="../icon-192.png" width="48" height="48" alt="">
+            <div class="iphone-lockup-copy">
+              <p class="iphone-lockup-name">Neatly OS for iPhone</p>
+              <span class="tag">Coming soon</span>
+            </div>
+          </div>
+          <button type="button" class="notify-open" data-notify-open aria-expanded="false" aria-controls="notify-form-footer">Notify me</button>
+          <form class="stack notify-form" id="notify-form-footer" name="notify" method="POST" data-netlify="true" netlify-honeypot="bot-field" data-notify-form data-success="We'll email you when it's on the App Store.">
+            <input type="hidden" name="form-name" value="notify">
+            <p class="hp"><label>Leave this empty<input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+            <label>Email
+              <input type="email" name="email" autocomplete="email" required>
+            </label>
+            <button class="button" type="submit">Notify me</button>
+            <p class="form-note" data-form-status role="status"></p>
+          </form>
+        </div>
       <nav class="footer-links" aria-label="More">
         <a href="/for-organizers/">For organizers</a>
         <a href="/for-cleaners/">For cleaners</a>
@@ -95,5 +114,7 @@
       <p>© 2026 Neatly OS</p>
     </div>
   </footer>
+  <script src="../config.js"></script>
+  <script src="../js/site.js"></script>
 </body>
 </html>
