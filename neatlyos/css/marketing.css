@@ -484,10 +484,15 @@ form.stack.notify-form.is-open {
   }
   .header-cta { display: inline-flex; }
   .cta-row-iphone {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-16);
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    align-items: start;
+    column-gap: var(--space-16);
+    row-gap: var(--space-24);
+  }
+  .cta-row-iphone > .notify-form {
+    grid-column: 1 / -1;
   }
 }
 

@@ -63,7 +63,7 @@
     });
   }
 
-  function postForm(form, fields) {
+  function postForm(form, fields, endpoint) {
     var status = form.querySelector("[data-form-status]");
     var bot = form.querySelector("input[name=bot-field]");
     if (bot && bot.value) return;
@@ -72,9 +72,9 @@
       body.set(key, fields[key]);
     });
     if (bot) body.set("bot-field", bot.value || "");
-    var endpoint = form.getAttribute("action") || "/";
+    var url = endpoint || form.getAttribute("action") || "/";
     status.textContent = "Saving.";
-    fetch(endpoint, {
+    fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: body.toString()
@@ -103,7 +103,11 @@
       form.addEventListener("submit", function (event) {
         event.preventDefault();
         var address = (form.querySelector("input[type=email]") || {}).value || "";
-        postForm(form, { "form-name": "notify", email: address });
+        postForm(form, {
+          "form-name": "notify",
+          email: address,
+          page: location.pathname || "/"
+        }, "/api/notify");
       });
     });
   }
