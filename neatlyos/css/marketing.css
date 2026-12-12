@@ -162,6 +162,10 @@ h2 {
 .nav,
 .login-link,
 .header-cta { flex-shrink: 0; }
+.nav a[aria-current="page"] {
+  border-bottom: 1px solid var(--tan);
+  text-decoration: none;
+}
 .nav a,
 .nav span,
 .login-link {
@@ -337,7 +341,8 @@ h2 {
   .header-cta { display: inline-flex; }
 }
 
-.band { padding: 64px 0; scroll-margin-top: 6rem; }
+.band { padding: 40px 0; scroll-margin-top: 6rem; }
+.band-tight { padding-block: 28px; }
 .band-melon { background: var(--melon-band); }
 .band-cream { background: var(--cream); }
 .band-sage { background: var(--sage-band); }
@@ -429,12 +434,16 @@ h2 {
   text-decoration-color: var(--tan);
   text-underline-offset: 0.28em;
 }
-.band-bark .button {
-  background: var(--cream);
-  color: var(--bark);
+.pay-strip {
+  background: var(--sage-band);
+  margin-top: 0.75rem;
+  margin-inline: calc(50% - 50vw);
+  padding: 1rem calc(50vw - 50%) 0.25rem;
 }
-.band-bark .button:hover,
-.band-bark .button:focus-visible { color: var(--bark); }
+.pay-strip p { margin: 0.75rem 0 1rem; }
+.feature + .feature { border-top: 1px solid var(--tan); margin-top: 2rem; padding-top: 2rem; }
+.feature p { margin: 0 0 1rem; max-width: 36rem; }
+.page-lead { margin: 0 0 1.5rem; max-width: 36rem; }
 .site-footer {
   background: var(--cream);
   border-top: 1px solid var(--tan);
@@ -451,7 +460,8 @@ html.motion [data-reveal].in {
 
 @media (min-width: 860px) {
   h2 { font-size: 32px; line-height: 38px; }
-  .band { padding: 96px 0; }
+  .band { padding: 56px 0; }
+  .band-tight { padding-block: 40px; }
   .motion { max-width: 36rem; }
 }
 
