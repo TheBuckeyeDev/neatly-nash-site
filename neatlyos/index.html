@@ -53,9 +53,9 @@
         </span>
       </a>
       <nav class="nav" aria-label="Primary">
-        <span>Features</span>
+        <a href="#does">Features</a>
         <span>Pricing</span>
-        <span>FAQ</span>
+        <a href="#faq">FAQ</a>
       </nav>
       <a class="login-link" href="login/">Log in</a>
       <a class="button header-cta" href="https://app.neatlyos.com" rel="noopener">Use it on the web</a>
@@ -75,7 +75,7 @@
             </p>
           </div>
         </div>
-        <figure class="device">
+        <figure class="device" data-slot="hero-flow">
           <div class="device-frame">
             <div class="device-screen">
               <div class="device-island" aria-hidden="true"><span></span></div>
@@ -86,6 +86,118 @@
         </figure>
       </div>
     </section>
+
+    <section class="band band-melon" id="how" data-reveal>
+      <div class="wrap">
+        <p class="eyebrow">01</p>
+        <h2>How it works</h2>
+        <ol class="steps">
+          <li>Photos in.</li>
+          <li>Edit the price.</li>
+          <li>Deposit books it.</li>
+        </ol>
+        <figure class="motion" data-slot="how-1">
+          <img src="img/quote.png" width="780" height="1150" alt="A pantry draft at $750, most likely $750, from $750 to $1,200, plus about $90 in supplies." loading="lazy" decoding="async">
+        </figure>
+      </div>
+    </section>
+
+    <section class="band band-cream" id="does" data-reveal>
+      <div class="wrap">
+        <p class="eyebrow">02</p>
+        <h2>What it does</h2>
+        <ul class="does">
+          <li id="quote"><a href="#quote">Quote from photos</a> <span class="tag">Beta</span></li>
+          <li id="deposit"><a href="#deposit">Deposit holds the day</a></li>
+          <li id="clients"><a href="#clients">Every client, one list</a></li>
+          <li id="crew"><a href="#crew">Crew</a> <span class="tag">Soon</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band band-sage" id="paid" data-reveal>
+      <div class="wrap">
+        <p class="eyebrow">03</p>
+        <h2>How you get paid</h2>
+        <ul class="chips" aria-label="Pay apps">
+          <li>Venmo</li>
+          <li>Cash App</li>
+          <li>Stripe</li>
+          <li>Square</li>
+          <li>Chime</li>
+        </ul>
+        <p>Pay links work today.</p>
+        <figure class="motion" data-slot="pay-chips">
+          <img src="img/money.png" width="780" height="1150" alt="Invoices. Maya Ellis, $300 due Dec 13. Avery Quinn, $600 paid Nov 23." loading="lazy" decoding="async">
+        </figure>
+      </div>
+    </section>
+
+    <section class="band band-melon faq" id="faq" data-reveal>
+      <div class="wrap">
+        <p class="eyebrow">04</p>
+        <h2>FAQ</h2>
+        <details>
+          <summary>Do I need to be technical?</summary>
+          <p>No. You add a client, a price, and a date.</p>
+        </details>
+        <details>
+          <summary>Can I use it on a computer?</summary>
+          <p>Yes. The same clients and jobs open in a browser.</p>
+        </details>
+        <details>
+          <summary>How do I cancel?</summary>
+          <p>Nothing to cancel while this is free.</p>
+        </details>
+        <details>
+          <summary>See all</summary>
+          <p>Can a helper use it? You add a name and cell. They see the checklist, not your prices.</p>
+          <p>Can I change the price? Yes. You edit the number.</p>
+          <p>Do texts send from my number? Yes. A text opens your phone.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="band band-bark" id="close" data-reveal>
+      <div class="wrap">
+        <h2>Open the book.</h2>
+        <a class="button" href="https://app.neatlyos.com" rel="noopener">Use it on the web</a>
+      </div>
+    </section>
   </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <a class="lockup" href="/" aria-label="neatly os, home">
+        <span class="lockup-stack">
+          <span class="lockup-neatly">neatly</span>
+          <span class="lockup-os">os</span>
+          <svg class="lockup-sign" viewBox="190 684 650 72" aria-hidden="true" focusable="false">
+            <path d="M212 702Q512 736 812 702" fill="none" stroke="var(--bark)" stroke-width="34" stroke-linecap="round"/>
+          </svg>
+        </span>
+      </a>
+      <p>© 2026 Neatly OS</p>
+      <!-- TODO: support email is not set. -->
+      <!-- TODO: legal entity is not set. -->
+    </div>
+  </footer>
+  <script>
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.documentElement.classList.add("motion");
+      var reveal = document.querySelectorAll("[data-reveal]");
+      if ("IntersectionObserver" in window) {
+        var watcher = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            entry.target.classList.add("in");
+            watcher.unobserve(entry.target);
+          });
+        }, { threshold: 0.2 });
+        reveal.forEach(function (el) { watcher.observe(el); });
+      } else {
+        reveal.forEach(function (el) { el.classList.add("in"); });
+      }
+    }
+  </script>
 </body>
 </html>
