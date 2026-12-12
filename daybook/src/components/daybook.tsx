@@ -2622,10 +2622,6 @@ function DayRow({
             onAct(job, "schedule", date, photoRelease);
           }}
         >
-          <label>
-            {card.label}
-            <input type="date" value={date} aria-label={`Date for ${card.clientName}`} autoFocus onChange={(event) => onDate(event.target.value)} required />
-          </label>
           <fieldset className="photo-release">
             <legend>Photos for marketing</legend>
             <label className="check">
@@ -2641,6 +2637,10 @@ function DayRow({
               Post and tag me
             </label>
           </fieldset>
+          <label>
+            {card.label}
+            <input type="date" value={date} aria-label={`Date for ${card.clientName}`} autoFocus onChange={(event) => onDate(event.target.value)} required />
+          </label>
           <button className="primary" type="submit">
             Book {spokenDate(date)}
           </button>
