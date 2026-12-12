@@ -117,7 +117,7 @@ h1 {
 }
 .lockup-neatly { color: var(--bark); }
 .lockup-os {
-  color: var(--sage);
+  color: var(--bark);
   text-align: center;
   margin-top: 0.28rem;
 }
