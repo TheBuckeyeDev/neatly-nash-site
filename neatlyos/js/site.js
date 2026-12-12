@@ -71,8 +71,10 @@
     Object.keys(fields).forEach(function (key) {
       body.set(key, fields[key]);
     });
+    if (bot) body.set("bot-field", bot.value || "");
+    var endpoint = form.getAttribute("action") || "/";
     status.textContent = "Saving.";
-    fetch("/", {
+    fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: body.toString()
@@ -276,7 +278,7 @@
       event.preventDefault();
       var who = (form.querySelector("input[name=email]") || {}).value || "";
       var note = (form.querySelector("textarea[name=note]") || {}).value || "";
-      postForm(form, { "form-name": "delete", email: who, note: note });
+      postForm(form, { email: who, note: note });
     });
   }
 

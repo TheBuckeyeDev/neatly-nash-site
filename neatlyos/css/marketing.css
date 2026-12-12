@@ -149,7 +149,8 @@ h2 {
 }
 .lockup-neatly { color: var(--bark); }
 .lockup-os {
-  color: var(--sage);
+  /* Sage #A9C0B4 is 1.8:1 on cream; this darker sage clears 4.5:1. */
+  color: #55665c;
   text-align: center;
   margin-top: var(--space-4);
 }
@@ -422,7 +423,8 @@ h2 {
   font-size: 48px;
   line-height: 1;
   font-weight: 500;
-  color: var(--tan);
+  /* Tan #C68A50 is 2.75:1 on cream; this shade clears 3:1 for large text. */
+  color: #BC834C;
 }
 .motion {
   margin: var(--space-24) 0 0;
@@ -521,6 +523,7 @@ h2 {
   border-top: 1px solid var(--tan);
 }
 .include li:last-child { border-bottom: 1px solid var(--tan); }
+.include .tag { margin-left: var(--space-8); }
 .faq details { border-top: 1px solid var(--tan); }
 .faq details:last-of-type { border-bottom: 1px solid var(--tan); }
 .faq summary {
