@@ -12,7 +12,7 @@ export async function GET(request: Request) {
   if (viewer instanceof Response) return viewer;
   const code = new URL(request.url).searchParams.get("code") ?? "";
   const shelf = await readShared(code);
-  if (!shelf) return json({ error: "No book is shared with that code." }, 404);
+  if (!shelf) return json({ error: "No shared copy uses that code." }, 404);
   return json({ shelf });
 }
 

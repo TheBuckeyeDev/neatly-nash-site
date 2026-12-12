@@ -14,7 +14,7 @@ import {
   type FeedKind,
   type Visit,
 } from "../lib/book";
-import { PRODUCT_NAME } from "../lib/product";
+import { OPEN_WAIT_MS, PRODUCT_NAME, VALUE_LINE } from "../lib/product";
 import { LEAD_SOURCES, accounts, sourceLabel, type Person } from "../lib/clients";
 import {
   BIN_AMAZON,
@@ -243,15 +243,31 @@ const starter: Draft = {
   tasks: [...STARTING_TASKS],
 };
 
-export function Daybook({ initialTab = "home" }: { initialTab?: Tab }) {
+export function Daybook({
+  initialTab = "home",
+  startOnToday = true,
+  initialUsername = "",
+}: {
+  initialTab?: Tab;
+  startOnToday?: boolean;
+  initialUsername?: string;
+}) {
   return (
     <PayAccountsProvider>
-      <DaybookScreens initialTab={initialTab} />
+      <DaybookScreens initialTab={initialTab} startOnToday={startOnToday} initialUsername={initialUsername} />
     </PayAccountsProvider>
   );
 }
 
-function DaybookScreens({ initialTab }: { initialTab: Tab }) {
+function DaybookScreens({
+  initialTab,
+  startOnToday,
+  initialUsername,
+}: {
+  initialTab: Tab;
+  startOnToday: boolean;
+  initialUsername: string;
+}) {
   const [seed] = useState(() => demoShelf(utcToday()));
   const [tab, setTab] = useState<Tab>(initialTab);
   const [face, setFace] = useState<Face>("today");
@@ -280,6 +296,8 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   const [legal, setLegal] = useState<null | "privacy" | "terms">(null);
   const [creating, setCreating] = useState(false);
   const [forgotting, setForgotting] = useState(false);
+  const [blockedCreate, setBlockedCreate] = useState(false);
+  const [stalled, setStalled] = useState(false);
   const [ribbonHidden, setRibbonHidden] = useState(false);
   const [ready, setReady] = useState(false);
   const [posted, setPosted] = useState<string[]>([]);
@@ -354,25 +372,36 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
   }, [draft, savedMark]);
 
   useEffect(() => {
-    const today = utcToday();
-    restorePeekIfFresh(today);
-    const shelf = openBook().load();
-    setSettings(shelf.settings);
-    setConnections(shelf.connections);
-    setJobs(shelf.jobs);
-    setClients(shelf.clients);
-    setFeed(shelf.feed);
-    setMessages(shelf.messages);
-    setWaiting(shelf.waiting);
-    setPosted(shelf.posted);
-    setCrew(shelf.crew);
-    setExpenses(shelf.expenses);
-    setRequests(shelf.requests);
-    setSignedIn(shelf.signedIn);
-    setSample(shelf.sample);
-    setPeek(shelf.peek === true);
-    setReady(true);
-  }, []);
+    const timer = window.setTimeout(() => setStalled(true), OPEN_WAIT_MS);
+    try {
+      restorePeekIfFresh(utcToday());
+      const shelf = openBook().load();
+      setSettings(shelf.settings);
+      setConnections(shelf.connections);
+      setJobs(shelf.jobs);
+      setClients(shelf.clients);
+      setFeed(shelf.feed);
+      setMessages(shelf.messages);
+      setWaiting(shelf.waiting);
+      setPosted(shelf.posted);
+      setCrew(shelf.crew);
+      setExpenses(shelf.expenses);
+      setRequests(shelf.requests);
+      setSignedIn(shelf.signedIn);
+      setSample(shelf.sample);
+      setPeek(shelf.peek === true);
+      if (shelf.signedIn && startOnToday) {
+        setTab("flat");
+        setFace("today");
+      }
+    } catch {
+      // Private mode can throw on localStorage. The log-in screen still opens.
+    } finally {
+      window.clearTimeout(timer);
+      setReady(true);
+    }
+    return () => window.clearTimeout(timer);
+  }, [startOnToday]);
 
   useEffect(() => {
     let sentNew = false;
@@ -538,6 +567,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     refreshBook();
     setForgotting(false);
     setCreating(false);
+    setBlockedCreate(false);
     setTab("home");
     setTool(null);
     setFace("today");
@@ -573,11 +603,32 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     }
     setCreating(false);
     refreshBook();
-    setTab("home");
+    setTab("flat");
     setTool(null);
     setFace("today");
     setBanner("");
     return null;
+  }
+
+  async function joinShared(code: string): Promise<string | null> {
+    try {
+      const response = await fetch(`/api/share?code=${encodeURIComponent(code.trim().toUpperCase())}`);
+      const body = (await response.json().catch(() => null)) as { shelf?: string; error?: string } | null;
+      if (!response.ok || typeof body?.shelf !== "string") return body?.error ?? "No shared copy uses that code.";
+      const applied = openBook().applyRemote(body.shelf);
+      if ("error" in applied) return applied.error;
+      const shelf = openBook().load();
+      refreshBook();
+      setCreating(false);
+      if (shelf.signedIn) {
+        setTab("flat");
+        setFace("today");
+        setTool(null);
+      }
+      return null;
+    } catch {
+      return "Offline. Try the code when you're back.";
+    }
   }
 
   function openCapture(clientId: string | null) {
@@ -1412,10 +1463,7 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
     return (
       <main className="app gate">
         {!ready ? (
-          <div className="gate-screen">
-            <Mark large />
-            <p className="say">Opening the book.</p>
-          </div>
+          <Opening stalled={stalled} />
         ) : forgotting && memberHasLogin(ownerAccount) ? (
           <ForgotPassword
             onBack={() => setForgotting(false)}
@@ -1427,14 +1475,49 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
               if ("error" in reset) return reset.message;
               setForgotting(false);
               refreshBook();
+              setTab("flat");
+              setFace("today");
+              setTool(null);
               return null;
             }}
             onLegal={setLegal}
           />
-        ) : memberHasLogin(ownerAccount) && !creating ? (
+        ) : forgotting ? (
+          <NoPassword
+            onBack={() => setForgotting(false)}
+            onCreate={() => {
+              setForgotting(false);
+              setCreating(true);
+            }}
+            onLegal={setLegal}
+          />
+        ) : blockedCreate ? (
+          <AccountOnPhone
+            onLogin={() => setBlockedCreate(false)}
+            onForgot={() => {
+              setBlockedCreate(false);
+              setForgotting(true);
+            }}
+            onLegal={setLegal}
+          />
+        ) : creating ? (
+          <FirstRun
+            askBusiness={askBusiness}
+            onLookAround={startLookAround}
+            onBack={() => setCreating(false)}
+            onOpen={openOwnBook}
+            onJoin={joinShared}
+            onLegal={setLegal}
+          />
+        ) : (
           <SignIn
+            initialUsername={initialUsername}
             onLookAround={startLookAround}
             onForgot={() => setForgotting(true)}
+            onCreate={() => {
+              if (memberHasLogin(ownerAccount)) setBlockedCreate(true);
+              else setCreating(true);
+            }}
             onSubmit={async (username, password) => {
               if (signInLimited()) return "Too many tries. Wait a few minutes.";
               const problem = usernameProblem(username) ?? passwordProblem(password);
@@ -1450,29 +1533,12 @@ function DaybookScreens({ initialTab }: { initialTab: Tab }) {
               setBookMemory(undefined);
               setPeek(false);
               setCreating(false);
+              setBlockedCreate(false);
               refreshBook();
+              setTab("flat");
+              setFace("today");
+              setTool(null);
               return null;
-            }}
-            onLegal={setLegal}
-          />
-        ) : (
-          <FirstRun
-            askBusiness={askBusiness}
-            onLookAround={startLookAround}
-            onBack={creating ? () => setCreating(false) : undefined}
-            onOpen={openOwnBook}
-            onJoin={async (code) => {
-              try {
-                const response = await fetch(`/api/share?code=${encodeURIComponent(code.trim().toUpperCase())}`);
-                const body = (await response.json().catch(() => null)) as { shelf?: string; error?: string } | null;
-                if (!response.ok || typeof body?.shelf !== "string") return body?.error ?? "No book is shared with that code.";
-                const applied = openBook().applyRemote(body.shelf);
-                if ("error" in applied) return applied.error;
-                refreshBook();
-                return null;
-              } catch {
-                return "Offline. Open the shared book when you're back.";
-              }
             }}
             onLegal={setLegal}
           />
@@ -2549,7 +2615,7 @@ function Mark({ large = false }: { large?: boolean }) {
   return (
     <span className={large ? "mark large" : "mark"}>
       <span className="mark-neatly">neatly</span>
-      <svg className="mark-line" viewBox="180 688 660 56" aria-hidden="true" focusable="false">
+      <svg className="mark-line" viewBox="180 688 660 56" aria-hidden="true" focusable="false" shapeRendering="geometricPrecision">
         <path d="M212 702Q512 730 812 702" fill="none" stroke="currentColor" strokeWidth="14" strokeLinecap="round" />
       </svg>
       <span className="mark-os">os</span>
@@ -2646,11 +2712,11 @@ function FirstRun({
         </div>
       ) : null}
       <Mark large />
-      <h2>{askBusiness ? "Your book" : "Your sign-in"}</h2>
+      <h2>{askBusiness ? "Create account" : "Add a sign-in"}</h2>
       <p className="say">
         {askBusiness
           ? "Your business name and day rate, once, then a username and password."
-          : "A username and password, once, and the book you already have stays."}
+          : "A username and password, once. The jobs already on this phone stay."}
       </p>
       {askBusiness ? (
         <>
@@ -2685,6 +2751,7 @@ function FirstRun({
           ref={userField}
           value={username}
           onChange={(event) => setUsername(event.target.value)}
+          name="username"
           autoComplete="username"
           autoCapitalize="none"
           aria-invalid={problem?.field === "username"}
@@ -2697,6 +2764,7 @@ function FirstRun({
           ref={passwordField}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
+          name="password"
           type="password"
           autoComplete="new-password"
           aria-invalid={problem?.field === "password"}
@@ -2705,13 +2773,13 @@ function FirstRun({
       </label>
       <div className="gate-choices">
         <button className="primary" type="submit">
-          {askBusiness ? "Open my book" : "Save and open"}
+          {askBusiness ? "Create account" : "Save and log in"}
         </button>
         <button className="secondary" type="button" onClick={onLookAround}>
           Look around
         </button>
         <button className="text-btn" type="button" onClick={() => setJoining((open) => !open)}>
-          Open a shared book
+          Open with a share code
         </button>
       </div>
       {joining ? (
@@ -2732,23 +2800,28 @@ function FirstRun({
           </button>
         </div>
       ) : null}
+      <SiteLink />
       <LegalLinks onPick={onLegal} />
     </form>
   );
 }
 
 function SignIn({
+  initialUsername = "",
   onSubmit,
   onLegal,
   onLookAround,
   onForgot,
+  onCreate,
 }: {
+  initialUsername?: string;
   onSubmit: (username: string, password: string) => Promise<string | null>;
   onLegal: (kind: "privacy" | "terms") => void;
   onLookAround: () => void;
   onForgot: () => void;
+  onCreate: () => void;
 }) {
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(initialUsername);
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState("");
 
@@ -2761,28 +2834,47 @@ function SignIn({
       }}
     >
       <Mark large />
-      <h2>Sign in</h2>
-      <p className="say">Your username and password stay on this phone.</p>
+      <p className="value-line">{VALUE_LINE}</p>
+      <h2>Log in</h2>
       <label className={problem ? "field bad" : "field"}>
         Username
-        <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" autoCapitalize="none" />
+        <input
+          value={username}
+          onChange={(event) => setUsername(event.target.value)}
+          name="username"
+          autoComplete="username"
+          autoCapitalize="none"
+          enterKeyHint="next"
+        />
       </label>
       <label className={problem ? "field bad" : "field"}>
         Password
-        <input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete="current-password" />
+        <input
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          enterKeyHint="go"
+        />
         {problem ? <span className="field-error">{problem}</span> : null}
       </label>
       <div className="gate-choices">
         <button className="primary" type="submit">
-          Sign in
+          Log in
         </button>
-        <button className="secondary" type="button" onClick={onLookAround}>
+        <button className="secondary" type="button" onClick={onCreate}>
+          Create account
+        </button>
+        <button className="text-btn" type="button" onClick={onLookAround}>
           Look around
         </button>
+        <button className="text-btn" type="button" onClick={onForgot}>
+          Forgot password
+        </button>
       </div>
-      <button className="text-btn" type="button" onClick={onForgot}>
-        Forgot password
-      </button>
+      <p className="gate-note">Your username and password stay on this phone.</p>
+      <SiteLink />
       <LegalLinks onPick={onLegal} />
     </form>
   );
@@ -2823,18 +2915,111 @@ function ForgotPassword({
       <p className="say">This sets a new lock on this phone. You don't need the old password.</p>
       <label className={problem ? "field bad" : "field"}>
         New password
-        <input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete="new-password" />
+        <input value={password} onChange={(event) => setPassword(event.target.value)} name="new-password" type="password" autoComplete="new-password" />
       </label>
       <label className="field">
         Again
-        <input value={again} onChange={(event) => setAgain(event.target.value)} type="password" autoComplete="new-password" />
+        <input value={again} onChange={(event) => setAgain(event.target.value)} name="confirm-password" type="password" autoComplete="new-password" />
         {problem ? <span className="field-error">{problem}</span> : null}
       </label>
       <button className="primary" type="submit">
-        Save and open
+        Save and log in
       </button>
+      <SiteLink />
       <LegalLinks onPick={onLegal} />
     </form>
+  );
+}
+
+function Opening({ stalled }: { stalled: boolean }) {
+  return (
+    <div className="gate-screen" data-opening="" role="status" aria-live="polite" aria-busy="true">
+      <Mark large />
+      <p className="say" data-opening-note="" hidden={stalled}>
+        Opening Neatly OS.
+      </p>
+      <p className="say" data-opening-slow="" hidden={!stalled}>
+        This is taking a while.
+      </p>
+      <a className="primary opening-retry" data-opening-retry="" hidden={!stalled} href="/">
+        Try again
+      </a>
+      <noscript>
+        <p className="say">Reload this page. JavaScript has to run for Neatly OS to open.</p>
+        <SiteLink />
+      </noscript>
+    </div>
+  );
+}
+
+function NoPassword({
+  onBack,
+  onCreate,
+  onLegal,
+}: {
+  onBack: () => void;
+  onCreate: () => void;
+  onLegal: (kind: "privacy" | "terms") => void;
+}) {
+  return (
+    <div className="gate-screen">
+      <div className="back-row">
+        <button className="text-btn" type="button" onClick={onBack}>
+          Back
+        </button>
+      </div>
+      <Mark large />
+      <h2>Forgot password</h2>
+      <p className="say">No password is saved on this phone yet.</p>
+      <div className="gate-choices">
+        <button className="primary" type="button" onClick={onCreate}>
+          Create account
+        </button>
+      </div>
+      <SiteLink />
+      <LegalLinks onPick={onLegal} />
+    </div>
+  );
+}
+
+function AccountOnPhone({
+  onLogin,
+  onForgot,
+  onLegal,
+}: {
+  onLogin: () => void;
+  onForgot: () => void;
+  onLegal: (kind: "privacy" | "terms") => void;
+}) {
+  return (
+    <div className="gate-screen">
+      <div className="back-row">
+        <button className="text-btn" type="button" onClick={onLogin}>
+          Back
+        </button>
+      </div>
+      <Mark large />
+      <h2>Create account</h2>
+      <p className="say">An account is already on this phone. Log in with it, or set a new password.</p>
+      <div className="gate-choices">
+        <button className="primary" type="button" onClick={onLogin}>
+          Log in
+        </button>
+        <button className="secondary" type="button" onClick={onForgot}>
+          Forgot password
+        </button>
+      </div>
+      <SiteLink />
+      <LegalLinks onPick={onLegal} />
+    </div>
+  );
+}
+
+function SiteLink() {
+  return (
+    <a className="gate-site" href="https://neatlyos.com">
+      neatlyos.com
+    </a>
   );
 }
 

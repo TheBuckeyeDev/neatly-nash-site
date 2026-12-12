@@ -1026,8 +1026,8 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
   .run-qty { min-width: 0; text-align: left; }
 }
 
-body:has(.app.gate)::before { background: var(--paper); }
-.app.gate { padding-bottom: 48px; }
+body:has(.app.gate)::before { background: var(--melon); }
+.app.gate { padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
 .gate-screen { max-width: 24rem; }
 .gate-screen .mark.large { margin: 8px 0 34px; }
 @media (max-width: 800px) {
@@ -1045,6 +1045,66 @@ body:has(.app.gate)::before { background: var(--paper); }
   line-height: 1.45;
   color: var(--muted);
 }
+.gate-screen .value-line {
+  margin: 0 0 20px;
+  max-width: 18rem;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  color: var(--bark);
+}
+.gate-screen .primary,
+.gate-screen a.primary {
+  background: var(--melon);
+  color: var(--bark);
+}
+.gate-screen .primary:hover,
+.gate-screen .primary:active,
+.gate-screen a.primary:hover,
+.gate-screen a.primary:active {
+  background: #e4bc8b;
+  color: var(--bark);
+}
+.gate-screen .secondary {
+  border-color: var(--sage-deep);
+  color: var(--bark);
+  background: transparent;
+}
+.gate-screen input {
+  min-height: 48px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.gate-screen input:-webkit-autofill,
+.gate-screen input:-webkit-autofill:hover,
+.gate-screen input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--ink);
+  caret-color: var(--ink);
+  box-shadow: 0 0 0 1000px var(--paper) inset;
+}
+.gate-screen {
+  background: var(--paper);
+}
+.gate-note {
+  margin: 20px 0 0;
+  max-width: 22rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+.gate-site {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  margin-top: 4px;
+  color: var(--bark);
+  font-weight: 500;
+}
+.opening-retry { margin-top: 24px; width: 100%; justify-content: center; }
+.opening-retry[hidden],
+.gate-screen [hidden] { display: none; }
 .gate-screen .text-btn { font-size: 0.95rem; }
 .legal-links { display: flex; gap: 16px; margin-top: 28px; }
 .legal .say { margin-top: 14px; }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { isProductName, PRODUCT_NAME } from "./product.ts";
+import { isProductName, PAGE_COLOR, PRODUCT_NAME, THEME_COLOR, VALUE_LINE } from "./product.ts";
 
 test("the product name is Neatly OS, and older names still stay off a client's page", () => {
   assert.equal(PRODUCT_NAME, "Neatly OS");
@@ -12,6 +12,10 @@ test("the product name is Neatly OS, and older names still stay off a client's p
   assert.equal(isProductName("Neatly Nash"), false);
   assert.equal(isProductName(""), false);
   assert.equal(isProductName(undefined), false);
+  assert.equal(VALUE_LINE, "The price for the work, said in the room.");
+  assert.equal(THEME_COLOR, "#F2C9A0");
+  assert.equal(PAGE_COLOR, "#FBF7EE");
+  assert.doesNotMatch(VALUE_LINE, /\u2014/);
 });
 
 test("the installed app and the phone page are named Neatly OS", () => {
@@ -46,7 +50,14 @@ test("the installed app and the phone page are named Neatly OS", () => {
   assert.equal(screen.includes("mark-rule"), false);
   assert.equal(screen.includes("mark-business"), false);
   assert.match(layout, /title: PRODUCT_NAME/);
+  assert.match(layout, /themeColor: THEME_COLOR/);
+  assert.match(layout, /src="\/opening\.js"/);
   assert.match(manifest, /name: PRODUCT_NAME/);
+  assert.match(manifest, /theme_color: THEME_COLOR/);
+  assert.match(manifest, /background_color: PAGE_COLOR/);
+  const watch = readFileSync(new URL("../../public/opening.js", import.meta.url), "utf8");
+  assert.match(watch, /data-opening-retry/);
+  assert.match(watch, /2500/);
   const plist = readFileSync(new URL("../../ios/App/App/Info.plist", import.meta.url), "utf8");
   assert.match(plist, /<key>CFBundleDisplayName<\/key>\s*<string>Neatly OS<\/string>/);
   assert.match(plist, /<key>CFBundleName<\/key>\s*<string>Neatly OS<\/string>/);
@@ -98,6 +109,7 @@ test("a desktop pin uses the home screen icon", () => {
   assert.match(mobile, /rel="apple-touch-icon" href="\/apple-touch-icon\.png"/);
   assert.match(mobile, /rel="icon" href="\/favicon\.ico"/);
   assert.match(mobile, /rel="icon" href="\/icon-192\.png"/);
+  assert.match(mobile, /name="theme-color" content="#F2C9A0"/);
 
   const png = (name: string) => readFileSync(new URL(`../../public/${name}`, import.meta.url));
   const size = (bytes: Buffer) => ({ w: bytes.readUInt32BE(16), h: bytes.readUInt32BE(20) });
@@ -125,4 +137,28 @@ test("a desktop pin uses the home screen icon", () => {
   assert.equal(worker.includes("sortlight-static"), false);
   assert.match(worker, /pathname === "\/favicon\.ico"/);
   assert.match(worker, /pathname === "\/apple-touch-icon\.png"/);
+});
+
+test("the marketing page hands a username to the app and keeps each shot distinct", () => {
+  const home = readFileSync(new URL("../../../neatlyos/index.html", import.meta.url), "utf8");
+  const login = readFileSync(new URL("../../../neatlyos/login/index.html", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../../../neatlyos/css/site.css", import.meta.url), "utf8");
+  const page = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
+  assert.match(home, /You do the work\. Neatly OS runs the book\./);
+  assert.match(home, /home organizers and house cleaners/);
+  assert.match(home, /Already have an account\?/);
+  assert.match(home, /Also used by stagers, move managers, and declutterers\./);
+  assert.match(home, /Neatly Nash runs on Neatly OS/);
+  assert.match(home, /\$1,050/);
+  assert.match(home, /Get the app/);
+  assert.doesNotMatch(home, /card-deposit\.png/);
+  const shots = [...home.matchAll(/src="(img\/[^"]+\.png)"/g)].map((match) => match[1]);
+  assert.equal(new Set(shots).size, shots.length);
+  assert.ok(shots.every((src) => src.startsWith("img/") && !src.includes("card-")));
+  assert.match(login, /name="username"/);
+  assert.doesNotMatch(login, /type="password"/);
+  assert.match(css, /background: var\(--paper\)/);
+  assert.doesNotMatch(css, /\.site-header \.login-link \{ display: none/);
+  assert.match(page, /initialUsername/);
+  assert.doesNotMatch(page, /password/);
 });
