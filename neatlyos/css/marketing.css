@@ -523,6 +523,7 @@ h2 {
   border-top: 1px solid var(--tan);
 }
 .include li:last-child { border-bottom: 1px solid var(--tan); }
+.include .tag { margin-left: var(--space-8); }
 .faq details { border-top: 1px solid var(--tan); }
 .faq details:last-of-type { border-bottom: 1px solid var(--tan); }
 .faq summary {
