@@ -24,15 +24,21 @@
       </nav>
       <div class="actions">
         <a class="login-link" href="/login/" aria-current="page">Log in</a>
-        <a class="button button-primary" data-app-link href="https://app.neatlyos.com">Try it free on the web</a>
+        <a class="button button-primary" data-app-link href="https://app.neatlyos.com">Get the app</a>
       </div>
     </div>
   </header>
   <main id="main" class="wrap page-main">
     <p class="eyebrow">Sign in</p>
-    <h1>Open Neatly OS</h1>
-    <p>The app that is live today signs in with a username and password kept on the device. This page does not take that password.</p>
-    <p><a class="button button-primary" data-app-link href="https://app.neatlyos.com">Try it free on the web</a></p>
+    <h1>Log in</h1>
+    <p>Your sign-in is a username and password kept on this phone. This page does not take the password. Continue opens the app with your username filled in.</p>
+    <form class="stack" data-login-form method="get" action="https://app.neatlyos.com">
+      <label>Username
+        <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="40">
+      </label>
+      <button type="submit">Continue</button>
+    </form>
+    <p>No account yet? <a data-app-link href="https://app.neatlyos.com">Create one in the app</a>.</p>
     <h2>On your iPhone</h2>
     <p>Open Neatly OS in Safari, tap Share, then Add to Home Screen. The App Store listing is not up yet. When it is, the button on the home page will say App Store instead of Coming soon.</p>
   </main>
