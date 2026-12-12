@@ -25,7 +25,7 @@ export function clientTimeline(clientName: string, checklist: readonly Row[] | u
 /** A line for a post. The client's name is not in it. */
 export function postPull(town: string, checklist: readonly Row[] | undefined): string {
   const place = town.trim() || "a home";
-  const done = (checklist ?? []).filter((row) => isSpaceId(row.spaceId) && row.afterId).map((row) => spaceName(row.spaceId));
+  const done = (checklist ?? []).flatMap((row) => (isSpaceId(row.spaceId) && row.afterId ? [spaceName(row.spaceId)] : []));
   if (done.length === 0) return `A ${place} visit. The photos stay on the phone.`;
   return `A ${place} ${done.join(" and ")}. Before and after stay on the phone.`;
 }
