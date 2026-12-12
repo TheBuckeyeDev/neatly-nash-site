@@ -9,45 +9,71 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#FBF7EE">
   <link rel="icon" href="/favicon.ico" sizes="any">
-  <link rel="stylesheet" href="../css/site.css">
+  <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="../css/marketing.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
-    <div class="wrap">
-      <a class="mark" href="/" aria-label="Neatly OS, home">Neatly OS</a>
-      <nav class="nav" aria-label="Page">
-        <a href="/#how">How it works</a>
-        <a href="/#does">What it does</a>
-        <a href="/#pricing">Pricing</a>
-        <a href="/#faq">FAQ</a>
+    <div class="wrap bar">
+      <a class="lockup" href="/" aria-label="neatly os, home">
+        <span class="lockup-stack">
+          <span class="lockup-neatly">neatly</span>
+          <span class="lockup-os">os</span>
+          <svg class="lockup-sign" viewBox="190 684 650 72" aria-hidden="true" focusable="false">
+            <path d="M212 702Q512 736 812 702" fill="none" stroke="var(--bark)" stroke-width="34" stroke-linecap="round"/>
+          </svg>
+        </span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="/features/">Features</a>
+        <a href="/pricing/">Pricing</a>
+        <a href="/faq/">FAQ</a>
       </nav>
-      <div class="actions">
+      <div class="header-actions">
         <a class="login-link" href="/login/" aria-current="page">Log in</a>
-        <a class="button button-primary" data-app-link href="https://app.neatlyos.com">Get the app</a>
+        <a class="button header-cta" href="https://app.neatlyos.com" rel="noopener">Use it on the web</a>
       </div>
     </div>
   </header>
-  <main id="main" class="wrap page-main">
-    <p class="eyebrow">Sign in</p>
-    <h1>Log in</h1>
-    <p>Your sign-in is a username and password kept on this phone. This page does not take the password. Continue opens the app with your username filled in.</p>
-    <form class="stack" data-login-form method="get" action="https://app.neatlyos.com">
-      <label>Username
-        <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="40">
-      </label>
-      <button type="submit">Continue</button>
-    </form>
-    <p>No account yet? <a data-app-link href="https://app.neatlyos.com">Create one in the app</a>.</p>
-    <h2>On your iPhone</h2>
-    <p>Open Neatly OS in Safari, tap Share, then Add to Home Screen. The App Store listing is not up yet. When it is, the button on the home page will say App Store instead of Coming soon.</p>
+  <main id="main" class="page-main">
+    <div class="wrap">
+      <p class="eyebrow">Sign in</p>
+      <h1>Log in</h1>
+      <p>Your sign-in is a username and password kept on this phone. This page does not take the password. Continue opens the app with your username filled in.</p>
+      <form class="stack" data-login-form method="get" action="https://app.neatlyos.com">
+        <label>Username
+          <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="40">
+        </label>
+        <button class="button" type="submit">Continue</button>
+      </form>
+      <p>No account yet? <a href="https://app.neatlyos.com" rel="noopener">Create one in the app</a>.</p>
+      <h2>On your iPhone</h2>
+      <p>Open Neatly OS in Safari, tap Share, then Add to Home Screen. The App Store listing is not up yet.</p>
+    </div>
   </main>
   <footer class="site-footer">
     <div class="wrap">
-      <a href="/privacy/">Privacy Policy</a>
-      <a href="/terms/">Terms</a>
-      <a href="/support/">Support</a>
-      <a href="/delete/">Delete my account</a>
+      <a class="lockup" href="/" aria-label="neatly os, home">
+        <span class="lockup-stack">
+          <span class="lockup-neatly">neatly</span>
+          <span class="lockup-os">os</span>
+          <svg class="lockup-sign" viewBox="190 684 650 72" aria-hidden="true" focusable="false">
+            <path d="M212 702Q512 736 812 702" fill="none" stroke="var(--bark)" stroke-width="34" stroke-linecap="round"/>
+          </svg>
+        </span>
+      </a>
+      <nav class="footer-links" aria-label="More">
+        <a href="/for-organizers/">For organizers</a>
+        <a href="/for-cleaners/">For cleaners</a>
+        <a href="/about/">About</a>
+        <a href="/support/">Support</a>
+        <a href="/privacy/">Privacy</a>
+        <a href="/terms/">Terms</a>
+        <a href="/delete/">Delete my account</a>
+      </nav>
+      <p>© 2026 Neatly OS</p>
     </div>
   </footer>
   <script src="../config.js"></script>

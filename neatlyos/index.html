@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Neatly OS</title>
+  <title>Neatly OS: quotes, deposits and invoices for home organizers and cleaners</title>
   <meta name="description" content="Quotes, deposits, crew and invoices for home organizers and cleaners.">
   <link rel="canonical" href="https://neatlyos.com/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Neatly OS">
+  <meta property="og:title" content="Neatly OS: quotes, deposits and invoices for home organizers and cleaners">
   <meta property="og:description" content="Quotes, deposits, crew and invoices for home organizers and cleaners.">
   <meta property="og:url" content="https://neatlyos.com/">
   <meta property="og:image" content="https://neatlyos.com/og.png">
@@ -15,7 +15,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Neatly OS. You do the work. Neatly OS runs the book.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Neatly OS">
+  <meta name="twitter:title" content="Neatly OS: quotes, deposits and invoices for home organizers and cleaners">
   <meta name="twitter:description" content="Quotes, deposits, crew and invoices for home organizers and cleaners.">
   <meta name="twitter:image" content="https://neatlyos.com/og.png">
   <meta name="twitter:image:alt" content="Neatly OS. You do the work. Neatly OS runs the book.">
@@ -57,8 +57,10 @@
         <a href="/pricing/">Pricing</a>
         <a href="/faq/">FAQ</a>
       </nav>
-      <a class="login-link" href="login/">Log in</a>
-      <a class="button header-cta" href="https://app.neatlyos.com" rel="noopener">Use it on the web</a>
+      <div class="header-actions">
+        <a class="login-link" href="login/">Log in</a>
+        <a class="button header-cta" href="https://app.neatlyos.com" rel="noopener">Try it free</a>
+      </div>
     </div>
   </header>
   <main id="main">
@@ -75,6 +77,7 @@
               <span class="app-store-soon">(coming soon)</span>
             </p>
           </div>
+          <p class="hero-note">Free while we build. No card needed.</p>
         </div>
         <figure class="device" data-slot="hero-flow">
           <div class="device-frame">
@@ -198,12 +201,11 @@
         <a href="/terms/">Terms</a>
       </nav>
       <p>© 2026 Neatly OS</p>
-      <!-- TODO: legal entity is not set. -->
     </div>
   </footer>
   <script>
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      document.documentElement.classList.add("motion");
+      document.documentElement.classList.add("has-reveal");
       var reveal = document.querySelectorAll("[data-reveal]");
       if ("IntersectionObserver" in window) {
         var watcher = new IntersectionObserver(function (entries) {
