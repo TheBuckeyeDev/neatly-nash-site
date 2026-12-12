@@ -7,9 +7,6 @@ export default function NotFound() {
       <p className="mark large" style={{ marginBottom: "1.5rem" }}>
         <span className="mark-neatly">Neatly</span> <span className="mark-os">OS</span>
       </p>
-      <p className="eyebrow" style={{ margin: "0 0 0.5rem", color: "var(--tan-eyebrow)" }}>
-        {PRODUCT_NAME}
-      </p>
       <h1 style={{ fontFamily: "var(--font-display)", fontSize: "2.4rem", lineHeight: 1.15, margin: "0 0 0.75rem" }}>
         That page is not here.
       </h1>
