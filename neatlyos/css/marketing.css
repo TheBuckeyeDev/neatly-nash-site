@@ -48,10 +48,12 @@ body {
   line-height: 26px;
 }
 main {
+  flex: 1;
   display: flex;
   flex-direction: column;
   background: var(--cream);
 }
+main > .band:last-of-type { flex: 1 0 auto; }
 img { max-width: 100%; height: auto; }
 a { color: var(--bark); }
 :focus-visible {
@@ -451,11 +453,11 @@ h2 {
 .site-footer .lockup { margin-bottom: 0.75rem; }
 .site-footer p { margin: 0; }
 
-html.motion [data-reveal] { transform: translateY(12px); }
-html.motion [data-reveal].in {
-  transform: none;
-  transition: transform 300ms ease;
+@keyframes rise {
+  from { transform: translateY(12px); }
+  to { transform: none; }
 }
+html.motion [data-reveal].in { animation: rise 300ms ease; }
 
 @media (min-width: 860px) {
   h2 { font-size: 32px; line-height: 38px; }
@@ -478,5 +480,5 @@ html.motion [data-reveal].in {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  html.motion [data-reveal] { transform: none; }
+  html.motion [data-reveal].in { animation: none; }
 }
