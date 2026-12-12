@@ -1,6 +1,9 @@
 {
   "name": "neatlyos-marketing",
   "private": true,
+  "scripts": {
+    "check:trust": "node scripts/check-trust.mjs"
+  },
   "dependencies": {
     "@netlify/blobs": "^9.1.1"
   }
