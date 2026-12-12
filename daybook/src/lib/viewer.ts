@@ -23,14 +23,20 @@ function deployedHost(): boolean {
   );
 }
 
+function signInNeeded(status: number): Response {
+  return Response.json({ error: `Sign in to use ${PRODUCT_NAME}.` }, { status, headers: noStore });
+}
+
 export async function requireViewer(request: Request): Promise<Viewer | Response> {
   const identity = await requireIdentity(request);
-  if (identity instanceof Response) return identity;
+  if (identity instanceof Response) {
+    return identity.status === 401 ? signInNeeded(401) : identity;
+  }
   if (identity.simulated && deployedHost()) {
-    return Response.json({ error: "unauthorized", reason: "missing_header" }, { status: 401, headers: noStore });
+    return signInNeeded(401);
   }
   if (identity.kind !== "person") {
-    return Response.json({ error: `Sign in to use ${PRODUCT_NAME}.` }, { status: 403, headers: noStore });
+    return signInNeeded(403);
   }
   return identity as Viewer;
 }

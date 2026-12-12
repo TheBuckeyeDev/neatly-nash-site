@@ -132,6 +132,7 @@ import {
 } from "../lib/pricing";
 import { longDate } from "../lib/tuneup";
 import { bookTotals, extrasLine, owedCents, owedLine, priceLine, workCents } from "../lib/money";
+import { joinShareError } from "../lib/share";
 
 export type Tab = "home" | "flat" | "people" | "desk";
 type Face = "today" | "quote";
@@ -275,6 +276,7 @@ function DaybookScreens({
   startOnToday: boolean;
   initialUsername: string;
 }) {
+  const { refresh: refreshPay } = usePayAccounts();
   const [seed] = useState(() => demoShelf(utcToday()));
   const [tab, setTab] = useState<Tab>(initialTab);
   const [face, setFace] = useState<Face>("today");
@@ -351,8 +353,9 @@ function DaybookScreens({
         if (count > 0) setBanner("Back online. Sent what was waiting.");
       });
     }
-    const code = openBook().load().shareCode;
-    if (code) {
+    const shelf = openBook().load();
+    const code = shelf.shareCode;
+    if (code && shelf.signedIn && !shelf.peek) {
       void fetch(`/api/share?code=${encodeURIComponent(code)}`)
         .then(async (response) => {
           const body = (await response.json().catch(() => null)) as { shelf?: string } | null;
@@ -461,11 +464,20 @@ function DaybookScreens({
   }, []);
 
   useEffect(() => {
+    if (!signedIn || peek) {
+      setModelOn(false);
+      return;
+    }
     void fetch("/api/read", { headers: { accept: "application/json" } })
       .then((response) => (response.ok ? response.json() : null))
       .then((body: { model?: boolean } | null) => setModelOn(Boolean(body?.model)))
       .catch(() => setModelOn(false));
-  }, []);
+  }, [signedIn, peek]);
+
+  useEffect(() => {
+    if (!signedIn || peek) return;
+    refreshPay();
+  }, [signedIn, peek, refreshPay]);
 
   useEffect(() => {
     if (!signedIn || peek) return;
@@ -626,11 +638,8 @@ function DaybookScreens({
     try {
       const response = await fetch(`/api/share?code=${encodeURIComponent(code.trim().toUpperCase())}`);
       const body = (await response.json().catch(() => null)) as { shelf?: string; error?: string } | null;
-      if (response.status >= 500) {
-        return body?.error ?? "The book server failed. Try again.";
-      }
       if (!response.ok || typeof body?.shelf !== "string") {
-        return body?.error ?? "No shared copy uses that code.";
+        return joinShareError(response.status, body?.error);
       }
       const applied = openBook().applyRemote(body.shelf);
       if ("error" in applied) return applied.error;
@@ -2148,6 +2157,7 @@ function DaybookScreens({
               jobs={jobs}
               onSaved={setConnections}
               onMatch={recordBankMatch}
+              enabled={!peek}
             />
           ) : null}
           {desk === "rates" && settings ? <RatesPanel settings={settings} setSettings={ratesSaved} /> : null}
@@ -4995,16 +5005,18 @@ function ConnectionsPanel({
   jobs,
   onSaved,
   onMatch,
+  enabled = true,
 }: {
   connections: Connections;
   jobs: Job[];
   onSaved: (connections: Connections) => void;
   onMatch: (match: DepositMatch) => void;
+  enabled?: boolean;
 }) {
   const [draft, setDraft] = useState(connections);
   const [message, setMessage] = useState("");
   const [booksNote, setBooksNote] = useState("");
-  const tools = useToolStatus();
+  const tools = useToolStatus(enabled);
   const clientName = CLIENT_TOOLS.find((tool) => tool.id === draft.clientTool)?.name ?? "HoneyBook";
 
   useEffect(() => {

@@ -17,6 +17,13 @@ export function validShareCode(code: string): boolean {
   return CODE.test(code.trim().toUpperCase());
 }
 
+/** Words the other phone shows when opening a shared copy fails. */
+export function joinShareError(status: number, error?: string): string {
+  if (status === 401) return "Sign in before opening a shared copy.";
+  if (status >= 500) return "The book server failed. Try again.";
+  return error?.trim() || "No shared copy uses that code.";
+}
+
 type Row = Record<string, unknown>;
 
 function asShelf(raw: string): Row {

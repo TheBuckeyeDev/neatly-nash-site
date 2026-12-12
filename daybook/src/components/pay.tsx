@@ -21,7 +21,6 @@ export function PayAccountsProvider({ children }: { children: React.ReactNode })
       })
       .catch(() => setStatus(NO_ACCOUNTS));
   }, []);
-  useEffect(refresh, [refresh]);
   return <AccountsContext.Provider value={{ status, refresh }}>{children}</AccountsContext.Provider>;
 }
 
