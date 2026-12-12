@@ -26,14 +26,11 @@
   --melon: #F2C9A0;
   --sage: #A9C0B4;
   --tan: #C68A50;
-  /* Sampled from the How it works Melon band. Solid --melon is stronger. */
-  --melon-band: #F2DBC1;
-  --sage-band: color-mix(in srgb, var(--sage) 40%, var(--cream));
   color-scheme: light;
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; scroll-padding-top: 8rem; }
 body {
   margin: 0;
   width: 100vw;
@@ -207,15 +204,14 @@ h2 {
   align-items: center;
   min-height: 0;
   padding: 28px 0 16px;
-  background: var(--melon-band);
+  background: var(--melon);
+  color: var(--bark);
 }
 .hero-grid {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
-  width: 100%;
   min-height: 0;
-  flex: 1;
 }
 .lede {
   margin: 0;
@@ -333,30 +329,53 @@ h2 {
   .hero { padding: 48px 0; }
   .hero-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 19rem);
     align-items: center;
     gap: 3.5rem;
   }
-  .device-frame { width: 19rem; }
+  .hero .device-frame { width: 100%; max-width: 19rem; }
   .header-cta { display: inline-flex; }
 }
 
-.band { padding: 48px 0; scroll-margin-top: 6rem; }
-.band-melon { background: var(--melon-band); }
-.band-cream { background: var(--cream); }
-.band-sage { background: var(--sage-band); }
+.band { padding: 48px 0; scroll-margin-top: 8rem; }
+.band-melon { background: var(--melon); color: var(--bark); }
+.band-cream { background: var(--cream); color: var(--bark); }
+.band-sage { background: var(--sage); color: var(--bark); }
 .band-bark {
   background: var(--bark);
   color: var(--cream);
 }
 .band-bark a { color: var(--cream); }
+.band-bark .button {
+  background: var(--melon);
+  color: var(--bark);
+}
+.band-bark .button:hover,
+.band-bark .button:focus-visible { color: var(--bark); }
 .band + .band { border-top: 1px solid var(--tan); }
 .steps {
   margin: 0;
   padding: 0;
   list-style: none;
+  counter-reset: step;
 }
-.steps li + li { margin-top: 0.35rem; }
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  counter-increment: step;
+}
+.steps li + li { margin-top: 0.75rem; }
+.steps li::before {
+  content: counter(step);
+  flex: none;
+  width: 2.4rem;
+  font-family: "Cormorant Garamond", "Palatino Linotype", Palatino, serif;
+  font-size: 48px;
+  line-height: 1;
+  font-weight: 500;
+  color: var(--tan);
+}
 .motion {
   margin: 1.5rem 0 0;
   aspect-ratio: 16 / 10;
@@ -383,6 +402,14 @@ h2 {
   border-top: 1px solid var(--tan);
 }
 .does li:last-child { border-bottom: 1px solid var(--tan); }
+.band-sage .does li {
+  border: 0;
+  margin-top: 0.5rem;
+  padding: 0 0.35rem 0 1rem;
+  border-radius: 999px;
+  background: var(--cream);
+}
+.band-sage .does li:last-child { border: 0; }
 .does a {
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -402,7 +429,7 @@ h2 {
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1.5rem;
+  gap: 0.5rem;
   margin: 0 0 1rem;
   padding: 0;
   list-style: none;
@@ -411,13 +438,10 @@ h2 {
   display: inline-flex;
   align-items: center;
   min-height: 48px;
-  padding: 0;
-}
-.sage-mark {
-  width: 3.5rem;
-  height: 4px;
-  margin: 0.15rem 0 1rem;
-  background: var(--sage);
+  padding: 0 1rem;
+  border-radius: 999px;
+  background: var(--melon);
+  color: var(--bark);
 }
 .faq details { border-top: 1px solid var(--tan); }
 .faq details:last-of-type { border-bottom: 1px solid var(--tan); }
@@ -437,8 +461,11 @@ h2 {
   text-decoration-color: var(--tan);
   text-underline-offset: 0.28em;
 }
-.feature { scroll-margin-top: 6rem; padding: 1.75rem 0; }
-.feature + .feature { border-top: 1px solid var(--tan); }
+.feature { scroll-margin-top: 8rem; padding: 48px 0; }
+.feature-cream { background: var(--cream); color: var(--bark); }
+.feature-melon { background: var(--melon); color: var(--bark); }
+.feature-sage { background: var(--sage); color: var(--bark); }
+.feature-sage .tag { background: var(--cream); color: var(--bark); }
 .feature h2 { margin-bottom: 0.35rem; }
 .feature p { margin: 0; max-width: 36rem; }
 .feature .tag { margin-left: 0.4rem; vertical-align: 0.2em; }
@@ -469,7 +496,7 @@ html.motion [data-reveal].in { animation: rise 300ms ease; }
     gap: 3.5rem;
   }
   .motion { max-width: 36rem; }
-  .feature {
+  .feature-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 16rem;
     column-gap: 3rem;
