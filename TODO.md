@@ -1,5 +1,6 @@
 # Neatly OS marketing TODOs
 
+Lives at the repo root so Netlify (base `neatlyos/`) does not publish it.
 Open questions moved out of public HTML. Do not put PLACEHOLDER or Nicholas into rendered pages.
 
 ## Needs Nicholas
@@ -16,3 +17,4 @@ Open questions moved out of public HTML. Do not put PLACEHOLDER or Nicholas into
 ## Build
 
 - [x] Fail the marketing build if `PLACEHOLDER` or `Nicholas` appears in public HTML.
+- [x] Keep `TODO.md` and `scripts/` off the public site (root TODO; force-404 `/TODO.md` and `/scripts/*`).
