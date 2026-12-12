@@ -33,7 +33,8 @@ test("a client can exist before a job, and a blank name is refused", () => {
   assert.equal("person" in made, true);
   if (!("person" in made)) return;
   assert.equal(made.person.name, "Alex");
-  assert.equal(upsertPerson(made.people, { name: "  " }).error, "Add a name first.");
+  const blank = upsertPerson(made.people, { name: "  " });
+  assert.equal("error" in blank ? blank.error : "", "Add a name first.");
   const rows = accounts(made.people, [], today);
   assert.equal(rows[0]?.next, "Call them");
   assert.equal(rows[0]?.openCents, 0);

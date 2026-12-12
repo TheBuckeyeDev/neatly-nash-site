@@ -37,7 +37,7 @@ function memory() {
   };
 }
 
-const pantry = { service: "reset", spaceIds: ["pantry"], rooms: 1 } as const;
+const pantry = { service: "reset" as const, spaceIds: ["pantry" as const], rooms: 1 };
 
 function pantryInput(settings = DEFAULT_SETTINGS, ownedCreditCents = 0): QuoteInput {
   return {
@@ -184,12 +184,13 @@ test("saving the run moves the job's total and the books, and unbuying takes it 
   assert.equal("job" in saved, true);
   if (!("job" in saved) || !saved.job.run) return;
   const job = saved.job;
+  const run = saved.job.run;
   const quoted = job.totalCents;
   const bad = book.saveRun(job.id, { nope: true }, "2026-12-07");
   assert.ok(bad && "error" in bad);
-  assert.equal(book.saveRun("not-an-id", job.run, "2026-12-07"), null);
+  assert.equal(book.saveRun("not-an-id", run, "2026-12-07"), null);
 
-  const bought = setSpent(markBought(markSent(job.run, "2026-12-07"), 0, true), 0, 4000);
+  const bought = setSpent(markBought(markSent(run, "2026-12-07"), 0, true), 0, 4000);
   const first = book.saveRun(job.id, bought, "2026-12-08");
   assert.ok(first && "job" in first);
   if (!first || !("job" in first) || !first.job.run) return;

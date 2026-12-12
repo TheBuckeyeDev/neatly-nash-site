@@ -15,11 +15,11 @@ function memory() {
 }
 
 const input = {
-  service: "reset",
-  spaceIds: ["pantry"],
+  service: "reset" as const,
+  spaceIds: ["pantry" as const],
   rooms: 1,
-  condition: "typical",
-  materials: [],
+  condition: "typical" as const,
+  materials: [] as [],
   ownedCreditCents: 0,
   town: "Franklin",
 };
@@ -173,7 +173,8 @@ test("a quote creates the client, and a second quote for that name stays one per
   if (!paid || !("job" in paid)) return;
   assert.equal(paid.job.paidOn, "2026-12-09");
   assert.equal(paid.job.onCalendar, true);
-  assert.equal(book.saveClient({ name: " " }).error, "Add a name first.");
+  const blank = book.saveClient({ name: " " });
+  assert.equal("error" in blank ? blank.error : "", "Add a name first.");
 });
 
 test("an older book with only jobs still opens the client", () => {
@@ -223,7 +224,8 @@ test("a text, a call, and a review stay on the book", () => {
   assert.equal(feed[0]?.line, "The closet is easy to use.");
   assert.equal(feed.some((item) => item.kind === "text" && item.name === "Nina Cole"), true);
   assert.equal(feed.some((item) => item.kind === "call"), true);
-  assert.equal(book.remember({ kind: "other", name: "Nina", line: "No." }).error, "That isn't something Home tracks.");
+  const bad = book.remember({ kind: "other", name: "Nina", line: "No." });
+  assert.equal("error" in bad ? bad.error : "", "That isn't something Home tracks.");
 });
 
 test("a waiting text arrives, and a post is kept", () => {

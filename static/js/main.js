@@ -189,6 +189,7 @@
 
       var name = form.querySelector('#name');
       var email = form.querySelector('#email');
+      var phone = form.querySelector('#phone');
       var invalid = [];
 
       if (!name.value.trim()) {
@@ -204,6 +205,17 @@
         invalid.push(email);
       } else {
         clearFieldError(email);
+      }
+
+      // Phone stays optional. A filled value must look like a real number.
+      if (phone) {
+        var phoneDigits = phone.value.replace(/\D/g, '');
+        if (phone.value.trim() !== '' && (phoneDigits.length < 10 || phoneDigits.length > 15)) {
+          fieldError(phone, 'Enter a phone number with at least 10 digits, or leave it blank.');
+          invalid.push(phone);
+        } else {
+          clearFieldError(phone);
+        }
       }
 
       if (invalid.length) {
@@ -237,8 +249,8 @@
         .catch(function (err) {
           submitBtn.disabled = false;
           showSubmitError(err && err.tooBig
-            ? 'Those photos are too large to send together. Please remove one or two, or text them to (615) 555-0148.'
-            : 'Something went wrong sending this. Please text or call (615) 555-0148 instead.');
+            ? 'Those photos are too large to send together. Please remove one or two, or email them to hello@neatlynash.com.'
+            : 'Something went wrong sending this. Please email hello@neatlynash.com instead.');
         });
     });
   }

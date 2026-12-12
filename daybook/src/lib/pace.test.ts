@@ -36,7 +36,7 @@ function visit(overrides: Partial<VisitShape> = {}): VisitShape {
 function quote(value: QuoteInput, settings: Settings = DEFAULT_SETTINGS, jobs: Parameters<typeof paceFor>[1] = []) {
   const result = priceQuote(value, settings, paceFor(value, jobs));
   assert.equal(result.ok, true);
-  if (!result.ok) throw new Error(result.error);
+  assert.ok(result.ok);
   return result.quote;
 }
 

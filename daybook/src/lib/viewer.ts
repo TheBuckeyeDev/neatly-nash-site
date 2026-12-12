@@ -9,11 +9,26 @@ export type Viewer = {
   name: string;
   email: string;
   stage: string;
+  simulated?: boolean;
 };
+
+/** Deployed hosts never use the local simulated viewer, even if identity.js is older. */
+function deployedHost(): boolean {
+  const env = process.env;
+  return (
+    (env.CURSOR_APP_ID?.trim() ?? "") !== "" ||
+    (env.VERCEL?.trim() ?? "") !== "" ||
+    (env.NETLIFY?.trim() ?? "") !== "" ||
+    (env.AWS_LAMBDA_FUNCTION_NAME?.trim() ?? "") !== ""
+  );
+}
 
 export async function requireViewer(request: Request): Promise<Viewer | Response> {
   const identity = await requireIdentity(request);
   if (identity instanceof Response) return identity;
+  if (identity.simulated && deployedHost()) {
+    return Response.json({ error: "unauthorized", reason: "missing_header" }, { status: 401, headers: noStore });
+  }
   if (identity.kind !== "person") {
     return Response.json({ error: `Sign in to use ${PRODUCT_NAME}.` }, { status: 403, headers: noStore });
   }
@@ -27,4 +42,11 @@ export function ownerKey(viewer: Viewer): string {
 
 export function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: noStore });
+}
+
+/** Catch book/db failures so Netlify never returns an empty 500 body. */
+export function bookFailed(error: unknown): Response {
+  const detail = error instanceof Error ? error.message : "unknown";
+  console.error("book api failed:", detail);
+  return json({ error: "The book server failed. Try again." }, 500);
 }

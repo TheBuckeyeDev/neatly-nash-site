@@ -626,7 +626,12 @@ function DaybookScreens({
     try {
       const response = await fetch(`/api/share?code=${encodeURIComponent(code.trim().toUpperCase())}`);
       const body = (await response.json().catch(() => null)) as { shelf?: string; error?: string } | null;
-      if (!response.ok || typeof body?.shelf !== "string") return body?.error ?? "No shared copy uses that code.";
+      if (response.status >= 500) {
+        return body?.error ?? "The book server failed. Try again.";
+      }
+      if (!response.ok || typeof body?.shelf !== "string") {
+        return body?.error ?? "No shared copy uses that code.";
+      }
       const applied = openBook().applyRemote(body.shelf);
       if ("error" in applied) return applied.error;
       const shelf = openBook().load();

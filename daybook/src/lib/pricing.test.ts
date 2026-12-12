@@ -33,7 +33,7 @@ function settings(overrides: Partial<Settings> = {}): Settings {
 function quote(overrides: Partial<QuoteInput> = {}, rateOverrides: Partial<Settings> = {}) {
   const result = priceQuote(input(overrides), settings(rateOverrides));
   assert.equal(result.ok, true);
-  if (!result.ok) throw new Error(result.error);
+  assert.ok(result.ok);
   return result.quote;
 }
 
