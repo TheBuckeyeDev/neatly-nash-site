@@ -26,7 +26,8 @@
   --melon: #F2C9A0;
   --sage: #A9C0B4;
   --tan: #C68A50;
-  --melon-band: var(--melon);
+  /* Sampled from the How it works Melon band. Solid --melon is stronger. */
+  --melon-band: #F2DBC1;
   color-scheme: light;
 }
 
