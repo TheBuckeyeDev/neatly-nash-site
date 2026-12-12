@@ -23,6 +23,11 @@
   [headers.values]
     Cache-Control = "public, max-age=604800"
 
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
 # Build-only paths. force=true so Netlify does not serve the real files.
 [[redirects]]
   from = "/TODO.md"
