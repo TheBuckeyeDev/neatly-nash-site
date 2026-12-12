@@ -88,12 +88,23 @@
   }
 
   function bindNotify() {
-    var form = document.querySelector("[data-notify-form]");
-    if (!form) return;
-    form.addEventListener("submit", function (event) {
-      event.preventDefault();
-      var address = (form.querySelector("input[type=email]") || {}).value || "";
-      postForm(form, { "form-name": "notify", email: address });
+    document.querySelectorAll("[data-notify-open]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var targetId = btn.getAttribute("aria-controls");
+        var form = targetId ? document.getElementById(targetId) : btn.parentElement.querySelector("[data-notify-form]");
+        if (!form) return;
+        form.classList.add("is-open");
+        btn.setAttribute("aria-expanded", "true");
+        var input = form.querySelector("input[type=email]");
+        if (input) input.focus();
+      });
+    });
+    document.querySelectorAll("[data-notify-form]").forEach(function (form) {
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var address = (form.querySelector("input[type=email]") || {}).value || "";
+        postForm(form, { "form-name": "notify", email: address });
+      });
     });
   }
 

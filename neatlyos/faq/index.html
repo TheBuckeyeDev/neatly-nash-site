@@ -52,6 +52,25 @@
     <section class="band band-cream faq">
       <div class="wrap">
         <h1>FAQ</h1>
+        <div class="iphone-lockup">
+          <div class="iphone-lockup-row">
+            <img class="iphone-lockup-icon" src="../icon-192.png" width="48" height="48" alt="">
+            <div class="iphone-lockup-copy">
+              <p class="iphone-lockup-name">Neatly OS for iPhone</p>
+              <span class="tag">Coming soon</span>
+            </div>
+          </div>
+          <button type="button" class="notify-open" data-notify-open aria-expanded="false" aria-controls="notify-form-faq">Notify me</button>
+          <form class="stack notify-form" id="notify-form-faq" name="notify" method="POST" data-notify-form data-success="We'll email you when it's on the App Store.">
+            <input type="hidden" name="form-name" value="notify">
+            <p class="hp"><label>Leave this empty<input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+            <label>Email
+              <input type="email" name="email" autocomplete="email" required>
+            </label>
+            <button class="button" type="submit">Notify me</button>
+            <p class="form-note" data-form-status role="status"></p>
+          </form>
+        </div>
         <details>
           <summary>Do I need to be technical?</summary>
           <p>No. You add a client, a price, and a date. It is for the phone you use between jobs.</p>
@@ -62,7 +81,7 @@
         </details>
         <details>
           <summary>Can a helper use it?</summary>
-          <p>You add a name, cell, and a sign-in on this phone. They see the checklist, not your prices.</p>
+          <p class="placeholder" data-flag="nicholas">[PLACEHOLDER — Nicholas: Crew/helpers are tagged Soon on Features, but this FAQ described them as available today. Confirm which is right, then replace this answer.]</p>
         </details>
         <details>
           <summary>Can I change the price?</summary>
@@ -112,6 +131,25 @@
           </svg>
         </span>
       </a>
+      <div class="iphone-lockup" id="notify">
+          <div class="iphone-lockup-row">
+            <img class="iphone-lockup-icon" src="../icon-192.png" width="48" height="48" alt="">
+            <div class="iphone-lockup-copy">
+              <p class="iphone-lockup-name">Neatly OS for iPhone</p>
+              <span class="tag">Coming soon</span>
+            </div>
+          </div>
+          <button type="button" class="notify-open" data-notify-open aria-expanded="false" aria-controls="notify-form-footer">Notify me</button>
+          <form class="stack notify-form" id="notify-form-footer" name="notify" method="POST" data-netlify="true" netlify-honeypot="bot-field" data-notify-form data-success="We'll email you when it's on the App Store.">
+            <input type="hidden" name="form-name" value="notify">
+            <p class="hp"><label>Leave this empty<input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+            <label>Email
+              <input type="email" name="email" autocomplete="email" required>
+            </label>
+            <button class="button" type="submit">Notify me</button>
+            <p class="form-note" data-form-status role="status"></p>
+          </form>
+        </div>
       <nav class="footer-links" aria-label="More">
         <a href="/for-organizers/">For organizers</a>
         <a href="/for-cleaners/">For cleaners</a>
@@ -123,5 +161,7 @@
       <p>© 2026 Neatly OS</p>
     </div>
   </footer>
+  <script src="../config.js"></script>
+  <script src="../js/site.js"></script>
 </body>
 </html>
