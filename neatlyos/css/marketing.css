@@ -217,9 +217,11 @@ h2 {
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+  transition: transform 100ms ease;
 }
 .button:hover,
 .button:focus-visible { color: var(--cream); }
+.button:active { transform: scale(0.98); }
 
 .hero {
   flex: 1;
@@ -288,6 +290,22 @@ h2 {
   height: 48px;
   border-radius: 10px;
   display: block;
+  overflow: hidden;
+}
+.fold-sage,
+.fold-cream {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+html.basket-play .fold-sage {
+  animation: fold-drop 300ms ease-out both;
+}
+html.basket-play .fold-cream {
+  animation: fold-drop 300ms ease-out 300ms both;
+}
+@keyframes fold-drop {
+  from { transform: translateY(-420%); }
+  to { transform: none; }
 }
 .iphone-lockup-copy {
   display: flex;
@@ -559,6 +577,19 @@ form.stack.notify-form.is-open {
   /* Bark on cream is ~8.4:1, above the 4.5:1 floor for small text. */
   color: var(--bark);
 }
+html.step-play #how .steps li {
+  opacity: 0;
+  transform: translateY(12px);
+}
+html.step-play #how .steps.is-in li {
+  animation: step-in 400ms ease-out forwards;
+}
+html.step-play #how .steps.is-in li:nth-child(2) { animation-delay: 150ms; }
+html.step-play #how .steps.is-in li:nth-child(3) { animation-delay: 300ms; }
+@keyframes step-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
 .motion {
   margin: var(--space-24) 0 0;
   aspect-ratio: 16 / 10;
@@ -773,6 +804,7 @@ textarea { min-height: 8rem; resize: vertical; }
   to { transform: none; }
 }
 html.has-reveal [data-reveal].in { animation: rise 300ms ease; }
+html.has-reveal #how[data-reveal].in { animation: none; }
 
 @media (min-width: 860px) {
   h2 { font-size: 32px; line-height: 38px; }
@@ -810,4 +842,17 @@ html.has-reveal [data-reveal].in { animation: rise 300ms ease; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   html.has-reveal [data-reveal].in { animation: none; }
+  html.basket-play .fold-sage,
+  html.basket-play .fold-cream {
+    animation: none;
+    transform: none;
+  }
+  html.step-play #how .steps li,
+  html.step-play #how .steps.is-in li {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+  .button,
+  .button:active { transition: none; transform: none; }
 }

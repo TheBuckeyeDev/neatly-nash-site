@@ -25,6 +25,11 @@
   <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="css/marketing.css">
+  <script>
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.documentElement.classList.add("basket-play");
+    }
+  </script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -76,7 +81,16 @@
             <p class="hero-free">Free while we build. No card needed.</p>
             <div class="iphone-lockup">
               <div class="iphone-lockup-row">
-                <img class="iphone-lockup-icon" src="icon-192.png" width="48" height="48" alt="">
+                <svg class="iphone-lockup-icon" viewBox="0 0 100 100" width="48" height="48" aria-hidden="true" focusable="false">
+                  <rect width="100" height="100" fill="#63421F"/>
+                  <g transform="translate(50 50) scale(1) translate(-50 -52)">
+                    <rect class="fold-sage" x="31" y="14" width="38" height="11" rx="5.5" fill="#A9C0B4"/>
+                    <rect class="fold-cream" x="26" y="27" width="48" height="11" rx="5.5" fill="#FBF7EE"/>
+                    <path d="M14 41H86L77 85Q76 90 71 90H29Q24 90 23 85Z" fill="#F2C9A0"/>
+                    <path d="M20 62H33M67 62H80M23 76H33M67 76H77" fill="none" stroke="#C68A50" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M41 80V54M41 64C44 52 59 52 59 65V80" fill="none" stroke="#63421F" stroke-width="7" stroke-linecap="round"/>
+                  </g>
+                </svg>
                 <div class="iphone-lockup-copy">
                   <p class="iphone-lockup-name">Neatly OS for iPhone</p>
                   <span class="tag">Coming soon</span>
@@ -241,8 +255,9 @@
   </footer>
   <script>
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      document.documentElement.classList.add("has-reveal");
+      document.documentElement.classList.add("has-reveal", "step-play");
       var reveal = document.querySelectorAll("[data-reveal]");
+      var steps = document.querySelector("#how .steps");
       if ("IntersectionObserver" in window) {
         var watcher = new IntersectionObserver(function (entries) {
           entries.forEach(function (entry) {
@@ -252,8 +267,19 @@
           });
         }, { threshold: 0.2 });
         reveal.forEach(function (el) { watcher.observe(el); });
+        if (steps) {
+          var stepWatcher = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+              if (!entry.isIntersecting) return;
+              entry.target.classList.add("is-in");
+              stepWatcher.unobserve(entry.target);
+            });
+          }, { threshold: 0.2 });
+          stepWatcher.observe(steps);
+        }
       } else {
         reveal.forEach(function (el) { el.classList.add("in"); });
+        if (steps) steps.classList.add("is-in");
       }
     }
   </script>
