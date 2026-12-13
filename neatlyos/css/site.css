@@ -126,6 +126,9 @@ h2 .eyebrow { margin-bottom: 0.35rem; }
 }
 .mark {
   margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
   font-family: "Cormorant Garamond", "Palatino Linotype", Palatino, serif;
   font-weight: 500;
   font-size: var(--fs-heading);
@@ -133,8 +136,16 @@ h2 .eyebrow { margin-bottom: 0.35rem; }
   line-height: 1;
   text-decoration: none;
   color: var(--bark);
+}
+.mark-word {
   padding-bottom: 0.28rem;
   border-bottom: 1px solid var(--tan);
+}
+.mark-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 22%;
+  display: block;
 }
 .nav {
   display: flex;
