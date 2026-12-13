@@ -87,6 +87,19 @@
     });
   }
 
+  function bindNav() {
+    document.querySelectorAll(".nav-toggle").forEach(function (btn) {
+      var nav = document.getElementById(btn.getAttribute("aria-controls"));
+      if (!nav) return;
+      btn.addEventListener("click", function () {
+        var open = btn.getAttribute("aria-expanded") === "true";
+        btn.setAttribute("aria-expanded", open ? "false" : "true");
+        btn.textContent = open ? "Menu" : "Close";
+        nav.classList.toggle("is-open", !open);
+      });
+    });
+  }
+
   function bindNotify() {
     document.querySelectorAll("[data-notify-open]").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -305,6 +318,7 @@
     fillEmail();
     fillAppLinks();
     bindLogin();
+    bindNav();
     bindNotify();
     bindDelete();
   });
