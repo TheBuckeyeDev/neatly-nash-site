@@ -131,11 +131,20 @@ h2 {
 }
 .lockup {
   display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
   min-height: 48px;
   color: var(--bark);
   text-decoration: none;
 }
 .lockup:hover { color: var(--bark); }
+.lockup-icon {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: block;
+  border-radius: 10px;
+}
 .lockup-stack {
   display: flex;
   flex-direction: column;
@@ -490,7 +499,8 @@ form.stack.notify-form.is-open {
     max-height: 64px;
     padding-block: 0;
   }
-  .lockup { min-height: 44px; }
+  .lockup { min-height: 44px; gap: 0.55rem; }
+  .lockup-icon { width: 32px; height: 32px; border-radius: 8px; }
   .lockup-neatly,
   .lockup-os { font-size: 17px; }
   .lockup-os { margin-top: 2px; }
