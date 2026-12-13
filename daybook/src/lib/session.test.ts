@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DELETE, POST } from "../app/api/session/route.ts";
+import { PGlite } from "@electric-sql/pglite";
 import { sealPassword } from "./auth.ts";
 import { openBook } from "./book.ts";
-import { sql } from "./db.ts";
+import { CRITICAL_SCHEMA_SQL, ensureBookSchema, sql } from "./db.ts";
 import { SESSION_COOKIE, openSession, organizerViewer } from "./session.ts";
 import { SESSION_FLAG, serverSessionOn } from "./session-flag.ts";
 import { PRODUCT_NAME } from "./product.ts";
@@ -102,4 +103,19 @@ test("a sign-in creates a server session another browser can use", { timeout: 60
   const ended = await DELETE(new Request("http://127.0.0.1:3000/api/session", { headers: { cookie: `${SESSION_COOKIE}=${token}` } }));
   assert.equal(ended.status, 200);
   assert.equal(await organizerViewer(new Request("https://app.example/api/share", { headers: { cookie: `${SESSION_COOKIE}=${token}` } })), null);
+
+  await sql("drop table if exists organizer_sessions");
+  await sql("drop table if exists organizer_logins");
+  await ensureBookSchema();
+  const after = await openSession(`nobody${Date.now().toString(36)}`, "not-the-password", false);
+  assert.equal("error" in after && after.status, 401);
+  assert.match("error" in after ? after.error : "", /username or password doesn't match/i);
+});
+
+test("the sign-in tables can be created twice on an empty database", async () => {
+  const db = new PGlite();
+  await db.exec(CRITICAL_SCHEMA_SQL);
+  await db.exec(CRITICAL_SCHEMA_SQL);
+  const rows = await db.query<{ username: string }>("select username from organizer_logins where username = $1", ["organizer"]);
+  assert.equal(rows.rows.length, 0);
 });

@@ -240,7 +240,7 @@ export function demoShelf(today: string): DemoShelf {
     person(DEMO_HELEN, "Helen Brooks", "615-555-0119", "Nashville", "friend", true, "The closet is easy to keep."),
     person(DEMO_NOAH, "Noah Kim", "615-555-0155", "Franklin", "instagram", true, "Walked the office."),
     person(DEMO_ROBIN, "Robin Blake", "615-555-0181", "Mount Juliet", "text", true, ""),
-    person(DEMO_SASHA, "Sasha Ortiz", "615-555-0148", "Nolensville", "facebook", true, ""),
+    person(DEMO_SASHA, "Sasha Ortiz", "615-555-0104", "Nolensville", "facebook", true, ""),
     person(DEMO_QUINN, "Quinn Harper", "615-555-0166", "Lebanon", "friend", true, ""),
   ];
   const averyInput: QuoteInput = {
@@ -304,7 +304,7 @@ export function demoShelf(today: string): DemoShelf {
       job(DEMO_ROBIN_JOB, DEMO_ROBIN, "Robin Blake", "615-555-0181", "Mount Juliet", "accepted", null, priced(room("garage", "packed", "Mount Juliet"), settings), room("garage", "packed", "Mount Juliet"), today, {
         lead: -8, estimate_drafted: -7, estimate_sent: -7, accepted: -2,
       }),
-      job(DEMO_SASHA_JOB, DEMO_SASHA, "Sasha Ortiz", "615-555-0148", "Nolensville", "scheduled", plusDays(today, 11), priced(room("playroom", "typical", "Nolensville"), settings), room("playroom", "typical", "Nolensville"), today, {
+      job(DEMO_SASHA_JOB, DEMO_SASHA, "Sasha Ortiz", "615-555-0104", "Nolensville", "scheduled", plusDays(today, 11), priced(room("playroom", "typical", "Nolensville"), settings), room("playroom", "typical", "Nolensville"), today, {
         lead: -16, estimate_drafted: -15, estimate_sent: -15, deposit_paid: -10, scheduled: -10,
       }, {
         onCalendar: true,

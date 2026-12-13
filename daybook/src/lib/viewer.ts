@@ -53,9 +53,19 @@ export function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: noStore });
 }
 
+/** Log the database failure without a connection string. The visitor still sees one plain sentence. */
+export function bookFailureDetail(error: unknown): string {
+  const code =
+    error && typeof error === "object" && "code" in error && (error as { code: unknown }).code != null
+      ? String((error as { code: unknown }).code)
+      : "";
+  const message = error instanceof Error ? error.message : "unknown";
+  const clean = message.replace(/postgres(?:ql)?:\/\/\S+/gi, "postgres://redacted");
+  return code ? `${code} ${clean}` : clean;
+}
+
 /** Catch book/db failures so Netlify never returns an empty 500 body. */
 export function bookFailed(error: unknown): Response {
-  const detail = error instanceof Error ? error.message : "unknown";
-  console.error("book api failed:", detail);
+  console.error("book api failed:", bookFailureDetail(error));
   return json({ error: "The book server failed. Try again." }, 500);
 }
