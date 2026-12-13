@@ -2658,7 +2658,7 @@ function DayRow({
         </div>
       ) : card.action === "schedule" ? (
         <form
-          className="day-act"
+          className="day-act day-book"
           onSubmit={(event) => {
             event.preventDefault();
             onAct(job, "schedule", date, photoRelease);
@@ -2681,7 +2681,7 @@ function DayRow({
           </fieldset>
           <label>
             {card.label}
-            <input type="date" value={date} aria-label={`Date for ${card.clientName}`} autoFocus onChange={(event) => onDate(event.target.value)} required />
+            <input type="date" value={date} aria-label={`Date for ${card.clientName}`} onChange={(event) => onDate(event.target.value)} required />
           </label>
           <button className="primary" type="submit">
             Book {spokenDate(date)}
@@ -4741,7 +4741,6 @@ function JobsPanel({
                     <input
                       type="date"
                       defaultValue={job.scheduledOn ?? ""}
-                      autoFocus={!job.scheduledOn && (face.state === "accepted" || face.state === "deposit_paid")}
                       aria-label={`Date for ${job.clientName}`}
                       onChange={(event) => void patch(job.id, { scheduledOn: event.target.value })}
                     />
