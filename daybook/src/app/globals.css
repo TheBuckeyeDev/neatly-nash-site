@@ -339,9 +339,13 @@ button.brand {
 .day-act {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
   align-items: end;
+}
+.day-act > label {
+  min-width: 0;
+  max-width: 100%;
 }
 .day-act label {
   display: flex;
@@ -350,8 +354,20 @@ button.brand {
   margin: 0;
   font-size: 0.8rem;
 }
-.day-act input { width: 100%; min-width: 0; }
+.day-act input { width: 100%; min-width: 0; max-width: 100%; }
+.day-act input[type="date"] { display: block; }
 .day-act .primary { margin: 0; white-space: nowrap; }
+/* A native date field will not shrink beside "Book Dec 13" on a phone, so the booking row stacks. */
+@media (max-width: 520px) {
+  .day-act.day-book {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .day-act.day-book > .primary {
+    width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+}
 .today-new { width: 100%; margin-top: 16px; }
 
 .home { display: flex; flex-direction: column; gap: 12px; }
