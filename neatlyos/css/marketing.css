@@ -14,10 +14,12 @@
 }
 @font-face {
   font-family: "Outfit";
-  src: url("../fonts/outfit-200.woff2") format("woff2");
-  font-weight: 200;
+  src: url("../fonts/outfit-500.woff2") format("woff2");
+  font-weight: 500;
   font-style: normal;
   font-display: swap;
+  /* Subset for the stacked lockup: a e l n o s t y */
+  unicode-range: U+61, U+65, U+6C, U+6E-6F, U+73-74, U+79;
 }
 
 :root {
@@ -129,18 +131,9 @@ h2 {
 }
 .lockup {
   display: inline-flex;
-  align-items: center;
-  gap: var(--space-12);
   min-height: 48px;
   color: var(--bark);
   text-decoration: none;
-}
-.lockup-mark {
-  flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 22%;
-  display: block;
 }
 .lockup:hover { color: var(--bark); }
 .lockup-stack {
@@ -152,7 +145,7 @@ h2 {
 .lockup-neatly,
 .lockup-os {
   font-family: "Outfit", "Jost", sans-serif;
-  font-weight: 200;
+  font-weight: 500;
   font-size: 1.55rem;
   line-height: 1;
   letter-spacing: 0.32em;
@@ -451,8 +444,7 @@ form.stack.notify-form.is-open {
     min-height: 0;
     padding-block: var(--space-8);
   }
-  .lockup { grid-area: brand; gap: var(--space-8); }
-  .lockup-mark { width: 32px; height: 32px; }
+  .lockup { grid-area: brand; }
   .lockup-neatly,
   .lockup-os { font-size: 1.28rem; }
   .header-actions {

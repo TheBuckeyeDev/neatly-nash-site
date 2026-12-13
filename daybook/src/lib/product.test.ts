@@ -158,7 +158,8 @@ test("the marketing page hands a username to the app and keeps each shot distinc
   assert.match(home, /Neatly OS runs the book\./);
   assert.match(home, /home organizers and cleaners/);
   assert.match(home, /Use it on the web/);
-  assert.equal(home.match(/class="lockup-mark" src="\/neatly-os-icon\.svg" width="40" height="40" alt=""/g)?.length, 2);
+  assert.equal(home.includes("lockup-mark"), false);
+  assert.match(css, /\.lockup-neatly,\s*\.lockup-os \{[^}]*font-weight: 500/);
   assert.match(home, /rel="icon" href="\/neatly-os-icon\.svg"/);
   assert.match(home, /rel="icon" href="\/favicon-32\.png"/);
   assert.equal(home.includes("favicon.ico"), false);
