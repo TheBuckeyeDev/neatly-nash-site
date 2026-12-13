@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { NO_ACCOUNTS, cleanStatus, connectedAccount, type PayProvider, type PayRequest, type PayStatus } from "../lib/pay";
+import { serverSessionOn } from "../lib/session-flag";
 
 /** href is the pasted link or handle link; mint asks the server for a link on her connected account. */
 export type PayAsk = { href: string | null; note: string | null; mint?: PayRequest | null };
@@ -13,6 +14,10 @@ const AccountsContext = createContext<Accounts>({ status: NO_ACCOUNTS, refresh: 
 export function PayAccountsProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<PayStatus>(NO_ACCOUNTS);
   const refresh = useCallback(() => {
+    if (!serverSessionOn()) {
+      setStatus(NO_ACCOUNTS);
+      return;
+    }
     void fetch("/api/pay", { headers: { accept: "application/json" } })
       .then((response) => (response.ok ? response.json() : null))
       .then((body: unknown) => {

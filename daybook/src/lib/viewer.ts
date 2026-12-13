@@ -1,5 +1,6 @@
 import { requireIdentity } from "../../cursor/identity.js";
 import { PRODUCT_NAME } from "./product";
+import { organizerViewer } from "./session";
 
 const noStore = { "cache-control": "private, no-store" };
 
@@ -28,6 +29,8 @@ function signInNeeded(status: number): Response {
 }
 
 export async function requireViewer(request: Request): Promise<Viewer | Response> {
+  const organizer = await organizerViewer(request);
+  if (organizer) return organizer;
   const identity = await requireIdentity(request);
   if (identity instanceof Response) {
     return identity.status === 401 ? signInNeeded(401) : identity;

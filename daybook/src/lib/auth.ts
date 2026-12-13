@@ -1,5 +1,5 @@
-// The organizer's sign-in lives on this phone. The password is stored as a hash.
-// Testers open a sample with Look around. No shared demo password ships in this app.
+// The password is stored as a hash on this phone, and the same hash can live on the server
+// so another browser can sign in. Testers open a sample with Look around. No shared demo password ships in this app.
 
 export const DECOY_SALT = "00000000000000000000000000000000";
 
