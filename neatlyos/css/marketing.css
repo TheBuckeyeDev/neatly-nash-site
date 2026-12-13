@@ -146,7 +146,7 @@ h2 {
 .lockup-os {
   font-family: "Outfit", "Jost", sans-serif;
   font-weight: 500;
-  font-size: 1.55rem;
+  font-size: 26px;
   line-height: 1;
   letter-spacing: 0.32em;
   text-indent: 0.32em;
@@ -163,6 +163,11 @@ h2 {
   width: 100%;
   height: 12px;
   margin-top: var(--space-4);
+}
+.nav-toggle {
+  display: none;
+  font: inherit;
+  font-size: 17px;
 }
 .nav {
   display: flex;
@@ -362,6 +367,20 @@ form.stack.notify-form {
 form.stack.notify-form.is-open {
   display: grid;
 }
+.hero .iphone-lockup {
+  position: relative;
+}
+.hero form.stack.notify-form.is-open {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 4;
+  margin-top: var(--space-8);
+  padding: var(--space-12);
+  background: var(--cream);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(99, 66, 31, 0.16);
+}
 .site-footer .iphone-lockup {
   margin: var(--space-16) 0 var(--space-12);
 }
@@ -371,8 +390,8 @@ form.stack.notify-form.is-open {
   max-width: var(--measure);
   border: 1px dashed var(--tan);
   background: color-mix(in srgb, var(--melon) 35%, var(--cream));
-  font-size: 15px;
-  line-height: 22px;
+  font-size: 17px;
+  line-height: 26px;
 }
 .placeholder-slot {
   display: grid;
@@ -382,8 +401,8 @@ form.stack.notify-form.is-open {
   max-width: var(--measure);
   border: 1px dashed var(--tan);
   background: color-mix(in srgb, var(--melon) 35%, var(--cream));
-  font-size: 15px;
-  line-height: 22px;
+  font-size: 17px;
+  line-height: 26px;
   text-align: center;
   padding: var(--space-16);
 }
@@ -393,8 +412,8 @@ form.stack.notify-form.is-open {
   padding: var(--space-16) 0 0;
   border-top: 1px dashed var(--tan);
   font-family: "Cormorant Garamond", "Palatino Linotype", Palatino, serif;
-  font-size: 22px;
-  line-height: 28px;
+  font-size: 26px;
+  line-height: 32px;
   font-weight: 500;
 }
 
@@ -437,6 +456,11 @@ form.stack.notify-form.is-open {
   height: auto;
   flex: none;
 }
+#how .device-screen img {
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  object-position: center 18%;
+}
 .device-home {
   flex: none;
   height: 1.05rem;
@@ -453,40 +477,74 @@ form.stack.notify-form.is-open {
 }
 
 @media (max-width: 859px) {
-  .hero { min-height: calc(100dvh - 7.25rem); }
+  .hero { min-height: calc(100dvh - 64px); }
   .hero-copy { flex: none; }
   .bar {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    grid-template-areas:
-      "brand actions"
-      "nav nav";
+    position: relative;
+    display: flex;
+    flex-wrap: nowrap;
     align-items: center;
-    column-gap: var(--space-12);
-    row-gap: 0;
-    min-height: 0;
-    padding-block: var(--space-8);
+    gap: var(--space-8);
+    height: 64px;
+    min-height: 64px;
+    max-height: 64px;
+    padding-block: 0;
   }
-  .lockup { grid-area: brand; }
+  .lockup { min-height: 44px; }
   .lockup-neatly,
-  .lockup-os { font-size: 1.28rem; }
-  .header-actions {
-    grid-area: actions;
-    margin-left: 0;
-    justify-self: end;
+  .lockup-os { font-size: 17px; }
+  .lockup-os { margin-top: 2px; }
+  .lockup-sign { height: 8px; margin-top: 2px; }
+  .nav-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    margin-left: auto;
+    padding: 0 var(--space-12);
+    border: 1px solid var(--bark);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--bark);
+    font: inherit;
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
   }
-  .login-link { margin-left: 0; }
-  .nav { grid-area: nav; }
+  .header-actions { margin-left: 0; }
+  .login-link { margin-left: 0; min-width: 44px; }
+  .nav {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 3;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: var(--space-8) 0 var(--space-12);
+    background: var(--cream);
+    border-bottom: 1px solid var(--tan);
+  }
+  .nav.is-open { display: flex; }
+  .nav a { min-height: 44px; min-width: 44px; }
   .header-cta {
     display: inline-flex;
     padding: 0 var(--space-12);
     min-height: 44px;
-    font-size: 15px;
+    min-width: 44px;
+    font-size: 17px;
   }
   .device-frame {
     width: min(var(--phone), 75%);
     max-width: 75%;
     padding: var(--space-12);
+  }
+  #how .device-frame {
+    width: 75%;
+    max-width: 75%;
   }
   .hero-device .device-frame {
     width: min(100%, 20.5rem);
@@ -578,7 +636,7 @@ form.stack.notify-form.is-open {
   border: 1px solid var(--bark);
   border-radius: 50%;
   font-family: inherit;
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1;
   font-weight: 500;
   font-variant-numeric: lining-nums tabular-nums;
@@ -657,7 +715,7 @@ html.step-play #how .steps.is-in li:nth-child(3) { animation-delay: 300ms; }
   border-radius: 999px;
   background: var(--sage);
   color: var(--bark);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.2;
   letter-spacing: 0.04em;
 }
@@ -713,7 +771,7 @@ html.step-play #how .steps.is-in li:nth-child(3) { animation-delay: 300ms; }
   flex: none;
   width: 1.5rem;
   text-align: center;
-  font-size: 20px;
+  font-size: 17px;
   line-height: 1;
   color: var(--bark);
 }
@@ -736,6 +794,15 @@ html.step-play #how .steps.is-in li:nth-child(3) { animation-delay: 300ms; }
 .feature-sage { background: var(--sage); color: var(--bark); }
 .feature-sage .tag { background: var(--cream); color: var(--bark); }
 .feature h2 { margin-bottom: var(--space-12); }
+h1:has(> .tag),
+h2:has(> .tag) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: var(--space-8);
+}
+h1:has(> .tag) .tag,
+h2:has(> .tag) .tag { margin-left: 0; }
 .feature p { margin: 0; max-width: var(--measure); }
 .feature .tag { margin-left: var(--space-8); vertical-align: middle; }
 .feature .device { margin-top: var(--space-24); }
@@ -832,10 +899,11 @@ html.has-reveal [data-reveal].in { animation: none; }
   .feature .device,
   .split .device { margin-top: 0; }
 }
-.about-bands .band:not(.band-bark) {
-  display: flex;
-  align-items: center;
-  min-height: 12rem;
+.about-bands .band {
+  padding: var(--space-48) 0;
+}
+@media (min-width: 860px) {
+  .about-bands .band { padding: var(--space-64) 0; }
 }
 .iphone-lockup form.stack {
   margin-top: 0;
@@ -1045,7 +1113,7 @@ html.has-reveal [data-reveal].in { animation: none; }
   background: var(--cream);
   color: var(--bark);
   font: inherit;
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1;
   cursor: pointer;
 }
@@ -1075,32 +1143,30 @@ html.hero-play .loop-rail .loop-dot:nth-child(4) { animation-name: loop-dot-book
 .hero-stage.is-held .loop-anim { animation-play-state: paused; }
 .loop-now { opacity: 0; }
 @keyframes loop-quote {
-  0% { opacity: 0; }
-  4%, 23% { opacity: 1; }
-  27%, 100% { opacity: 0; }
+  0%, 24.99% { opacity: 1; }
+  25%, 100% { opacity: 0; }
 }
 @keyframes loop-edit {
-  0%, 23% { opacity: 0; }
-  27%, 47% { opacity: 1; }
-  51%, 100% { opacity: 0; }
+  0%, 24.99% { opacity: 0; }
+  25%, 49.99% { opacity: 1; }
+  50%, 100% { opacity: 0; }
 }
 @keyframes loop-deposit {
-  0%, 47% { opacity: 0; }
-  51%, 71% { opacity: 1; }
+  0%, 49.99% { opacity: 0; }
+  50%, 74.99% { opacity: 1; }
   75%, 100% { opacity: 0; }
 }
 @keyframes loop-booked {
-  0% { opacity: 1; }
-  4%, 71% { opacity: 0; }
+  0%, 74.99% { opacity: 0; }
   75%, 100% { opacity: 1; }
 }
 @keyframes loop-was {
-  0%, 33% { opacity: 1; }
-  36%, 100% { opacity: 0; }
+  0%, 34.99% { opacity: 1; }
+  35%, 100% { opacity: 0; }
 }
 @keyframes loop-now {
-  0%, 33% { opacity: 0; }
-  36%, 100% { opacity: 1; }
+  0%, 34.99% { opacity: 0; }
+  35%, 100% { opacity: 1; }
 }
 @keyframes loop-mark {
   0%, 33% { background-color: transparent; }
@@ -1113,20 +1179,20 @@ html.hero-play .loop-rail .loop-dot:nth-child(4) { animation-name: loop-dot-book
   65%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.82); }
 }
 @keyframes loop-dot-quote {
-  0%, 3%, 27%, 100% { background: var(--sage); transform: none; }
-  6%, 23% { background: var(--bark); transform: scale(1.35); }
+  0%, 24.99% { background: var(--bark); transform: scale(1.35); }
+  25%, 100% { background: var(--sage); transform: none; }
 }
 @keyframes loop-dot-edit {
-  0%, 23%, 51%, 100% { background: var(--sage); transform: none; }
-  27%, 47% { background: var(--bark); transform: scale(1.35); }
+  0%, 24.99%, 50%, 100% { background: var(--sage); transform: none; }
+  25%, 49.99% { background: var(--bark); transform: scale(1.35); }
 }
 @keyframes loop-dot-deposit {
-  0%, 47%, 75%, 100% { background: var(--sage); transform: none; }
-  51%, 71% { background: var(--bark); transform: scale(1.35); }
+  0%, 49.99%, 75%, 100% { background: var(--sage); transform: none; }
+  50%, 74.99% { background: var(--bark); transform: scale(1.35); }
 }
 @keyframes loop-dot-booked {
-  0%, 3%, 75%, 100% { background: var(--bark); transform: scale(1.35); }
-  6%, 71% { background: var(--sage); transform: none; }
+  0%, 74.99% { background: var(--sage); transform: none; }
+  75%, 100% { background: var(--bark); transform: scale(1.35); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1151,4 +1217,8 @@ html.hero-play .loop-rail .loop-dot:nth-child(4) { animation-name: loop-dot-book
   html.hero-play .loop-deposit { opacity: 0; }
   html.hero-play .loop-booked { opacity: 1; }
   html.hero-play .loop-pause { display: none; }
+  .loop-rail .loop-dot:nth-child(4) {
+    background: var(--bark);
+    transform: scale(1.35);
+  }
 }

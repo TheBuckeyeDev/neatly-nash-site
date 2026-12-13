@@ -11,9 +11,10 @@ function askedUsername(value: string | string[] | undefined) {
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string | string[]; username?: string | string[] }>;
+  searchParams: Promise<{ tab?: string | string[]; username?: string | string[]; start?: string | string[] }>;
 }) {
   const params = await searchParams;
+  const start = Array.isArray(params.start) ? params.start[0] : params.start;
   const raw = Array.isArray(params.tab) ? params.tab[0] : params.tab;
   const asked: Tab | null = raw === "today" ? "flat" : raw === "clients" ? "people" : raw === "business" ? "desk" : null;
   const initialTab: Tab = asked ?? "home";
@@ -22,6 +23,7 @@ export default async function Page({
       initialTab={initialTab}
       startOnToday={asked === null}
       initialUsername={askedUsername(params.username)}
+      startCreate={start === "create"}
     />
   );
 }

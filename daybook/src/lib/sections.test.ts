@@ -136,10 +136,10 @@ test("Home keeps New from photos, the money line, and Next apart", () => {
 
 test("the wordmark and the phone tab bar padding stay as they are", () => {
   const words = rule(css, ".mark-os");
-  assert.equal(prop(words, "font-weight"), "200");
+  assert.equal(prop(words, "font-weight"), "500");
   assert.equal(prop(words, "letter-spacing"), "0.3em");
   assert.equal(prop(words, "line-height"), "1.15");
-  assert.equal(prop(rule(css, ".mark-line"), "color"), "var(--tan)");
+  assert.equal(prop(rule(css, ".mark-line"), "color"), "var(--bark)");
   assert.equal(css.includes(".mark-rule"), false);
 
   const mobile = css.slice(css.indexOf("@media (max-width: 800px)"));

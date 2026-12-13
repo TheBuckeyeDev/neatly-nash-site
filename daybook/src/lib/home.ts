@@ -195,7 +195,7 @@ export function commandCenter(
     : null;
   if (next && next.action === "calendar" && nextJob?.helperName && nextJob.scheduledOn) {
     const helper = nextJob.helperName.split(/\s+/)[0] || nextJob.helperName;
-    next.line = `${nextJob.clientName} is booked for ${spokenDate(nextJob.scheduledOn)} with ${helper}. Add it to the calendar so ${helper} sees it.`;
+    next.line = `${nextJob.clientName} is booked for ${spokenDate(nextJob.scheduledOn)} with ${helper}. Add it to the calendar so ${helper} sees it. [[NICHOLAS: helpers live or not?]]`;
     next.why = "The visit is not on the calendar yet.";
     next.label = "Add to calendar";
   }
