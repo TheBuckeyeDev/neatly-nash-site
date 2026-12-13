@@ -165,6 +165,8 @@ button.brand {
   color: var(--bark);
 }
 .mark.large { font-size: clamp(2.5rem, 14vw, 3.5rem); }
+.mark-basket { display: none; width: 40px; height: 40px; }
+.mark-basket svg { display: block; width: 40px; height: 40px; }
 .back-row {
   display: flex;
   gap: 16px;
@@ -323,6 +325,7 @@ button.brand {
   font-family: var(--font-display);
   font-weight: 500;
   font-size: 2.25rem;
+  opacity: 1;
 }
 .today-wait {
   margin: 12px 0 0;
@@ -1070,7 +1073,13 @@ body:has(.app.gate)::before { background: var(--melon); }
 .gate-screen { max-width: 24rem; }
 .gate-screen .mark.large { margin: 8px 0 34px; }
 @media (max-width: 800px) {
-  .gate-screen .mark.large { margin-inline: auto; }
+  .gate-screen .mark.large {
+    margin-inline: auto;
+    font-size: calc(clamp(2.5rem, 14vw, 3.5rem) / 2);
+  }
+  .top-home .brand .mark { display: none; }
+  .top-home .mark-basket { display: block; }
+  .top-home .brand { min-width: 44px; min-height: 44px; }
 }
 .gate-screen h2 {
   margin: 0;
@@ -1150,6 +1159,7 @@ body:has(.app.gate)::before { background: var(--melon); }
 .opening-retry[hidden],
 .gate-screen [hidden] { display: none; }
 .gate-screen .text-btn { font-size: 0.95rem; }
+.gate-signin { color: var(--bark); font-weight: 400; }
 .legal-links { display: flex; gap: 16px; margin-top: 28px; }
 .legal .say { margin-top: 14px; }
 .gate-people {
@@ -1421,7 +1431,7 @@ button, a.primary, a.secondary, .book-row, .home-tile, .photo-start {
   resize: vertical;
 }
 .app > section, .app > form, .app > .desk, .app > article {
-  animation: screen-in 180ms ease-out;
+  animation: screen-in 180ms ease-out both;
 }
 @keyframes screen-in {
   from { opacity: 0; transform: translateY(8px); }
@@ -1437,6 +1447,8 @@ button, a.primary, a.secondary, .book-row, .home-tile, .photo-start {
     transition: none !important;
   }
   .primary:active, .secondary:active, .book-row:active, .home-tile:active, .photo-start:active { transform: none; }
+  .app > section, .app > form, .app > .desk, .app > article,
+  .today > h2 { opacity: 1; transform: none; }
 }
 
 .plan-space { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }

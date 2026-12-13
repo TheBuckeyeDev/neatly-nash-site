@@ -1658,9 +1658,10 @@ function DaybookScreens({
   return (
     <main className={face === "quote" ? "app quoting" : "app"}>
       <h1 className="sr-only">{PRODUCT_NAME}</h1>
-      <header className="top">
+      <header className={tab === "home" ? "top top-home" : "top"}>
         <button className="brand" type="button" onClick={showHome} aria-label="neatlyos, home">
           <Mark />
+          <BasketMark />
         </button>
         <Tabs on={sectionOn} onPick={pickSection} />
       </header>
@@ -2886,6 +2887,23 @@ function Mark({ large = false }: { large?: boolean }) {
   );
 }
 
+function BasketMark() {
+  return (
+    <span className="mark-basket">
+      <svg viewBox="0 0 100 100" width="40" height="40" aria-hidden="true" focusable="false">
+        <rect width="100" height="100" rx="22" fill="#63421F" />
+        <g transform="translate(50 50) scale(1) translate(-50 -52)">
+          <rect x="31" y="14" width="38" height="11" rx="5.5" fill="#A9C0B4" />
+          <rect x="26" y="27" width="48" height="11" rx="5.5" fill="#FBF7EE" />
+          <path d="M14 41H86L77 85Q76 90 71 90H29Q24 90 23 85Z" fill="#F2C9A0" />
+          <path d="M20 62H33M67 62H80M23 76H33M67 76H77" fill="none" stroke="#C68A50" strokeWidth="3" strokeLinecap="round" />
+          <path d="M41 80V54M41 64C44 52 59 52 59 65V80" fill="none" stroke="#63421F" strokeWidth="7" strokeLinecap="round" />
+        </g>
+      </svg>
+    </span>
+  );
+}
+
 function FirstRun({
   askBusiness,
   onOpen,
@@ -3113,6 +3131,29 @@ function SignIn({
   const [username, setUsername] = useState(initialUsername);
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState("");
+  const [signingIn, setSigningIn] = useState(initialUsername !== "");
+
+  if (!signingIn) {
+    return (
+      <div className="gate-screen">
+        <Mark large />
+        <p className="value-line">{VALUE_LINE}</p>
+        <div className="gate-choices">
+          <button className="primary" type="button" onClick={onCreate}>
+            Create account
+          </button>
+          <button className="secondary" type="button" onClick={onLookAround}>
+            Look around
+          </button>
+          <button className="text-btn gate-signin" type="button" onClick={() => setSigningIn(true)}>
+            Have an account? Log in
+          </button>
+        </div>
+        <SiteLink />
+        <LegalLinks onPick={onLegal} />
+      </div>
+    );
+  }
 
   return (
     <form
@@ -3122,6 +3163,11 @@ function SignIn({
         void onSubmit(username, password).then((error) => setProblem(error ?? ""));
       }}
     >
+      <div className="back-row">
+        <button className="text-btn" type="button" onClick={() => setSigningIn(false)}>
+          Back
+        </button>
+      </div>
       <Mark large />
       <p className="value-line">{VALUE_LINE}</p>
       <h2>Log in</h2>
@@ -3159,12 +3205,6 @@ function SignIn({
       <div className="gate-choices">
         <button className="primary" type="submit">
           Log in
-        </button>
-        <button className="secondary" type="button" onClick={onCreate}>
-          Create account
-        </button>
-        <button className="secondary" type="button" onClick={onLookAround}>
-          Look around
         </button>
         <button className="text-btn" type="button" onClick={onForgot}>
           Forgot password
@@ -3267,7 +3307,7 @@ function NoPassword({
       </div>
       <Mark large />
       <h2>Forgot password</h2>
-      <p className="say">No password is saved on this phone yet. [[NICHOLAS: reset policy when the hash is on the server]]</p>
+      <p className="say">No password is saved on this phone yet.</p>
       <p className="say">
         Contact <a href="mailto:hello@neatlynash.com">hello@neatlynash.com</a>
       </p>
@@ -4574,7 +4614,6 @@ function BusinessHub({
       </div>
       <div className="band">
         <h3 className="band-label">Settings</h3>
-        <p className="note-line">[[NICHOLAS: helpers live or not?]]</p>
         {showTeam ? (
           <button className="book-row" type="button" onClick={() => onOpen("team")}>
             <span>
