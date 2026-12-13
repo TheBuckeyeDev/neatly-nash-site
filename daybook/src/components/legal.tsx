@@ -21,15 +21,11 @@ export function LegalScreen({ kind, onBack }: { kind: "privacy" | "terms"; onBac
   );
 }
 
-export function LegalLinks({ onPick }: { onPick: (kind: "privacy" | "terms") => void }) {
+export function LegalLinks({ onPick: _onPick }: { onPick: (kind: "privacy" | "terms") => void }) {
   return (
     <p className="legal-links">
-      <button className="text-btn" type="button" onClick={() => onPick("privacy")}>
-        Privacy
-      </button>
-      <button className="text-btn" type="button" onClick={() => onPick("terms")}>
-        Terms
-      </button>
+      <a href="https://neatlyos.com/privacy/">Privacy</a>
+      <a href="https://neatlyos.com/terms/">Terms</a>
     </p>
   );
 }

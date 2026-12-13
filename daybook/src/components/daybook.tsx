@@ -272,14 +272,16 @@ export function Daybook({
   initialTab = "home",
   startOnToday = true,
   initialUsername = "",
+  startCreate = false,
 }: {
   initialTab?: Tab;
   startOnToday?: boolean;
   initialUsername?: string;
+  startCreate?: boolean;
 }) {
   return (
     <PayAccountsProvider>
-      <DaybookScreens initialTab={initialTab} startOnToday={startOnToday} initialUsername={initialUsername} />
+      <DaybookScreens initialTab={initialTab} startOnToday={startOnToday} initialUsername={initialUsername} startCreate={startCreate} />
     </PayAccountsProvider>
   );
 }
@@ -288,10 +290,12 @@ function DaybookScreens({
   initialTab,
   startOnToday,
   initialUsername,
+  startCreate,
 }: {
   initialTab: Tab;
   startOnToday: boolean;
   initialUsername: string;
+  startCreate: boolean;
 }) {
   const { refresh: refreshPay } = usePayAccounts();
   const [seed] = useState(() => demoShelf(utcToday()));
@@ -320,7 +324,7 @@ function DaybookScreens({
   const [sample, setSample] = useState(false);
   const [peek, setPeek] = useState(false);
   const [legal, setLegal] = useState<null | "privacy" | "terms">(null);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(startCreate);
   const [forgotting, setForgotting] = useState(false);
   const [blockedCreate, setBlockedCreate] = useState(false);
   const [stalled, setStalled] = useState(false);
@@ -1652,7 +1656,7 @@ function DaybookScreens({
   }
 
   return (
-    <main className="app">
+    <main className={face === "quote" ? "app quoting" : "app"}>
       <h1 className="sr-only">{PRODUCT_NAME}</h1>
       <header className="top">
         <button className="brand" type="button" onClick={showHome} aria-label="neatlyos, home">
@@ -2305,7 +2309,7 @@ function TodayGlance({
   const replies = jobs.filter((job) => job.nudge);
   const reviews = jobs.filter((job) => reviewIsDue(job, today));
   return (
-    <div className="band" aria-label="Today at a glance">
+    <div className="band glance" aria-label="Today at a glance">
       <h3>Booked today</h3>
       {booked.length === 0 ? (
         <p className="note-line">Nothing booked today.</p>
@@ -2340,7 +2344,7 @@ function TodayGlance({
         replies.map((job) => (
           <p key={job.id}>
             {job.clientName}{" "}
-            <button className="text-btn" type="button" onClick={() => onStep(job, "nudge")}>
+            <button className="secondary" type="button" onClick={() => onStep(job, "nudge")}>
               Nudge
             </button>
           </p>
@@ -2353,7 +2357,7 @@ function TodayGlance({
         reviews.map((job) => (
           <p key={job.id}>
             {job.clientName}{" "}
-            <button className="text-btn" type="button" onClick={() => onStep(job, "review")}>
+            <button className="secondary" type="button" onClick={() => onStep(job, "review")}>
               Ask
             </button>
           </p>
@@ -2994,8 +2998,13 @@ function FirstRun({
               placeholder="Clients see it on estimates"
               autoComplete="organization"
               aria-invalid={problem?.field === "name"}
+              aria-describedby={problem?.field === "name" ? "create-name-error" : undefined}
             />
-            {problem?.field === "name" ? <span className="field-error">{problem.message}</span> : null}
+            {problem?.field === "name" ? (
+              <span id="create-name-error" className="field-error" role="alert">
+                {problem.message}
+              </span>
+            ) : null}
           </label>
           <label className={problem?.field === "rate" ? "field bad" : "field"}>
             Your day rate, $
@@ -3005,8 +3014,13 @@ function FirstRun({
               onChange={(event) => setRate(event.target.value)}
               inputMode="decimal"
               aria-invalid={problem?.field === "rate"}
+              aria-describedby={problem?.field === "rate" ? "create-rate-error" : undefined}
             />
-            {problem?.field === "rate" ? <span className="field-error">{problem.message}</span> : null}
+            {problem?.field === "rate" ? (
+              <span id="create-rate-error" className="field-error" role="alert">
+                {problem.message}
+              </span>
+            ) : null}
           </label>
         </>
       ) : null}
@@ -3020,8 +3034,13 @@ function FirstRun({
           autoComplete="username"
           autoCapitalize="none"
           aria-invalid={problem?.field === "username"}
+          aria-describedby={problem?.field === "username" ? "create-user-error" : undefined}
         />
-        {problem?.field === "username" ? <span className="field-error">{problem.message}</span> : null}
+        {problem?.field === "username" ? (
+          <span id="create-user-error" className="field-error" role="alert">
+            {problem.message}
+          </span>
+        ) : null}
       </label>
       <label className={problem?.field === "password" ? "field bad" : "field"}>
         Password
@@ -3033,8 +3052,13 @@ function FirstRun({
           type="password"
           autoComplete="new-password"
           aria-invalid={problem?.field === "password"}
+          aria-describedby={problem?.field === "password" ? "create-pass-error" : undefined}
         />
-        {problem?.field === "password" ? <span className="field-error">{problem.message}</span> : null}
+        {problem?.field === "password" ? (
+          <span id="create-pass-error" className="field-error" role="alert">
+            {problem.message}
+          </span>
+        ) : null}
       </label>
       <div className="gate-choices">
         <button className="primary" type="submit">
@@ -3110,6 +3134,8 @@ function SignIn({
           autoComplete="username"
           autoCapitalize="none"
           enterKeyHint="next"
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? "login-error" : undefined}
         />
       </label>
       <label className={problem ? "field bad" : "field"}>
@@ -3121,8 +3147,14 @@ function SignIn({
           type="password"
           autoComplete="current-password"
           enterKeyHint="go"
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? "login-error" : undefined}
         />
-        {problem ? <span className="field-error">{problem}</span> : null}
+        {problem ? (
+          <span id="login-error" className="field-error" role="alert">
+            {problem}
+          </span>
+        ) : null}
       </label>
       <div className="gate-choices">
         <button className="primary" type="submit">
@@ -3131,7 +3163,7 @@ function SignIn({
         <button className="secondary" type="button" onClick={onCreate}>
           Create account
         </button>
-        <button className="text-btn" type="button" onClick={onLookAround}>
+        <button className="secondary" type="button" onClick={onLookAround}>
           Look around
         </button>
         <button className="text-btn" type="button" onClick={onForgot}>
@@ -3235,7 +3267,10 @@ function NoPassword({
       </div>
       <Mark large />
       <h2>Forgot password</h2>
-      <p className="say">No password is saved on this phone yet.</p>
+      <p className="say">No password is saved on this phone yet. [[NICHOLAS: reset policy when the hash is on the server]]</p>
+      <p className="say">
+        Contact <a href="mailto:hello@neatlynash.com">hello@neatlynash.com</a>
+      </p>
       <div className="gate-choices">
         <button className="primary" type="button" onClick={onCreate}>
           Create account
@@ -4539,6 +4574,7 @@ function BusinessHub({
       </div>
       <div className="band">
         <h3 className="band-label">Settings</h3>
+        <p className="note-line">[[NICHOLAS: helpers live or not?]]</p>
         {showTeam ? (
           <button className="book-row" type="button" onClick={() => onOpen("team")}>
             <span>

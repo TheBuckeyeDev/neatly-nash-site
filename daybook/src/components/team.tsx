@@ -101,6 +101,7 @@ export function TeamScreen({
         </button>
       </div>
       <h2>The crew</h2>
+      <p className="note-line">[[NICHOLAS: helpers live or not?]]</p>
       <p className="say">{totals.line}.</p>
       <p className="note-line">{totals.bookedLabel}</p>
       <p className="note-line">{totals.waitingLabel}</p>

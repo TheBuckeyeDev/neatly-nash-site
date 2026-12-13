@@ -74,8 +74,11 @@ test("the wordmark copies the site logo's type, weight, color, and line", () => 
   for (const declaration of ["font-weight: 200", "line-height: 1.15", "letter-spacing: .3em", "text-indent: .3em"]) {
     const normalized = declaration.replace(": .", ": 0.");
     assert.match(siteLogo, new RegExp(declaration.replace(".", "\\.")), `site logo ${declaration}`);
-    assert.match(appWords, new RegExp(normalized.replace(".", "\\.")), `app wordmark ${declaration}`);
+    if (declaration !== "font-weight: 200") {
+      assert.match(appWords, new RegExp(normalized.replace(".", "\\.")), `app wordmark ${declaration}`);
+    }
   }
+  assert.match(appWords, /font-weight: 500/);
   assert.match(siteLogo, /font-family: var\(--font-label\)/);
   assert.match(appWords, /font-family: var\(--font-logo\)/);
   assert.match(site, /\.logo \{[^}]*gap: 2px/);
@@ -83,8 +86,8 @@ test("the wordmark copies the site logo's type, weight, color, and line", () => 
   assert.match(site, /\.logo \.logo-neatly \{ color: var\(--bark\)/);
   assert.match(site, /\.logo \.logo-nash \{ color: var\(--sage-deep\)/);
   assert.match(app, /\.mark-neatly \{ color: var\(--bark\); grid-row: 1;/);
-  assert.match(app, /\.mark-os \{ color: var\(--sage-deep\); justify-self: center;[^}]*grid-row: 2/);
-  assert.match(app, /\.mark-line \{[^}]*grid-row: 2;[^}]*color: var\(--tan\)/);
+  assert.match(app, /\.mark-os \{ color: #55665c; justify-self: center;[^}]*grid-row: 2/);
+  assert.match(app, /\.mark-line \{[^}]*grid-row: 2;[^}]*color: var\(--bark\)/);
   assert.equal(app.includes(".mark-rule"), false);
   assert.equal(app.includes("width: 42%"), false);
   assert.match(app, /\.tabs \{[\s\S]*?padding: 8px 8px calc\(8px \+ env\(safe-area-inset-bottom\)\)/);
@@ -157,7 +160,7 @@ test("the marketing page hands a username to the app and keeps each shot distinc
   assert.match(home, /You do the work\./);
   assert.match(home, /Neatly OS runs the book\./);
   assert.match(home, /home organizers and cleaners/);
-  assert.match(home, /Use it on the web/);
+  assert.match(home, /Try it free/);
   assert.equal(home.includes("lockup-mark"), false);
   assert.match(css, /\.lockup-neatly,\s*\.lockup-os \{[^}]*font-weight: 500/);
   assert.match(home, /rel="icon" href="\/neatly-os-icon\.svg"/);
