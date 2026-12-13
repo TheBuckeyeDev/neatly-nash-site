@@ -236,6 +236,7 @@ h2 {
   gap: var(--space-24);
   min-height: 0;
 }
+.hero h1 { margin-bottom: var(--space-16); }
 .lede {
   margin: 0;
   max-width: var(--measure);
@@ -250,17 +251,21 @@ h2 {
   margin-top: var(--space-24);
   min-height: 48px;
 }
-.cta-row-iphone {
+.hero-cta-stack {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-24);
   margin-top: var(--space-24);
 }
-.hero-note {
-  margin: 0;
+.hero p.hero-free {
+  margin: var(--space-12) 0 0;
   max-width: var(--measure);
+  font-size: 13px;
+  line-height: 18px;
+  /* #724D2B on melon #F2C9A0 is 4.8:1, above the 4.5:1 floor for small text. */
+  color: #724D2B;
 }
+.hero .iphone-lockup { margin-top: var(--space-24); }
 .iphone-lockup {
   display: flex;
   flex-direction: column;
@@ -485,17 +490,6 @@ form.stack.notify-form.is-open {
     margin-top: 0;
   }
   .header-cta { display: inline-flex; }
-  .cta-row-iphone {
-    display: grid;
-    grid-template-columns: auto auto;
-    justify-content: start;
-    align-items: start;
-    column-gap: var(--space-16);
-    row-gap: var(--space-24);
-  }
-  .cta-row-iphone > .notify-form {
-    grid-column: 1 / -1;
-  }
 }
 
 .band { padding: var(--space-48) 0; scroll-margin-top: 8rem; }
@@ -524,13 +518,12 @@ form.stack.notify-form.is-open {
 .page-main .eyebrow {
   margin: 0 0 var(--space-8);
 }
-.hero .hero-note {
-  margin: var(--space-12) 0 0;
-}
 .band p + p,
 .page-main p + p {
   margin-top: var(--space-12);
 }
+.how-lead { max-width: var(--measure); }
+.how-lead + .steps { margin-top: var(--space-16); }
 .steps {
   margin: 0;
   padding: 0;
