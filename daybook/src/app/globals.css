@@ -210,14 +210,15 @@ button.brand {
 .stage { max-width: 720px; margin: 0 auto; padding: 4px 0 32px; }
 .figure {
   margin: 4px 0 16px;
-  font-family: var(--font-display);
-  font-weight: 500;
+  font-family: var(--font-body);
+  font-weight: 600;
   font-size: 3.5rem;
   line-height: 0.92;
   letter-spacing: -0.045em;
   color: var(--bark);
 }
 .say { margin: 0; max-width: 34rem; font-size: 1.2rem; line-height: 1.45; }
+.quote-sum { font-family: var(--font-body); font-weight: 600; }
 .intake { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; }
 .intake button.primary { width: 100%; }
 .intake input {
@@ -231,6 +232,7 @@ button.brand {
 }
 .say-next { margin-top: 4px; }
 .note-line { margin: 16px 0 0; color: var(--muted); }
+.figure-extras { font-family: var(--font-body); font-weight: 500; }
 .prior { margin: 16px 0 0; color: var(--ink); }
 .prior .text-btn { padding: 0 0 0 8px; }
 .find { margin: 4px 0 12px; }
@@ -347,9 +349,9 @@ button.brand {
 .day-card p { margin: 4px 0 0; color: var(--muted); }
 /* Status words sit on cream paper; sage-deep is only 3.1:1 there, so use a darker sage. */
 .day-card p.day-status, .job-open p.day-status { color: #55665c; font-size: 0.9rem; }
-.day-card .money { font-family: var(--font-display); font-weight: 500; font-size: 1.6rem; }
+.day-card .money { font-family: var(--font-body); font-weight: 600; font-size: 1.6rem; }
 .day-card .money-cell { display: grid; justify-items: end; align-content: start; }
-.day-card .money-cell small { color: var(--muted); font-size: 0.8rem; }
+.day-card .money-cell small { color: var(--muted); font-family: var(--font-body); font-weight: 500; font-size: 0.8rem; }
 .day-next .money { font-size: 2.25rem; }
 .day-act {
   grid-column: 1 / -1;
@@ -405,7 +407,7 @@ button.brand {
 .tune-up .today-wait { margin: 0; }
 .tune-up h3 { margin: 4px 0 0; font-size: 1.2rem; font-weight: 500; }
 .tune-up-price { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 8px; }
-.tune-up-price .money { font-family: var(--font-display); font-weight: 500; font-size: 2.25rem; }
+.tune-up-price .money { font-family: var(--font-body); font-weight: 600; font-size: 2.25rem; }
 .tune-up-day { display: flex; flex-direction: column; gap: 4px; margin-top: 16px; font-size: 0.8rem; }
 .tune-up-text { margin: 8px 0 0; padding: 0 0 0 12px; border-left: 1px solid var(--tan); }
 .tune-up-text p { margin: 0 0 8px; }
@@ -427,7 +429,7 @@ button.brand {
 .home-tile h3 { margin: 0 0 4px; font-size: 1rem; }
 .home-tile p { margin: 0; color: var(--muted); font-size: 1rem; }
 .home-tile:active { transform: translateY(1px); }
-.book-due { margin: 0; font-family: var(--font-display); font-size: 1.2rem; }
+.book-due { margin: 0; font-family: var(--font-body); font-weight: 600; font-size: 1.2rem; }
 .book { display: flex; flex-direction: column; gap: 8px; }
 .book-row {
   display: flex;
@@ -448,7 +450,7 @@ button.brand {
 .book-row strong, .book-row em, .book-row b { display: block; font-style: normal; }
 .book-row strong { font-size: 1rem; }
 .book-row em { margin-top: 4px; color: var(--muted); font-size: 0.8rem; }
-.book-row b { font-family: var(--font-display); font-weight: 500; white-space: nowrap; }
+.book-row b { font-family: var(--font-body); font-weight: 600; white-space: nowrap; }
 .book-row.age-warm { border-color: #d4a574; background: #fff9f0; }
 .book-row.age-hot { border-color: #c68a50; background: #fff3e6; }
 .stale-waiting { margin-top: 4px; color: var(--bark); font-size: 0.9rem; font-weight: 500; }
@@ -479,7 +481,7 @@ button.brand {
 }
 .home-row h4 { margin: 0; font-size: 1rem; font-weight: 500; }
 .home-row p { margin: 4px 0 0; color: var(--muted); }
-.home-row strong { font-family: var(--font-display); font-weight: 500; white-space: nowrap; }
+.home-row strong { font-family: var(--font-body); font-weight: 600; white-space: nowrap; }
 .home-money { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .home-board .primary, .home-board .secondary { margin-top: 8px; }
 @media (min-width: 801px) {
@@ -736,8 +738,8 @@ textarea { min-height: 96px; resize: vertical; }
 
 .price {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: 500;
+  font-family: var(--font-body);
+  font-weight: 600;
   font-size: 3.5rem;
   letter-spacing: -0.03em;
   line-height: 0.9;
@@ -807,8 +809,8 @@ label.file-btn input { display: none; }
 .picture p { margin: 8px 0 0; color: var(--muted); }
 .desk-figure {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: 500;
+  font-family: var(--font-body);
+  font-weight: 600;
   font-size: 3.5rem;
   line-height: 0.85;
   letter-spacing: -0.04em;
@@ -965,7 +967,7 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
   z-index: 5;
 }
 
-.savebar strong { font-family: var(--font-display); font-weight: 500; font-size: 1.6rem; }
+.savebar strong { font-family: var(--font-body); font-weight: 600; font-size: 1.6rem; }
 
 @media (max-width: 800px) {
   /* 8px pad + 64px link (icon, gap, label) + 8px pad + 1px border, measured at 81px. 82px keeps a subpixel from tucking the last control back under the bar. */
@@ -1230,8 +1232,8 @@ body:has(.app.gate)::before { background: var(--melon); }
 .draft-card .note-line { margin: 0; }
 .draft-range {
   margin: 4px 0;
-  font-family: var(--font-display);
-  font-weight: 500;
+  font-family: var(--font-body);
+  font-weight: 600;
   font-size: 2.25rem;
   font-variant-numeric: lining-nums;
   color: var(--bark);
@@ -1347,7 +1349,7 @@ label.file-btn.primary { background: var(--bark); border-color: var(--bark); col
 .photo-start strong, .photo-start em { display: block; font-style: normal; }
 .photo-start strong { font-size: 1.2rem; font-weight: 500; }
 .photo-start em { margin-top: 4px; color: var(--muted); font-size: 0.8rem; }
-.book-total p:first-child { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: 1.6rem; line-height: 1.2; }
+.book-total p:first-child { margin: 0; font-family: var(--font-body); font-weight: 600; font-size: 1.6rem; line-height: 1.2; }
 .book-total .note-line { margin: 4px 0 0; }
 .home-block { display: flex; flex-direction: column; gap: 8px; }
 .home-block h3 {

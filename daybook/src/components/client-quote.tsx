@@ -22,7 +22,7 @@ export function ClientQuoteView({ quote }: { quote: ClientQuote }) {
       <h1>{quote.business}</h1>
       {first ? <p className="value-line">For {first}</p> : null}
       <h2>{quote.service}</h2>
-      <p className="say">{formatMoney(quote.totalCents)}</p>
+      <p className="say quote-sum">{formatMoney(quote.totalCents)}</p>
       <p>Deposit {formatMoney(quote.depositCents)} holds the day.</p>
       <p>{quote.terms}</p>
       {quote.payUrl ? (

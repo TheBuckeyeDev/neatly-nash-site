@@ -1013,6 +1013,10 @@ html.has-reveal [data-reveal].in { animation: none; }
   line-height: 0.9;
   color: var(--bark);
 }
+.loop-figure.loop-amount {
+  font-family: "Jost", "Avenir Next", "Segoe UI", sans-serif;
+  font-weight: 600;
+}
 .loop-stack { display: grid; }
 .loop-stack > * { grid-area: 1 / 1; }
 .loop-figure .loop-was,
@@ -1031,6 +1035,8 @@ html.has-reveal [data-reveal].in { animation: none; }
 }
 .loop-muted {
   margin-top: 8px;
+  font-family: "Jost", "Avenir Next", "Segoe UI", sans-serif;
+  font-weight: 500;
   font-size: 14px;
   line-height: 1.35;
   color: var(--sage-os);
@@ -1055,8 +1061,8 @@ html.has-reveal [data-reveal].in { animation: none; }
 }
 .loop-money {
   margin-top: 8px;
-  font-family: "Cormorant Garamond", "Palatino Linotype", Palatino, serif;
-  font-weight: 500;
+  font-family: "Jost", "Avenir Next", "Segoe UI", sans-serif;
+  font-weight: 600;
   font-size: 28px;
   line-height: 1;
   color: var(--bark);

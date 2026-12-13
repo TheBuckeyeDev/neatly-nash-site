@@ -134,6 +134,29 @@ test("Home keeps New from photos, the money line, and Next apart", () => {
   assert.equal(home.includes("Waiting on them"), false);
 });
 
+test("dollar amounts use Jost, a step heavier, and headlines stay Cormorant", () => {
+  for (const selector of [".figure", ".price", ".day-card .money", ".tune-up-price .money", ".book-total p:first-child", ".draft-range", ".quote-sum"]) {
+    const body = rule(css, selector);
+    assert.match(body, /font-family:\s*var\(--font-body\)/, selector);
+    assert.match(body, /font-weight:\s*600/, selector);
+  }
+  assert.match(css, /\.book-row b \{ font-family: var\(--font-body\); font-weight: 600;/);
+  assert.match(rule(css, "h1, h2"), /font-family:\s*var\(--font-display\)/);
+  assert.match(rule(css, ".today h2"), /font-family:\s*var\(--font-display\)/);
+  assert.match(rule(css, ".figure-extras"), /font-family:\s*var\(--font-body\)/);
+  assert.match(rule(css, ".figure-extras"), /font-weight:\s*500/);
+
+  const sheet = readFileSync(new URL("../components/estimate.module.css", import.meta.url), "utf8");
+  assert.match(rule(sheet, ".total"), /font-family:\s*Jost/);
+  assert.equal(prop(rule(sheet, ".total"), "font-weight"), "600");
+  assert.match(rule(sheet, ".business"), /Cormorant Garamond/);
+  assert.match(rule(sheet, ".breakdown"), /font-family:\s*Jost/);
+
+  const drawn = readFileSync(new URL("../components/estimate.tsx", import.meta.url), "utf8");
+  assert.match(drawn, /write\(estimate\.business, `500 76px \$\{kit\.display\}`/);
+  assert.match(drawn, /write\(estimate\.total, `600 132px \$\{kit\.body\}`/);
+});
+
 test("the wordmark and the phone tab bar padding stay as they are", () => {
   const words = rule(css, ".mark-os");
   assert.equal(prop(words, "font-weight"), "500");

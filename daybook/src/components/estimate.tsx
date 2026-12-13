@@ -295,7 +295,7 @@ async function drawEstimate(estimate: ClientEstimate, photos: string[], payNote:
     write(estimate.promise, `400 34px ${kit.body}`, kit.ink, 34);
   }
   rule();
-  write(estimate.total, `500 132px ${kit.display}`, kit.ink, 132, 1.05);
+  write(estimate.total, `600 132px ${kit.body}`, kit.ink, 132, 1.05);
   y += 6;
   write(estimate.breakdown.join(" · "), `400 28px ${kit.body}`, "#7b654d", 28);
   if (estimate.addOn) {
