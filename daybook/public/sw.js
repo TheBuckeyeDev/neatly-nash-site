@@ -2,7 +2,7 @@
 // Fonts can be reused when the driveway signal drops mid-quote.
 // Icons are fetched fresh so a pin shows the current home screen mark, and the last copy stays for the driveway.
 
-const CACHE = "neatly-os-static-v4";
+const CACHE = "neatly-os-static-v5";
 const SHELL = "sortlight-shell-v1";
 
 self.addEventListener("install", (event) => {
@@ -19,7 +19,7 @@ self.addEventListener("activate", (event) => {
 });
 
 function isIcon(pathname) {
-  return pathname.startsWith("/icon") || pathname.startsWith("/apple-icon") || pathname === "/apple-touch-icon.png" || pathname === "/favicon.ico";
+  return pathname.startsWith("/icon") || pathname.startsWith("/apple-icon") || pathname === "/apple-touch-icon.png" || pathname === "/favicon-32.png" || pathname === "/neatly-os-icon.svg";
 }
 
 async function reuse(request) {

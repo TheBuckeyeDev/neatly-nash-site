@@ -99,16 +99,21 @@ test("a desktop pin uses the home screen icon", () => {
   const worker = readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8");
   assert.match(manifest, /src: "\/icon-192\.png", sizes: "192x192", type: "image\/png", purpose: "any"/);
   assert.match(manifest, /src: "\/icon-512\.png", sizes: "512x512", type: "image\/png", purpose: "any"/);
-  assert.match(manifest, /src: "\/icon-maskable\.png", sizes: "512x512", type: "image\/png", purpose: "maskable"/);
-  assert.match(layout, /url: "\/favicon\.ico"/);
+  assert.match(manifest, /src: "\/icon-maskable-512\.png", sizes: "512x512", type: "image\/png", purpose: "maskable"/);
+  assert.equal(/icon-maskable\.png"/.test(manifest), false);
+  assert.match(layout, /url: "\/neatly-os-icon\.svg", type: "image\/svg\+xml"/);
+  assert.match(layout, /url: "\/favicon-32\.png", sizes: "32x32", type: "image\/png"/);
   assert.match(layout, /url: "\/apple-touch-icon\.png", sizes: "180x180", type: "image\/png"/);
   assert.match(layout, /url: "\/icon-192\.png", sizes: "192x192", type: "image\/png"/);
   assert.match(layout, /url: "\/icon-512\.png", sizes: "512x512", type: "image\/png"/);
+  assert.equal(layout.includes("favicon.ico"), false);
   assert.match(layout, /shortcut:/);
-  assert.match(mobile, /rel="shortcut icon" href="\/favicon\.ico"/);
+  assert.match(mobile, /rel="shortcut icon" href="\/favicon-32\.png"/);
   assert.match(mobile, /rel="apple-touch-icon" href="\/apple-touch-icon\.png"/);
-  assert.match(mobile, /rel="icon" href="\/favicon\.ico"/);
+  assert.match(mobile, /rel="icon" href="\/neatly-os-icon\.svg"/);
+  assert.match(mobile, /rel="icon" href="\/favicon-32\.png"/);
   assert.match(mobile, /rel="icon" href="\/icon-192\.png"/);
+  assert.equal(mobile.includes("favicon.ico"), false);
   assert.match(mobile, /name="theme-color" content="#F2C9A0"/);
 
   const png = (name: string) => readFileSync(new URL(`../../public/${name}`, import.meta.url));
@@ -116,7 +121,8 @@ test("a desktop pin uses the home screen icon", () => {
   for (const [name, w, h] of [
     ["icon-192.png", 192, 192],
     ["icon-512.png", 512, 512],
-    ["icon-maskable.png", 512, 512],
+    ["icon-maskable-512.png", 512, 512],
+    ["favicon-32.png", 32, 32],
     ["apple-touch-icon.png", 180, 180],
   ] as const) {
     const bytes = png(name);
@@ -125,17 +131,21 @@ test("a desktop pin uses the home screen icon", () => {
   }
   assert.ok(readFileSync(new URL("../app/icon.png", import.meta.url)).equals(png("icon-512.png")));
   assert.ok(readFileSync(new URL("../app/apple-icon.png", import.meta.url)).equals(png("apple-touch-icon.png")));
-  const favicon = readFileSync(new URL("../../public/favicon.ico", import.meta.url));
+  assert.match(readFileSync(new URL("../../public/neatly-os-icon.svg", import.meta.url), "utf8"), /^<svg /);
+  assert.equal(existsSync(new URL("../../public/favicon.ico", import.meta.url)), false);
+  assert.equal(existsSync(new URL("../../public/icon-maskable.png", import.meta.url)), false);
   assert.equal(existsSync(new URL("../app/favicon.ico", import.meta.url)), false);
-  assert.equal(favicon.readUInt16LE(0), 0);
-  assert.equal(favicon.readUInt16LE(2), 1);
-  const count = favicon.readUInt16LE(4);
-  const widths = Array.from({ length: count }, (_, i) => favicon[6 + i * 16] || 256);
-  assert.ok(widths.includes(32) && widths.includes(256), widths.join(","));
+  const iconSet = readFileSync(new URL("../../ios/App/App/Assets.xcassets/AppIcon.appiconset/Contents.json", import.meta.url), "utf8");
+  assert.match(iconSet, /neatly-os-icon-1024\.png/);
+  const appIcon = readFileSync(new URL("../../ios/App/App/Assets.xcassets/AppIcon.appiconset/neatly-os-icon-1024.png", import.meta.url));
+  assert.deepEqual(size(appIcon), { w: 1024, h: 1024 });
+  assert.equal(appIcon[25], 2, "app icon is opaque RGB");
 
-  assert.match(worker, /const CACHE = "neatly-os-static-v4"/);
+  assert.match(worker, /const CACHE = "neatly-os-static-v5"/);
   assert.equal(worker.includes("sortlight-static"), false);
-  assert.match(worker, /pathname === "\/favicon\.ico"/);
+  assert.equal(worker.includes("favicon.ico"), false);
+  assert.match(worker, /pathname === "\/favicon-32\.png"/);
+  assert.match(worker, /pathname === "\/neatly-os-icon\.svg"/);
   assert.match(worker, /pathname === "\/apple-touch-icon\.png"/);
 });
 
@@ -148,6 +158,10 @@ test("the marketing page hands a username to the app and keeps each shot distinc
   assert.match(home, /Neatly OS runs the book\./);
   assert.match(home, /home organizers and cleaners/);
   assert.match(home, /Use it on the web/);
+  assert.equal(home.match(/class="lockup-mark" src="\/neatly-os-icon\.svg" width="40" height="40" alt=""/g)?.length, 2);
+  assert.match(home, /rel="icon" href="\/neatly-os-icon\.svg"/);
+  assert.match(home, /rel="icon" href="\/favicon-32\.png"/);
+  assert.equal(home.includes("favicon.ico"), false);
   assert.doesNotMatch(home, /card-deposit\.png/);
   const shots = [...home.matchAll(/src="(img\/[^"]+\.png)"/g)].map((match) => match[1]);
   assert.equal(new Set(shots).size, shots.length);
