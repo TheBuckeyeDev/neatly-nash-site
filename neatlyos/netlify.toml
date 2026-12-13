@@ -28,6 +28,11 @@
   [headers.values]
     Cache-Control = "public, max-age=604800"
 
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
+
 # Build-only paths. force=true so Netlify does not serve the real files.
 [[redirects]]
   from = "/TODO.md"

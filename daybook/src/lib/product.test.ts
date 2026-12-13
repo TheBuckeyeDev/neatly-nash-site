@@ -175,3 +175,16 @@ test("the marketing page hands a username to the app and keeps each shot distinc
   assert.match(page, /initialUsername/);
   assert.doesNotMatch(page, /password/);
 });
+
+test("the home screen name is Neatly OS, not the long page title", () => {
+  const home = readFileSync(new URL("../../../neatlyos/index.html", import.meta.url), "utf8");
+  const manifest = JSON.parse(readFileSync(new URL("../../../neatlyos/manifest.webmanifest", import.meta.url), "utf8"));
+  assert.match(home, /<meta name="apple-mobile-web-app-title" content="Neatly OS">/);
+  assert.match(home, /<meta name="application-name" content="Neatly OS">/);
+  assert.match(home, /<link rel="manifest" href="\/manifest\.webmanifest">/);
+  assert.equal(manifest.name, "Neatly OS");
+  assert.equal(manifest.short_name, "Neatly OS");
+  assert.equal(manifest.name.includes(":"), false);
+  assert.equal(manifest.short_name.includes(":"), false);
+  assert.ok(manifest.short_name.length <= 12);
+});
