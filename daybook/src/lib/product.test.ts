@@ -177,6 +177,15 @@ test("the marketing page hands a username to the app and keeps each shot distinc
   assert.match(css, /background: var\(--cream\)/);
   assert.match(page, /initialUsername/);
   assert.doesNotMatch(page, /password/);
+  assert.match(home, /class="loop-figure loop-amount"/);
+  assert.match(home, /class="loop-figure">Dec 13</);
+  assert.match(css, /\.loop-figure\.loop-amount \{[^}]*font-family:\s*"Jost"/);
+  assert.match(css, /\.loop-figure\.loop-amount \{[^}]*font-weight:\s*600/);
+  assert.match(css, /\.loop-money \{[^}]*font-family:\s*"Jost"/);
+  assert.match(css, /\.loop-money \{[^}]*font-weight:\s*600/);
+  assert.match(css, /\.loop-muted \{[^}]*font-family:\s*"Jost"/);
+  assert.match(css, /\.loop-figure \{[^}]*Cormorant Garamond/);
+  assert.match(css, /h1 \{[^}]*Cormorant Garamond/);
 });
 
 test("the home screen name is Neatly OS, not the long page title", () => {

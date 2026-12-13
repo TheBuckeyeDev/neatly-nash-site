@@ -85,15 +85,17 @@
 
 .total {
   margin: 0;
-  font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  font-family: Jost, "Helvetica Neue", Arial, sans-serif;
   font-size: 3.2rem;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1;
   font-variant-numeric: lining-nums;
 }
 
 .breakdown {
   margin: 8px 0 0;
+  font-family: Jost, "Helvetica Neue", Arial, sans-serif;
+  font-weight: 500;
   font-size: 0.9rem;
   color: #7b654d;
   line-height: 1.4;

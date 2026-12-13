@@ -328,7 +328,8 @@ textarea { min-height: 8rem; resize: vertical; }
 .login-panel input { width: 100%; }
 
 .plan-price {
-  font-family: "Cormorant Garamond", serif;
+  font-family: "Jost", "Avenir Next", "Segoe UI", sans-serif;
+  font-weight: 600;
   font-size: var(--fs-title);
   margin: 0.2rem 0 0.8rem;
 }
