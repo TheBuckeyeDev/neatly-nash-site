@@ -59,6 +59,7 @@ import { bookingTerms, depositCents, nudgeText, withNudges } from "../lib/estima
 import { threadComplianceLine } from "../lib/sms";
 import { ProductRunPanel } from "./run";
 import { hashPassword, memberHasLogin, passwordProblem, sealPassword, usernameProblem } from "../lib/auth";
+import { serverSessionOn } from "../lib/session-flag";
 import { recordSignInTry, signInLimited } from "../lib/signin-limit";
 import { EMPTY } from "../lib/empty";
 import { assignedTo, helperVisits, shortName, visitText, workflow, type CrewMember } from "../lib/crew";
@@ -251,6 +252,22 @@ const starter: Draft = {
   tasks: [...STARTING_TASKS],
 };
 
+/** null when the server accepted the sign-in. "offline" when the phone could not reach it. */
+async function postSession(username: string, password: string, enroll: boolean): Promise<string | null> {
+  try {
+    const response = await fetch("/api/session", {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ username, password, enroll }),
+    });
+    if (response.ok) return null;
+    const body = (await response.json().catch(() => null)) as { error?: string } | null;
+    return body?.error?.trim() || "The book server didn't sign you in.";
+  } catch {
+    return "offline";
+  }
+}
+
 export function Daybook({
   initialTab = "home",
   startOnToday = true,
@@ -355,7 +372,7 @@ function DaybookScreens({
     }
     const shelf = openBook().load();
     const code = shelf.shareCode;
-    if (code && shelf.signedIn && !shelf.peek) {
+    if (code && shelf.signedIn && !shelf.peek && serverSessionOn()) {
       void fetch(`/api/share?code=${encodeURIComponent(code)}`)
         .then(async (response) => {
           const body = (await response.json().catch(() => null)) as { shelf?: string } | null;
@@ -464,7 +481,7 @@ function DaybookScreens({
   }, []);
 
   useEffect(() => {
-    if (!signedIn || peek) {
+    if (!signedIn || peek || !serverSessionOn()) {
       setModelOn(false);
       return;
     }
@@ -475,12 +492,12 @@ function DaybookScreens({
   }, [signedIn, peek]);
 
   useEffect(() => {
-    if (!signedIn || peek) return;
+    if (!signedIn || peek || !serverSessionOn()) return;
     refreshPay();
   }, [signedIn, peek, refreshPay]);
 
   useEffect(() => {
-    if (!signedIn || peek) return;
+    if (!signedIn || peek || !serverSessionOn()) return;
     const shelf = openBook().exportJson();
     void fetch("/api/pay/deposits", {
       method: "POST",
@@ -798,6 +815,7 @@ function DaybookScreens({
       leaveLookAround();
       return;
     }
+    if (memberId === null) void fetch("/api/session", { method: "DELETE" }).catch(() => undefined);
     const shelf = openBook().signIn(memberId);
     setSignedIn(shelf.signedIn);
     setTab("home");
@@ -1556,22 +1574,46 @@ function DaybookScreens({
               if (signInLimited()) return "Too many tries. Wait a few minutes.";
               const problem = usernameProblem(username) ?? passwordProblem(password);
               if (problem) return problem;
+              const enter = () => {
+                openBook().leaveLookAround();
+                setBookMemory(undefined);
+                setPeek(false);
+                setCreating(false);
+                setBlockedCreate(false);
+                refreshBook();
+                setTab("flat");
+                setFace("today");
+                setTool(null);
+              };
               const hash = await hashPassword(password, openBook().saltFor(username));
               const signed = openBook().signInWith(username, hash);
               if ("error" in signed) {
-                recordSignInTry(false);
-                return signed.error;
+                const remote = await postSession(username, password, false);
+                if (remote === "offline") return "You're offline. This phone doesn't have that sign-in yet.";
+                if (remote) {
+                  recordSignInTry(false);
+                  return remote;
+                }
+                openBook().leaveLookAround();
+                setBookMemory(undefined);
+                const sealed = await sealPassword(password);
+                const adopted = openBook().takeServerLogin({ username, ...sealed });
+                if ("error" in adopted) {
+                  recordSignInTry(false);
+                  return adopted.error;
+                }
+                recordSignInTry(true);
+                enter();
+                return null;
+              }
+              const member = signed.crew.find((person) => person.id === signed.signedIn);
+              if (member?.role === "owner") {
+                const remote = await postSession(username, password, true);
+                if (remote === "offline") setBanner("Signed in on this phone. Sharing waits until you're back online.");
+                else if (remote) setBanner(remote);
               }
               recordSignInTry(true);
-              openBook().leaveLookAround();
-              setBookMemory(undefined);
-              setPeek(false);
-              setCreating(false);
-              setBlockedCreate(false);
-              refreshBook();
-              setTab("flat");
-              setFace("today");
-              setTool(null);
+              enter();
               return null;
             }}
             onLegal={setLegal}
@@ -2895,6 +2937,12 @@ function FirstRun({
       passwordField.current?.focus();
       return;
     }
+    const server = await postSession(username, password, true);
+    if (server && server !== "offline") {
+      setProblem({ field: "username", message: server });
+      userField.current?.focus();
+      return;
+    }
     const sealed = await sealPassword(password);
     const found = onOpen(
       {
@@ -2930,7 +2978,7 @@ function FirstRun({
       <h2>{askBusiness ? "Create account" : "Add a sign-in"}</h2>
       <p className="say">
         {askBusiness
-          ? "Your business name and day rate, once, then a username and password."
+          ? "Your business name and day rate, once, then a username and password. The same sign-in works on another phone."
           : "A username and password, once. The jobs already on this phone stay."}
       </p>
       {askBusiness ? (
@@ -3088,7 +3136,7 @@ function SignIn({
           Forgot password
         </button>
       </div>
-      <p className="gate-note">Your username and password stay on this phone.</p>
+      <p className="gate-note">This sign-in works on another phone. The book stays on this phone until you share it.</p>
       <SiteLink />
       <LegalLinks onPick={onLegal} />
     </form>
@@ -4547,6 +4595,7 @@ function JobsPanel({
   const [open, setOpen] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [query, setQuery] = useState("");
+  const [shareCode, setShareCode] = useState("");
   const today = localToday();
   const board = bookings(jobs, today);
   const shown = board.rows.filter((row) => matchesJob(row.job, query));
@@ -4802,6 +4851,10 @@ function JobsPanel({
                 setMessage("Sample book. Sharing is off.");
                 return;
               }
+              if (!serverSessionOn()) {
+                setMessage("Sharing with another phone is not available yet.");
+                return;
+              }
               const code = openBook().beginShare();
               void fetch("/api/share", {
                 method: "POST",
@@ -4847,6 +4900,47 @@ function JobsPanel({
             />
           </label>
         </div>
+        <label className="field">
+          Code from the other phone
+          <input
+            value={shareCode}
+            onChange={(event) => setShareCode(event.target.value)}
+            aria-label="Code from the other phone"
+            autoCapitalize="characters"
+          />
+        </label>
+        <button
+          className="secondary"
+          type="button"
+          onClick={() => {
+            if (readOnly) {
+              setMessage("Sample book. Sharing is off.");
+              return;
+            }
+            if (!serverSessionOn()) {
+              setMessage("Opening a shared copy is not available yet.");
+              return;
+            }
+            void fetch(`/api/share?code=${encodeURIComponent(shareCode.trim().toUpperCase())}`)
+              .then(async (response) => {
+                const body = (await response.json().catch(() => null)) as { shelf?: string; error?: string } | null;
+                if (!response.ok || typeof body?.shelf !== "string") {
+                  setMessage(joinShareError(response.status, body?.error));
+                  return;
+                }
+                const applied = openBook().applyRemote(body.shelf);
+                if ("error" in applied) {
+                  setMessage(applied.error);
+                  return;
+                }
+                onImported();
+                setMessage("This phone has the shared book.");
+              })
+              .catch(() => setMessage("Offline. Try the code when you're back."));
+          }}
+        >
+          Open it here
+        </button>
       </details>
     </section>
   );
@@ -5070,6 +5164,7 @@ function ConnectionsPanel({
       <p className="lede">
         {PRODUCT_NAME} stays where you price the work. These open the other tools with the job already filled in. No password is stored here. An account you connect signs in on its own site, and its key stays on {PRODUCT_NAME}&apos;s server, never on this phone.
       </p>
+      {tools.held ? <p className="note-line">Connecting an account is not available yet.</p> : null}
 
       {LEAD_SECTIONS.map((section) => (
         <section className="connect" key={section}>
@@ -5077,7 +5172,7 @@ function ConnectionsPanel({
           {section === "Phone" ? <p>Quo is the business number. Call and text on a job still open this phone.</p> : null}
           {section === "Calendar" ? <p>Sign in, or keep opening the calendar on this phone from a job.</p> : null}
           {section === "Mail" ? <p>Sign in, or keep opening mail from a job.</p> : null}
-          <ToolList section={section} phase={tools.phase} status={tools.status} refresh={tools.refresh} />
+          <ToolList section={section} phase={tools.phase} status={tools.status} refresh={tools.refresh} held={tools.held} />
         </section>
       ))}
 
@@ -5087,7 +5182,7 @@ function ConnectionsPanel({
           Venmo and Cash App request the exact total. Stripe and Square can sign in and make a link for each job, or open the link you paste. Chime
           shares your $ChimeSign.
         </p>
-        <ToolList section="Pay" phase={tools.phase} status={tools.status} refresh={tools.refresh} />
+        <ToolList section="Pay" phase={tools.phase} status={tools.status} refresh={tools.refresh} held={tools.held} />
         <div className="chips" role="group" aria-label="How they pay">
           {PAY_TOOLS.map((tool) => (
             <button
@@ -5173,7 +5268,7 @@ function ConnectionsPanel({
       <section className="connect">
         <h3>Books</h3>
         <p>Sign in to QuickBooks Online, Xero, FreshBooks, or Wave, or download the file. One job can still go to your bookkeeper. Signing in does not send an invoice yet.</p>
-        <ToolList section="Books" phase={tools.phase} status={tools.status} refresh={tools.refresh} />
+        <ToolList section="Books" phase={tools.phase} status={tools.status} refresh={tools.refresh} held={tools.held} />
         <label>
           Bookkeeper email
           <input
@@ -5197,7 +5292,7 @@ function ConnectionsPanel({
       <section className="connect">
         <h3>Clients</h3>
         <p>HoneyBook or Dubsado opens, and the brief is ready to paste into a new project.</p>
-        <ToolList section="Clients" phase={tools.phase} status={tools.status} refresh={tools.refresh} />
+        <ToolList section="Clients" phase={tools.phase} status={tools.status} refresh={tools.refresh} held={tools.held} />
         <div className="chips" role="group" aria-label="Client tool">
           {CLIENT_TOOLS.map((tool) => (
             <button
@@ -5227,7 +5322,7 @@ function ConnectionsPanel({
         <section className="connect" key={section}>
           <h3>{section}</h3>
           {section === "Resale" ? <p>eBay can sign in. Pickup charities have no API, so they are not listed here.</p> : null}
-          <ToolList section={section} phase={tools.phase} status={tools.status} refresh={tools.refresh} />
+          <ToolList section={section} phase={tools.phase} status={tools.status} refresh={tools.refresh} held={tools.held} />
         </section>
       ))}
 

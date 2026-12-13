@@ -29,7 +29,7 @@ import { addTransition, canMove, cleanTransitions, stateFromLegacy, stateName, s
 import { cleanClock, clocksInOrder } from "./when";
 import { cleanDraft, cleanRequests, newRequest, type DraftRange, type Request, type RequestStatus } from "./capture";
 import { FIRST_INVOICE, issueInvoiceNumber, numberInvoices } from "./invoice";
-import { cleanUsername, looksLikeHash, looksLikeSalt, nameFromUsername, usernameProblem, DECOY_SALT } from "./auth";
+import { cleanUsername, looksLikeHash, looksLikeSalt, memberHasLogin, nameFromUsername, usernameProblem, DECOY_SALT } from "./auth";
 import { PRODUCT_NAME } from "./product";
 import { cleanChecklist, type SpaceCheck } from "./install";
 import { cleanPlan, type SpacePlan } from "./plan";
@@ -947,6 +947,56 @@ export function openBook(memory: Memory = bookMemory()) {
         return { error: "That username or password doesn't match." };
       }
       shelf.signedIn = member.id;
+      write(memory, shelf);
+      return read(memory);
+    },
+    /** Opens this phone after the server already checked the password. A different account already here stays put. */
+    takeServerLogin(value: { username?: unknown; passwordSalt?: unknown; passwordHash?: unknown }): Shelf | { error: string } {
+      const login = readLogin(value);
+      if ("error" in login) return { error: login.message };
+      const shelf = read(memory);
+      const owner = shelf.crew.find((member) => member.role === "owner");
+      if (owner && memberHasLogin(owner) && owner.username !== login.username) {
+        return { error: "This phone already has an account. Log in with it." };
+      }
+      if (owner && owner.username === login.username && memberHasLogin(owner)) {
+        const index = shelf.crew.findIndex((member) => member.id === owner.id);
+        shelf.crew[index] = { ...owner, passwordSalt: login.passwordSalt, passwordHash: login.passwordHash };
+        shelf.signedIn = owner.id;
+        write(memory, shelf);
+        return read(memory);
+      }
+      const empty = shelf.clients.length === 0 && shelf.jobs.length === 0;
+      if (!owner || shelf.sample || empty) {
+        const fresh = emptyShelf();
+        write(memory, {
+          ...fresh,
+          settings: !shelf.sample && shelf.settings.businessName.trim() !== "" ? shelf.settings : fresh.settings,
+          crew: [
+            {
+              id: CREW_OWNER,
+              name: nameFromUsername(login.username),
+              role: "owner",
+              username: login.username,
+              passwordSalt: login.passwordSalt,
+              passwordHash: login.passwordHash,
+            },
+          ],
+          signedIn: CREW_OWNER,
+          sample: false,
+        });
+        return read(memory);
+      }
+      const index = shelf.crew.findIndex((member) => member.id === owner.id);
+      shelf.crew[index] = {
+        ...owner,
+        username: login.username,
+        passwordSalt: login.passwordSalt,
+        passwordHash: login.passwordHash,
+        name: owner.name === "You" ? nameFromUsername(login.username) : owner.name,
+      };
+      shelf.signedIn = owner.id;
+      shelf.sample = false;
       write(memory, shelf);
       return read(memory);
     },

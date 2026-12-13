@@ -1,17 +1,27 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { serverSessionOn } from "../lib/session-flag";
 import { cleanToolStatus, emptyToolStatus, toolsIn, type OrganizerTool, type ToolStatus } from "../lib/tools";
 
-export function useToolStatus(enabled = true): { phase: "loading" | "ready" | "error"; status: ToolStatus; refresh: () => void } {
+export function useToolStatus(enabled = true): { phase: "loading" | "ready" | "error"; status: ToolStatus; refresh: () => void; held: boolean } {
   const [phase, setPhase] = useState<"loading" | "ready" | "error">(enabled ? "loading" : "ready");
   const [status, setStatus] = useState<ToolStatus>(emptyToolStatus());
+  const [held, setHeld] = useState(false);
   const refresh = useCallback(() => {
     if (!enabled) {
+      setHeld(false);
       setStatus(emptyToolStatus());
       setPhase("ready");
       return;
     }
+    if (!serverSessionOn()) {
+      setHeld(true);
+      setStatus(emptyToolStatus());
+      setPhase("ready");
+      return;
+    }
+    setHeld(false);
     void fetch("/api/tools", { headers: { accept: "application/json" } })
       .then(async (response) => {
         if (response.status === 401) {
@@ -26,7 +36,7 @@ export function useToolStatus(enabled = true): { phase: "loading" | "ready" | "e
       .catch(() => setPhase("error"));
   }, [enabled]);
   useEffect(refresh, [refresh]);
-  return { phase, status, refresh };
+  return { phase, status, refresh, held };
 }
 
 export function ToolList({
@@ -34,12 +44,15 @@ export function ToolList({
   phase,
   status,
   refresh,
+  held = false,
 }: {
   section: string;
   phase: "loading" | "ready" | "error";
   status: ToolStatus;
   refresh: () => void;
+  held?: boolean;
 }) {
+  if (held) return null;
   return (
     <>
       {toolsIn(section).map((tool) => (

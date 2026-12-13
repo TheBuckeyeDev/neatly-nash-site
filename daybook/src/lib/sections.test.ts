@@ -56,6 +56,29 @@ test("sections sit 48px apart on cream, with a tan rule and the same type", () =
   assert.equal(prop(rule(css, ".home-block h3"), "font-size"), "0.8rem");
 });
 
+function linear(channel: number): number {
+  const value = channel / 255;
+  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+}
+
+function contrast(fore: string, back: string): number {
+  const lum = (hex: string) => {
+    const raw = hex.replace("#", "");
+    return 0.2126 * linear(parseInt(raw.slice(0, 2), 16)) + 0.7152 * linear(parseInt(raw.slice(2, 4), 16)) + 0.0722 * linear(parseInt(raw.slice(4, 6), 16));
+  };
+  const lighter = Math.max(lum(fore), lum(back));
+  const darker = Math.min(lum(fore), lum(back));
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+test("muted client text on the cream page meets 4.5:1", () => {
+  const root = rule(css, ":root");
+  const ratio = contrast(prop(root, "--muted"), prop(root, "--paper"));
+  assert.ok(ratio >= 4.5, `muted on paper is ${ratio.toFixed(2)}`);
+  assert.match(rule(css, "button.client-row p"), /color:\s*var\(--muted\)/);
+  assert.doesNotMatch(css, /#90877b/i);
+});
+
 function between(source: string, start: string, end: string): string {
   const from = source.indexOf(start);
   assert.ok(from >= 0, start);

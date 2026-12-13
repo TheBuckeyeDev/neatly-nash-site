@@ -11,7 +11,7 @@ export const PRIVACY: LegalPage = {
     "Neatly OS keeps the book on this phone. That includes the business name, the day rate, clients, jobs, notes, and photos you add.",
     "Client photos stay on this phone in a separate shelf beside the book. They are not served on a web link and they are not uploaded for browsing. The only time a photo leaves the phone in this version is when you send it to be read for pricing, or when you share the book file with another phone.",
     "Before any photo could be posted with your marketing, you choose whether names stay off, names stay on, or you want to be tagged. That choice is saved with a time stamp.",
-    "Your sign-in is a lock on this phone. The password is saved as a hash on this phone. Neatly OS does not sell your information.",
+    "Your sign-in works on another phone with the same username and password. The password is saved as a hash on this phone and on the Neatly OS server. Neatly OS does not sell your information.",
     "Look around opens a read-only sample in this tab only. It cannot text, email, share, or take a payment.",
     "Texts to clients open your phone. You are responsible for consent, opt-out, and carrier rules for business texting. Neatly OS does not send texts from a server in this version.",
     "If you make a share code, a copy of the book is stored so another phone can open that code. If you connect a pay account, that account's key stays on the Neatly OS server so a job can get a pay link. The password for the pay account stays on that company's site.",
