@@ -1514,6 +1514,7 @@ function DaybookScreens({
   if (!signedIn) {
     return (
       <main className="app gate">
+        <h1 className="sr-only">{PRODUCT_NAME}</h1>
         {!ready ? (
           <Opening stalled={stalled} />
         ) : forgotting && memberHasLogin(ownerAccount) ? (
@@ -1652,8 +1653,9 @@ function DaybookScreens({
 
   return (
     <main className="app">
+      <h1 className="sr-only">{PRODUCT_NAME}</h1>
       <header className="top">
-        <button className="brand" type="button" onClick={showHome} aria-label={`${PRODUCT_NAME}, Neatly Nash, home`}>
+        <button className="brand" type="button" onClick={showHome} aria-label="neatlyos, home">
           <Mark />
         </button>
         <Tabs on={sectionOn} onPick={pickSection} />
@@ -4863,7 +4865,12 @@ function JobsPanel({
                 .then(async (response) => {
                   const body = (await response.json().catch(() => null)) as { shelf?: string; error?: string } | null;
                   if (!response.ok || typeof body?.shelf !== "string") {
-                    setMessage(body?.error ?? "That didn't share. The code is saved on this phone.");
+                    const err = body?.error ?? "That didn't share. The code is saved on this phone.";
+                    setMessage(
+                      serverSessionOn() && err.startsWith("Sign in to use")
+                        ? "Sharing with another phone is not available yet."
+                        : err,
+                    );
                     return;
                   }
                   openBook().applyRemote(body.shelf);

@@ -896,7 +896,8 @@ html.has-reveal [data-reveal].in { animation: none; }
   padding: 2px 10px;
   border-radius: 999px;
   background: var(--sage);
-  color: var(--bark);
+  /* 12px label. Bark #63421F on sage #A9C0B4 is 4.67:1, and rendered samples of this pill were under 4.5. #4A3118 on sage is 6.24:1. */
+  color: #4a3118;
   font-size: 12px;
   line-height: 1.2;
   font-weight: 500;

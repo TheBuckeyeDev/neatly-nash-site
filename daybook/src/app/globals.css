@@ -83,6 +83,18 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 button { cursor: pointer; }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 h1, h2 {
   font-family: var(--font-display);
   font-weight: 500;
