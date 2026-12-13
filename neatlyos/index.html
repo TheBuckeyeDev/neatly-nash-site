@@ -30,7 +30,7 @@
   <link rel="stylesheet" href="css/marketing.css">
   <script>
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      document.documentElement.classList.add("basket-play");
+      document.documentElement.classList.add("basket-play", "hero-play");
     }
   </script>
   <script type="application/ld+json">
@@ -112,14 +112,85 @@
             </div>
           </div>
         </div>
-        <figure class="device" data-slot="hero-flow">
+        <figure class="device hero-device" data-slot="hero-flow" aria-label="Today. Maya Ellis, a $600 reset in Franklin on Dec 13, deposit $300 in.">
           <div class="device-frame">
             <div class="device-screen">
               <div class="device-island" aria-hidden="true"><span></span></div>
-              <img src="img/today.png" width="780" height="1150" alt="Today. Maya Ellis, a $600 reset in Franklin on Dec 13, deposit $300 in.">
+              <div class="hero-stage is-held" data-hero-loop aria-hidden="true">
+                <div class="loop-scene loop-quote loop-anim">
+                  <p class="loop-back">Back</p>
+                  <p class="loop-figure loop-stack">
+                    <span class="loop-anim loop-at-600">$600</span>
+                    <span class="loop-anim loop-at-750">$750</span>
+                  </p>
+                  <p class="loop-muted">+ about $90 supplies</p>
+                  <p class="loop-muted loop-stack">
+                    <span class="loop-anim loop-at-600">Pantry: $600 to $900, most likely $600, plus about $90 supplies.</span>
+                    <span class="loop-anim loop-at-750">Pantry: $750 to $1,200, most likely $750, plus about $90 supplies.</span>
+                  </p>
+                  <p class="loop-muted">The Reset is one space put back in order.</p>
+                  <p class="loop-photo">Photo or video</p>
+                  <p class="loop-work">The work</p>
+                  <p class="loop-say loop-stack">
+                    <span class="loop-anim loop-at-600">Pantry. A normal amount. Sort, contain, and label.</span>
+                    <span class="loop-anim loop-at-750">Pantry. A normal amount. Edit, sort, contain, and label.</span>
+                  </p>
+                  <div class="loop-chips">
+                    <span class="loop-chip loop-chip-edit">
+                      <span class="loop-face loop-face-off loop-anim loop-at-600">Edit</span>
+                      <span class="loop-face loop-anim loop-at-750">Edit</span>
+                      <span class="loop-tap loop-anim loop-tap-edit"></span>
+                    </span>
+                    <span class="loop-chip loop-chip-on">Sort</span>
+                    <span class="loop-chip loop-chip-on">Contain</span>
+                    <span class="loop-chip loop-chip-on">Label</span>
+                  </div>
+                </div>
+                <div class="loop-scene loop-deposit loop-anim">
+                  <p class="loop-title">Today</p>
+                  <p class="loop-say">Half holds the day for Maya Ellis.</p>
+                  <div class="loop-card">
+                    <div>
+                      <p class="loop-name">Maya Ellis</p>
+                      <p class="loop-detail">The Reset · Franklin</p>
+                      <p class="loop-status">Estimate out</p>
+                    </div>
+                    <p class="loop-money">$600</p>
+                    <p class="loop-act">
+                      <span class="loop-primary">Mark deposit paid</span>
+                      <span class="loop-tap loop-anim loop-tap-deposit"></span>
+                    </p>
+                  </div>
+                </div>
+                <div class="loop-scene loop-today loop-anim">
+                  <p class="loop-title">Today</p>
+                  <p class="loop-say">Put Maya Ellis on the calendar.</p>
+                  <p class="loop-say">$1,800 booked · $3,750 waiting.</p>
+                  <p class="loop-muted">Booked: 3 visits with a date.</p>
+                  <p class="loop-muted">Waiting: 5 quotes with no date.</p>
+                  <div class="loop-card">
+                    <div>
+                      <p class="loop-name">Maya Ellis</p>
+                      <p class="loop-detail">The Reset · Franklin · Dec 13</p>
+                      <p class="loop-status">Booked</p>
+                    </div>
+                    <p class="loop-money">$600<small>deposit $300 in</small></p>
+                    <span class="loop-primary">Put it on the calendar</span>
+                  </div>
+                  <p class="loop-also">Also</p>
+                  <div class="loop-card">
+                    <div>
+                      <p class="loop-name">Sam Reyes</p>
+                      <p class="loop-detail">From Instagram · Brentwood</p>
+                      <p class="loop-status">Lead</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
               <div class="device-home" aria-hidden="true"></div>
             </div>
           </div>
+          <button type="button" class="loop-pause" data-hero-pause aria-pressed="false">Pause</button>
         </figure>
       </div>
       </div>
@@ -279,6 +350,33 @@
       } else {
         reveal.forEach(function (el) { el.classList.add("in"); });
         if (steps) steps.classList.add("is-in");
+      }
+    }
+    var stage = document.querySelector("[data-hero-loop]");
+    var pause = document.querySelector("[data-hero-pause]");
+    if (stage && document.documentElement.classList.contains("hero-play")) {
+      var userPaused = false;
+      var off = true;
+      function holdLoop() {
+        stage.classList.toggle("is-held", userPaused || off);
+      }
+      if (pause) {
+        pause.addEventListener("click", function () {
+          userPaused = !userPaused;
+          pause.setAttribute("aria-pressed", userPaused ? "true" : "false");
+          pause.textContent = userPaused ? "Play" : "Pause";
+          holdLoop();
+        });
+      }
+      if ("IntersectionObserver" in window) {
+        var loopWatcher = new IntersectionObserver(function (entries) {
+          off = !entries[0].isIntersecting;
+          holdLoop();
+        });
+        loopWatcher.observe(stage);
+      } else {
+        off = false;
+        holdLoop();
       }
     }
   </script>
