@@ -175,6 +175,7 @@ h2 {
   align-items: center;
   gap: var(--space-24);
 }
+.nav a.nav-login { display: none; }
 .lockup,
 .nav,
 .login-link,
@@ -267,10 +268,9 @@ h2 {
 .hero p.hero-free {
   margin: var(--space-12) 0 0;
   max-width: var(--measure);
-  font-size: 13px;
-  line-height: 18px;
-  /* #724D2B on melon #F2C9A0 is 4.8:1, above the 4.5:1 floor for small text. */
-  color: #724D2B;
+  font-size: 17px;
+  line-height: 26px;
+  color: var(--bark);
 }
 .hero .iphone-lockup { margin-top: var(--space-24); }
 .iphone-lockup {
@@ -552,6 +552,11 @@ form.stack.notify-form.is-open {
   }
 }
 
+@media (max-width: 479px) {
+  .header-actions .login-link { display: none; }
+  .nav.is-open a.nav-login { display: inline-flex; }
+}
+
 @media (min-width: 860px) {
   h1 {
     font-size: 48px;
@@ -686,24 +691,37 @@ html.step-play #how .steps.is-in li:nth-child(3) { animation-delay: 300ms; }
 }
 .does li:last-child { border-bottom: 1px solid var(--tan); }
 .band-sage .does {
-  gap: var(--space-8);
+  gap: 0;
 }
 .band-sage .does li {
   border: 0;
+  border-top: 1px solid var(--tan);
   margin: 0;
-  padding: 0 var(--space-12);
-  border-radius: 999px;
-  background: var(--cream);
+  padding: var(--space-4) 0;
+  border-radius: 0;
+  background: transparent;
+  min-height: 48px;
 }
-.band-sage .does li:last-child { border: 0; }
+.band-sage .does li:last-child { border-bottom: 1px solid var(--tan); }
 .does a {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-12);
   min-height: 44px;
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-decoration-color: var(--tan);
   text-underline-offset: 0.28em;
+}
+.does-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: rgb(99, 66, 31);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .tag {
   display: inline-flex;
@@ -898,6 +916,10 @@ html.has-reveal [data-reveal].in { animation: none; }
   }
   .feature .device,
   .split .device { margin-top: 0; }
+  #paid .split {
+    grid-template-columns: fit-content(36rem) var(--phone);
+    justify-content: start;
+  }
 }
 .about-bands .band {
   padding: var(--space-48) 0;
@@ -1093,7 +1115,7 @@ html.has-reveal [data-reveal].in { animation: none; }
 /* .hero p { margin: 0 } would cancel the scene rhythm. */
 .hero-stage .loop-kicker { margin: 0 0 12px; }
 .hero-stage .loop-detail { margin-top: 2px; }
-.hero-stage .loop-figure { margin-top: auto; }
+.hero-stage .loop-figure { margin-top: 12px; }
 .hero-stage .loop-muted,
 .hero-stage .loop-say,
 .hero-stage .loop-money { margin-top: 8px; }
@@ -1102,21 +1124,36 @@ html.has-reveal [data-reveal].in { animation: none; }
 .hero-stage .loop-scene > .loop-primary { margin-top: 16px; }
 .hero-stage .loop-act .loop-primary { margin-top: 0; }
 .hero-stage .loop-note { margin-top: auto; }
+.hero-device .device-frame { position: relative; }
 .loop-pause {
   display: none;
-  margin-top: 10px;
-  min-width: 5.5rem;
-  min-height: 44px;
-  padding: 0 16px;
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 3;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
   border: 1px solid var(--bark);
   border-radius: 999px;
   background: var(--cream);
   color: var(--bark);
-  font: inherit;
-  font-size: 17px;
-  line-height: 1;
   cursor: pointer;
 }
+.loop-pause svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.loop-pause .icon-play { display: none; }
+.loop-pause[aria-pressed="true"] .icon-pause { display: none; }
+.loop-pause[aria-pressed="true"] .icon-play { display: block; }
 html.hero-play .loop-pause {
   display: inline-flex;
   align-items: center;

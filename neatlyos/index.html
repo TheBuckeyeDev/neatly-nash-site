@@ -66,6 +66,7 @@
         <a href="/features/">Features</a>
         <a href="/pricing/">Pricing</a>
         <a href="/faq/">FAQ</a>
+        <a class="nav-login" href="/login/">Log in</a>
       </nav>
       <div class="header-actions">
         <a class="login-link" href="login/">Log in</a>
@@ -83,34 +84,6 @@
           <div class="hero-cta-stack">
             <a class="button hero-cta" href="https://app.neatlyos.com" rel="noopener">Try it free</a>
             <p class="hero-free">Free while we build. No card needed.</p>
-            <div class="iphone-lockup">
-              <div class="iphone-lockup-row">
-                <svg class="iphone-lockup-icon" viewBox="0 0 100 100" width="48" height="48" aria-hidden="true" focusable="false">
-                  <rect width="100" height="100" fill="#63421F"/>
-                  <g transform="translate(50 50) scale(1) translate(-50 -52)">
-                    <rect class="fold-sage" x="31" y="14" width="38" height="11" rx="5.5" fill="#A9C0B4"/>
-                    <rect class="fold-cream" x="26" y="27" width="48" height="11" rx="5.5" fill="#FBF7EE"/>
-                    <path d="M14 41H86L77 85Q76 90 71 90H29Q24 90 23 85Z" fill="#F2C9A0"/>
-                    <path d="M20 62H33M67 62H80M23 76H33M67 76H77" fill="none" stroke="#C68A50" stroke-width="3" stroke-linecap="round"/>
-                    <path d="M41 80V54M41 64C44 52 59 52 59 65V80" fill="none" stroke="#63421F" stroke-width="7" stroke-linecap="round"/>
-                  </g>
-                </svg>
-                <div class="iphone-lockup-copy">
-                  <p class="iphone-lockup-name">Neatly OS for iPhone</p>
-                  <span class="tag">Coming soon</span>
-                </div>
-              </div>
-              <button type="button" class="notify-open" data-notify-open aria-expanded="false" aria-controls="notify-form-hero">Notify me</button>
-              <form class="stack notify-form" id="notify-form-hero" name="notify" method="POST" action="/api/notify" data-netlify="true" netlify-honeypot="bot-field" data-notify-form data-success="We'll email you when it's on the App Store.">
-                <input type="hidden" name="form-name" value="notify">
-                <p class="hp"><label>Leave this empty<input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
-                <label>Email
-                  <input type="email" name="email" autocomplete="email" required>
-                </label>
-                <button class="button" type="submit">Notify me</button>
-                <p class="form-note" data-form-status role="status"></p>
-              </form>
-            </div>
           </div>
         </div>
         <figure class="device hero-device" data-slot="hero-flow" aria-label="Maya Ellis, a pantry in Franklin. The quote starts at $750 from the day rate, the price is edited to $600, a $300 deposit holds the day, and Dec 13 is booked.">
@@ -173,8 +146,15 @@
               </div>
               <div class="device-home" aria-hidden="true"></div>
             </div>
+            <button type="button" class="loop-pause" data-hero-pause aria-pressed="false" aria-label="Pause">
+              <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M9 6v12M15 6v12"/>
+              </svg>
+              <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M9 6.5v11l9-5.5z"/>
+              </svg>
+            </button>
           </div>
-          <button type="button" class="loop-pause" data-hero-pause aria-pressed="false">Pause</button>
         </figure>
       </div>
       </div>
@@ -203,20 +183,35 @@
       </div>
     </section>
 
-    <section class="band band-cream" id="proof" data-reveal>
-      <div class="wrap prose">
-        <p>[[NICHOLAS: proof, e.g. a number, quote, or Neatly Nash story]]</p>
-      </div>
-    </section>
-
     <section class="band band-sage" id="does" data-reveal>
       <div class="wrap">
         <h2>What it does</h2>
         <ul class="does">
-          <li><a href="/features/#quote">A draft from your rates</a> <span class="tag">Beta</span></li>
-          <li><a href="/features/#deposit">A deposit holds the day</a></li>
-          <li><a href="/features/#clients">Clients in one list</a></li>
-          <li><a href="/features/#texts">Texts from your number</a></li>
+          <li>
+            <a href="/features/#quote">
+              <svg class="does-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3.5h7l4 4V20.5H7z"/><path d="M14 3.5V8h4M9.5 12.5h5M9.5 16h5"/></svg>
+              <span>A draft from your rates</span>
+            </a>
+            <span class="tag">Beta</span>
+          </li>
+          <li>
+            <a href="/features/#deposit">
+              <svg class="does-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>
+              <span>A deposit holds the day</span>
+            </a>
+          </li>
+          <li>
+            <a href="/features/#clients">
+              <svg class="does-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 19.5c.7-3.4 3.1-5 6.5-5s5.8 1.6 6.5 5"/></svg>
+              <span>Clients in one list</span>
+            </a>
+          </li>
+          <li>
+            <a href="/features/#texts">
+              <svg class="does-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H10l-4 3v-3H5A1.5 1.5 0 0 1 3.5 15V8A1.5 1.5 0 0 1 5 6.5z"/></svg>
+              <span>Texts from your number</span>
+            </a>
+          </li>
         </ul>
       </div>
     </section>
@@ -354,7 +349,7 @@
         pause.addEventListener("click", function () {
           userPaused = !userPaused;
           pause.setAttribute("aria-pressed", userPaused ? "true" : "false");
-          pause.textContent = userPaused ? "Play" : "Pause";
+          pause.setAttribute("aria-label", userPaused ? "Play" : "Pause");
           holdLoop();
         });
       }
