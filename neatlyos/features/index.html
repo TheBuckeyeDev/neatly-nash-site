@@ -64,13 +64,52 @@
             <h2>A draft from your rates <span class="tag">Beta</span></h2>
             <p>Add a photo, or pick the room and how full it looks. How full the room looks is read on your device. The dollars come from your day rate. You edit the price before it goes out.</p>
           </div>
-          <figure class="device">
+          <figure class="device" aria-label="Add a photo. The pantry reads stuffed on your device. $1,350 comes from your day rate, plus about $90 in supplies.">
             <div class="device-frame">
               <div class="device-screen">
                 <div class="device-island" aria-hidden="true"><span></span></div>
-                <img src="../img/from-photo.png" width="700" height="933" alt="From the photo. A pantry looks stuffed, so the day runs long. $1,350 from your day rate, plus about $90 in supplies." decoding="async">
+                <div class="photo-stage is-held" data-photo-loop aria-hidden="true">
+                  <div class="photo-scene photo-add photo-anim">
+                    <p class="photo-figure photo-dash">—</p>
+                    <p class="photo-muted">Add a photo. The dollars wait on your day rate.</p>
+                    <p class="photo-note">The Reset is one space put back in order.</p>
+                    <span class="photo-file">
+                      Photo or video
+                      <span class="photo-tap photo-anim"></span>
+                    </span>
+                  </div>
+                  <div class="photo-scene photo-read photo-anim">
+                    <p class="photo-figure photo-dash">—</p>
+                    <p class="photo-muted">Reading the room on your device.</p>
+                    <span class="photo-file">Photo or video</span>
+                    <figure class="photo-shot photo-anim">
+                      <img src="../img/pantry-shot.png" width="120" height="110" alt="">
+                    </figure>
+                    <p class="photo-step">From the photo</p>
+                    <p class="photo-say">Pantry. Stuffed, so the day runs long.</p>
+                  </div>
+                  <div class="photo-scene photo-price photo-anim">
+                    <p class="photo-figure photo-amount photo-anim">$1,350</p>
+                    <p class="photo-muted">+ about $90 supplies</p>
+                    <p class="photo-say">Pantry: $1,200 to $1,350, most likely $1,275.</p>
+                    <figure class="photo-shot">
+                      <img src="../img/pantry-shot.png" width="120" height="110" alt="">
+                    </figure>
+                    <p class="photo-step">From the photo</p>
+                    <p class="photo-say photo-work">Pantry. Stuffed, so the day runs long.</p>
+                    <p class="photo-note">From your day rate. You edit before it goes out.</p>
+                  </div>
+                </div>
                 <div class="device-home" aria-hidden="true"></div>
               </div>
+              <button type="button" class="loop-pause" data-photo-pause aria-pressed="false" aria-label="Pause">
+                <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M9 6v12M15 6v12"/>
+                </svg>
+                <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M9 6.5v11l9-5.5z"/>
+                </svg>
+              </button>
             </div>
           </figure>
       </div>
@@ -129,8 +168,8 @@
     <article class="feature feature-melon" id="crew">
       <div class="wrap feature-grid">
           <div>
-            <h2>A helper on the visit <span class="tag">Soon</span></h2>
-            <p>Add a helper's name and cell number, with a sign-in on your device. Coming soon.</p>
+            <h2>A helper on the visit</h2>
+            <p>Add a helper's name and cell number, with a sign-in on your device. They see the visits you pass them, not your prices.</p>
           </div>
           <figure class="device">
             <div class="device-frame">
@@ -208,6 +247,38 @@
       <p>© 2026 Neatly OS</p>
     </div>
   </footer>
+  <script>
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.documentElement.classList.add("photo-play");
+    }
+    var stage = document.querySelector("[data-photo-loop]");
+    var pause = document.querySelector("[data-photo-pause]");
+    if (stage && document.documentElement.classList.contains("photo-play")) {
+      var userPaused = false;
+      var off = true;
+      function holdLoop() {
+        stage.classList.toggle("is-held", userPaused || off);
+      }
+      if (pause) {
+        pause.addEventListener("click", function () {
+          userPaused = !userPaused;
+          pause.setAttribute("aria-pressed", userPaused ? "true" : "false");
+          pause.setAttribute("aria-label", userPaused ? "Play" : "Pause");
+          holdLoop();
+        });
+      }
+      if ("IntersectionObserver" in window) {
+        var loopWatcher = new IntersectionObserver(function (entries) {
+          off = !entries[0].isIntersecting;
+          holdLoop();
+        });
+        loopWatcher.observe(stage);
+      } else {
+        off = false;
+        holdLoop();
+      }
+    }
+  </script>
   <script src="../config.js"></script>
   <script src="../js/site.js"></script>
 </body>
