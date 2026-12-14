@@ -39,6 +39,9 @@
   --space-64: 64px;
   --space-96: 96px;
   --phone: 288px;
+  /* Hero large size: 338 px keeps the whole phone above the fold at 1440×900 (header 76 + padding 64×2 → 696 px free; frame 694.2 px). */
+  --phone-lg: 338px;
+  --phone-ratio: 390 / 844;
   --measure: 32rem;
   --ease-out: cubic-bezier(.2,.7,.2,1);
   --ease-io: cubic-bezier(.65,0,.35,1);
@@ -439,23 +442,29 @@ form.stack.notify-form.is-open {
 
 .device { margin: 0; }
 .device-frame {
+  box-sizing: border-box;
   width: var(--phone);
-  max-width: 100%;
+  min-width: var(--phone);
+  max-width: none;
+  flex: 0 0 var(--phone);
+  height: auto;
   margin-inline: 0;
+  padding: var(--space-16);
   background: var(--bark);
   border-radius: 2.35rem;
-  padding: var(--space-16);
 }
-.split .device,
-.feature .device {
-  margin-top: var(--space-24);
+.hero-device .device-frame {
+  width: var(--phone-lg);
+  min-width: var(--phone-lg);
+  flex-basis: var(--phone-lg);
 }
 .device-screen {
+  aspect-ratio: var(--phone-ratio);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   background: var(--cream);
   border-radius: 1.8rem;
-  overflow: hidden;
 }
 .device-island {
   flex: none;
@@ -470,50 +479,6 @@ form.stack.notify-form.is-open {
   border-radius: 999px;
   background: var(--bark);
 }
-.device-screen img {
-  display: block;
-  width: 100%;
-  height: auto;
-  flex: none;
-}
-/* Cream air around app shots so the frame is not edge-to-edge dense UI. */
-#how .device-screen,
-#deposit .device-screen,
-#clients .device-screen,
-#texts .device-screen,
-#crew .device-screen,
-#invoices .device-screen,
-#paid .device-screen {
-  background: var(--cream);
-}
-#how .device-screen img,
-#deposit .device-screen img,
-#clients .device-screen img,
-#texts .device-screen img,
-#crew .device-screen img,
-#invoices .device-screen img,
-#paid .device-screen img {
-  width: calc(100% - 1.5rem);
-  margin: 0.65rem auto 1rem;
-  border-radius: 0.35rem;
-  aspect-ratio: auto;
-  object-fit: contain;
-  object-position: center top;
-  background: var(--cream);
-  padding: 0;
-}
-#how .device-crop-clean img,
-#clients .device-crop-clients img,
-#texts .device-crop-texts img {
-  object-fit: cover;
-  object-position: top center;
-  width: 100%;
-  margin: 0;
-  border-radius: 0;
-  flex: 1;
-  min-height: 0;
-  height: 100%;
-}
 .device-home {
   flex: none;
   height: 1.05rem;
@@ -527,6 +492,25 @@ form.stack.notify-form.is-open {
   height: 4px;
   border-radius: 999px;
   background: var(--bark);
+}
+.device-screen > :not(.device-island):not(.device-home):not(.loop-pause) {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.device-screen img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  object-fit: contain;
+  object-position: top center;
+  aspect-ratio: auto;
+}
+.split .device,
+.feature .device {
+  margin-top: var(--space-24);
 }
 
 @media (max-width: 859px) {
@@ -609,38 +593,36 @@ form.stack.notify-form.is-open {
     min-width: 44px;
     font-size: 17px;
   }
+  .device {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+  }
   .device-frame {
-    width: min(var(--phone), 86%);
-    max-width: 86%;
-    padding: var(--space-16);
-  }
-  .hero-device .device-frame {
-    width: min(100%, 23.75rem);
-    max-width: 100%;
-  }
-  #how .device-frame {
-    width: 288px;
-    max-width: 288px;
-    min-width: 288px;
-    flex: 0 0 288px;
     margin-inline: auto;
   }
-  .device-center {
-    display: flex;
-    justify-content: center;
+  .hero-device .device-frame {
+    width: min(var(--phone-lg), 100%);
+    min-width: 0;
+    max-width: 100%;
+    flex-basis: auto;
+  }
+  .phone-callout {
+    width: var(--phone);
+    max-width: var(--phone);
+    text-align: center;
+  }
+  .hero-device .phone-callout {
+    width: min(var(--phone-lg), 100%);
+    max-width: min(var(--phone-lg), 100%);
   }
 }
-#how .device-center,
-#how figure.device {
+.device-center {
   display: flex;
   flex-direction: column;
   align-items: center;
   width: 100%;
-}
-#how .phone-callout {
-  max-width: none;
-  width: 100%;
-  text-align: center;
 }
 
 @media (max-width: 479px) {
@@ -653,21 +635,6 @@ form.stack.notify-form.is-open {
     font-size: 48px;
     line-height: 56px;
   }
-  .hero-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 23.75rem;
-    align-items: center;
-    gap: var(--space-16);
-    column-gap: var(--space-16);
-  }
-  .hero-device {
-    justify-self: end;
-    margin-inline-end: 0;
-  }
-  .hero-device .device-frame {
-    width: 23.75rem;
-    max-width: 100%;
-  }
   .hero-copy {
     max-width: 34rem;
   }
@@ -678,6 +645,36 @@ form.stack.notify-form.is-open {
     margin-top: 0;
   }
   .header-cta { display: inline-flex; }
+}
+@media (min-width: 1024px) {
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--phone-lg);
+    align-items: start;
+    gap: var(--space-16);
+    column-gap: var(--space-16);
+  }
+  .hero-copy {
+    min-width: 480px;
+  }
+  .hero-device {
+    justify-self: end;
+    margin-inline-end: 0;
+  }
+}
+@media (max-width: 1023px) {
+  .hero-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .hero-copy {
+    width: 100%;
+    align-self: stretch;
+  }
+  .hero-device {
+    margin-inline: auto;
+  }
 }
 
 .band { padding: var(--space-48) 0; scroll-margin-top: 8rem; }
@@ -786,19 +783,6 @@ form.stack.notify-form.is-open {
   }
   .split.device-stack {
     align-items: start;
-  }
-}
-@media (max-width: 859px) {
-  #how .device-center,
-  #how figure.device {
-    flex-direction: column;
-    align-items: center;
-    width: 100%;
-  }
-  #how .phone-callout {
-    max-width: none;
-    width: 100%;
-    text-align: center;
   }
 }
 .how-lead { max-width: var(--measure); }
@@ -1116,10 +1100,11 @@ html.has-reveal [data-reveal].in { animation: none; }
   .hero { padding: var(--space-64) 0; }
   .site-footer { padding: var(--space-64) 0; }
   .page-main { padding: var(--space-64) 0; }
-  .split {
+  .split,
+  .split.device-stack {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--phone);
-    align-items: center;
+    align-items: start;
     gap: var(--space-48);
   }
   .motion { max-width: var(--measure); }
@@ -1127,14 +1112,10 @@ html.has-reveal [data-reveal].in { animation: none; }
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--phone);
     column-gap: var(--space-48);
-    align-items: center;
+    align-items: start;
   }
   .feature .device,
   .split .device { margin-top: 0; }
-  #paid .split {
-    grid-template-columns: fit-content(36rem) var(--phone);
-    justify-content: start;
-  }
 }
 .about-bands .band {
   padding: var(--space-48) 0;
@@ -1159,8 +1140,7 @@ html.has-reveal [data-reveal].in { animation: none; }
   z-index: 0;
   isolation: isolate;
   width: 100%;
-  aspect-ratio: 780 / 1150;
-  flex: none;
+  height: 100%;
   overflow: hidden;
   background: var(--cream);
   color: var(--bark);
@@ -1360,6 +1340,7 @@ html.has-reveal [data-reveal].in { animation: none; }
   isolation: isolate;
 }
 .hero-device .device-screen { position: relative; }
+.hero-device .loop-pause { flex: none; }
 .photo-file {
   position: relative;
   display: flex;
@@ -1404,6 +1385,7 @@ html.has-reveal [data-reveal].in { animation: none; }
   object-fit: cover;
   object-position: center;
   padding: 0;
+  /* Hero pantry photo may cover; keep crop under 20 percent. */
 }
 .loop-photo-add,
 .loop-photo-read {
@@ -2175,9 +2157,11 @@ html.pe-play .photo-estimate.pe-run [data-pe-send].pe-press {
   display: grid;
   gap: var(--space-24);
   margin-top: var(--space-24);
+  justify-items: center;
 }
 .static-scene {
-  flex: 1;
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -2186,17 +2170,20 @@ html.pe-play .photo-estimate.pe-run [data-pe-send].pe-press {
   background: var(--cream);
   color: var(--bark);
   gap: 2px;
-  min-height: 22rem;
 }
+.static-scene .loop-primary,
 .static-scene .loop-note {
   margin-top: auto;
+}
+.static-scene .loop-primary + .loop-note {
+  margin-top: 16px;
 }
 .phone-callout {
   margin: var(--space-12) 0 0;
   font-size: 15px;
   line-height: 1.35;
   color: var(--bark);
-  max-width: 18rem;
+  max-width: var(--phone);
 }
 .paid-layout { display: grid; gap: var(--space-24); }
 .paid-row {
@@ -2205,14 +2192,14 @@ html.pe-play .photo-estimate.pe-run [data-pe-send].pe-press {
   align-items: start;
 }
 .pay-panel {
-  flex: 1;
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 0;
   padding: 28px 18px 20px;
   background: var(--cream);
   color: var(--bark);
-  min-height: 16rem;
 }
 .pay-title {
   margin: 0 0 var(--space-16);
@@ -2260,11 +2247,13 @@ html.pe-play .photo-estimate.pe-run [data-pe-send].pe-press {
 }
 @media (min-width: 860px) {
   .does-phones {
-    grid-template-columns: repeat(2, minmax(0, 18rem));
+    grid-template-columns: repeat(2, var(--phone));
+    justify-content: start;
+    justify-items: start;
   }
   .paid-row {
     grid-template-columns: minmax(0, 1fr) var(--phone);
-    align-items: center;
+    align-items: start;
   }
   .paid-row .chips {
     margin: 0;
