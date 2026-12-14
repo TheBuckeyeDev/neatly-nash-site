@@ -148,8 +148,8 @@ button.brand {
   font-weight: 500;
   font-size: 1em;
   line-height: 1.15;
-  letter-spacing: 0.3em;
-  text-indent: 0.3em;
+  letter-spacing: 0.04em;
+  text-indent: 0;
 }
 .mark-neatly { color: var(--bark); grid-row: 1; }
 .mark-os { color: #55665c; justify-self: center; grid-row: 2; grid-column: 1; align-self: start; z-index: 1; margin: 0; padding-bottom: 0.55em; }
@@ -270,7 +270,50 @@ button.brand {
 }
 .fullness { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
 .fullness button { border-radius: 16px; }
-.fullness button[aria-pressed="true"] { background: var(--melon); border-color: var(--tan); }
+.fullness button[aria-pressed="true"] {
+  background: var(--bark);
+  border-color: var(--bark);
+  color: var(--paper);
+}
+.quote-group {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+}
+.quote-group > .step-label { margin-top: 0; }
+.quote-group .space-picks,
+.quote-group .fullness { margin-top: 0; }
+.quote-result {
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+}
+.quote-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 12px;
+  min-height: 120px;
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+  background: transparent;
+}
+.quote-drop .file-btn {
+  align-self: flex-start;
+  min-height: 44px;
+}
+.quote-drop .shots { margin: 0; }
+.quote-drop .shots img {
+  width: 160px;
+  height: 160px;
+}
 .name-line { margin-top: 24px; }
 .name-line input, .town-line input {
   border: 0;
@@ -1014,16 +1057,25 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
   .app { width: min(1080px, calc(100% - 40px)); padding: 16px 0 64px; }
   .app:has(.tabs) { padding-bottom: calc(var(--tab-bar) + var(--above-tabs)); }
   .app.quoting .tabs { display: none; }
-  .app.quoting { padding-bottom: 32px; }
+  .app.quoting {
+    --commit-bar: 72px;
+    padding-bottom: calc(var(--commit-bar) + 24px);
+  }
+  .app.quoting .stage {
+    padding-bottom: calc(var(--commit-bar) + 16px);
+  }
   .commit {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: var(--tab-bar);
+    bottom: 0;
     z-index: 5;
     background: var(--paper);
     border-top: 1px solid var(--line);
-    padding: 8px 24px 12px;
+    padding: 8px 24px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .app:not(.quoting) .commit {
+    bottom: var(--tab-bar);
   }
   .commit .name-line input { font-size: 1.6rem; padding: 8px 0; }
   .step-label { margin: 16px 0 8px; }
@@ -1163,6 +1215,12 @@ body:has(.app.gate)::before { background: var(--melon); }
 .gate-screen .text-btn { font-size: 0.95rem; }
 .gate-signin { color: var(--bark); font-weight: 400; }
 .legal-links { display: flex; gap: 16px; margin-top: 28px; }
+.legal-links a {
+  color: var(--bark);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.legal-links a:visited { color: var(--bark); }
 .legal .say { margin-top: 14px; }
 .gate-people {
   display: flex;
