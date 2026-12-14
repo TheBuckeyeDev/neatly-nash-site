@@ -3687,27 +3687,29 @@ function QuotePanel({
           </button>
         )}
       </div>
-      <p className="figure" aria-live="polite">
-        {priced.ok ? formatMoney(priced.quote.laborCents) : "—"}
-      </p>
-      {priced.ok && extrasLine(priced.quote) ? <p className="note-line figure-extras">{extrasLine(priced.quote)}</p> : null}
-      {ranges.map((line) => (
-        <p className="note-line" key={line}>
-          {line}
+      <div className="quote-result">
+        <p className="figure" aria-live="polite">
+          {priced.ok ? formatMoney(priced.quote.laborCents) : "—"}
         </p>
-      ))}
-      <p className="note-line">The Reset is one space put back in order.</p>
-      {priced.ok ? (
-        priced.quote.paceNote && !draft.tasks ? (
-          <div className="say-block">
-            <p className="note-line">{priced.quote.paceNote}</p>
-          </div>
-        ) : null
-      ) : (
-        <p className="warn">{priced.error}</p>
-      )}
+        {priced.ok && extrasLine(priced.quote) ? <p className="note-line figure-extras">{extrasLine(priced.quote)}</p> : null}
+        {ranges.map((line) => (
+          <p className="note-line" key={line}>
+            {line}
+          </p>
+        ))}
+        <p className="note-line">The Reset is one space put back in order.</p>
+        {priced.ok ? (
+          priced.quote.paceNote && !draft.tasks ? (
+            <div className="say-block">
+              <p className="note-line">{priced.quote.paceNote}</p>
+            </div>
+          ) : null
+        ) : (
+          <p className="warn">{priced.error}</p>
+        )}
+      </div>
 
-      <div className="row-actions">
+      <div className="quote-drop">
         <label className="secondary file-btn">
           Photo or video
           <input
@@ -3721,31 +3723,31 @@ function QuotePanel({
             }}
           />
         </label>
+        {shots.length > 0 ? (
+          <div className="shots">
+            {shots.map((shot, index) => (
+              <figure key={`${index}-${shot.slice(-12)}`}>
+                <img src={shot} alt={fromVideo ? `Moment ${index + 1} from the video` : `Photo ${index + 1}`} />
+                <button
+                  type="button"
+                  className="icon"
+                  aria-label={`Remove ${fromVideo ? "moment" : "photo"} ${index + 1}`}
+                  onClick={() => setShots((current) => current.filter((_, item) => item !== index))}
+                >
+                  ×
+                </button>
+              </figure>
+            ))}
+          </div>
+        ) : null}
       </div>
-      {shots.length > 0 ? (
-        <div className="shots">
-          {shots.map((shot, index) => (
-            <figure key={`${index}-${shot.slice(-12)}`}>
-              <img src={shot} alt={fromVideo ? `Moment ${index + 1} from the video` : `Photo ${index + 1}`} />
-              <button
-                type="button"
-                className="icon"
-                aria-label={`Remove ${fromVideo ? "moment" : "photo"} ${index + 1}`}
-                onClick={() => setShots((current) => current.filter((_, item) => item !== index))}
-              >
-                ×
-              </button>
-            </figure>
-          ))}
-        </div>
-      ) : null}
       {noteSource === "model" && shots.length > 0 && !reading ? (
         <p className="empty">{fromVideo ? "Estimated from the video." : "Estimated from the photo."} The price still uses your rates.</p>
       ) : null}
       {reading ? <p className="empty">Reading the room.</p> : null}
       {understood && !reading ? <p className="empty">{understood}</p> : null}
       {draft.tasks ? (
-        <section aria-label={`What ${PRODUCT_NAME} sees`} style={{ marginBottom: 10 }}>
+        <section className="quote-group" aria-label={`What ${PRODUCT_NAME} sees`}>
           <p className="step-label">
             {read?.from === "client"
               ? RANGE_LABEL
@@ -3813,29 +3815,29 @@ function QuotePanel({
         </div>
       ) : null}
       {fixedVisit || remote ? null : (
-        <>
-        <p className="step-label">Tap the rooms</p>
-        <div className="space-picks" role="group" aria-label="Rooms">
-          <button className="house" type="button" aria-pressed={draft.service === "whole-home"} onClick={toggleHouse}>
-            Whole house
-          </button>
-          {shownSpaces.map((space) => (
-            <button
-              key={space.id}
-              type="button"
-              aria-pressed={draft.service !== "whole-home" && draft.service !== "move-in" && draft.spaceIds.includes(space.id)}
-              onClick={() => chooseSpace(space.id)}
-            >
-              {space.id === "kitchen" ? "Kitchen" : space.name}
+        <section className="quote-group" aria-label="Rooms">
+          <p className="step-label">Tap the rooms</p>
+          <div className="space-picks" role="group" aria-label="Rooms">
+            <button className="house" type="button" aria-pressed={draft.service === "whole-home"} onClick={toggleHouse}>
+              Whole house
             </button>
-          ))}
-          {shownSpaces.length < SPACES.length ? (
-            <button className="house" type="button" onClick={() => setAllSpaces(true)}>
-              More rooms
-            </button>
-          ) : null}
-        </div>
-        </>
+            {shownSpaces.map((space) => (
+              <button
+                key={space.id}
+                type="button"
+                aria-pressed={draft.service !== "whole-home" && draft.service !== "move-in" && draft.spaceIds.includes(space.id)}
+                onClick={() => chooseSpace(space.id)}
+              >
+                {space.id === "kitchen" ? "Kitchen" : space.name}
+              </button>
+            ))}
+            {shownSpaces.length < SPACES.length ? (
+              <button className="house" type="button" onClick={() => setAllSpaces(true)}>
+                More rooms
+              </button>
+            ) : null}
+          </div>
+        </section>
       )}
 
       {roomsOnly ? (
@@ -3866,22 +3868,24 @@ function QuotePanel({
       ) : null}
       {fixedVisit ? <p className="promise">Closet, desk, and storage.</p> : null}
 
-      <p className="step-label">How messy?</p>
-      <div className="fullness" role="group" aria-label="How messy">
-        {CONDITIONS.map((condition) => (
-          <button
-            key={condition.id}
-            type="button"
-            aria-pressed={draft.condition === condition.id}
-            onClick={() => {
-              touch("condition");
-              setDraft({ ...draft, condition: condition.id });
-            }}
-          >
-            {MESSY[condition.id]}
-          </button>
-        ))}
-      </div>
+      <section className="quote-group" aria-label="How messy">
+        <p className="step-label">How messy?</p>
+        <div className="fullness" role="group" aria-label="How messy">
+          {CONDITIONS.map((condition) => (
+            <button
+              key={condition.id}
+              type="button"
+              aria-pressed={draft.condition === condition.id}
+              onClick={() => {
+                touch("condition");
+                setDraft({ ...draft, condition: condition.id });
+              }}
+            >
+              {MESSY[condition.id]}
+            </button>
+          ))}
+        </div>
+      </section>
 
       {prior?.visit ? (
         <p className="prior">
