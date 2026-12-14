@@ -3307,6 +3307,7 @@ function NoPassword({
       </div>
       <Mark large />
       <h2>Forgot password</h2>
+      {/* [[NICHOLAS: reset policy and wording]] */}
       <p className="say">No password is saved on this phone yet.</p>
       <p className="say">
         Contact <a href="mailto:hello@neatlynash.com">hello@neatlynash.com</a>
