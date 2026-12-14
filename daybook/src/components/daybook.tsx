@@ -139,8 +139,59 @@ export type Tab = "home" | "flat" | "people" | "desk";
 type Face = "today" | "quote";
 type Desk = "hub" | "book" | "connections" | "rates";
 type Tool = "calendar" | "thread" | "invoice" | "reviews" | "posts" | "team" | "ledger" | "estimate" | "capture";
+/** One browser-history step for tabs and client/Business screens. */
+type NavTrail = {
+  tab: Tab;
+  face: Face;
+  tool: Tool | null;
+  desk: Desk;
+  openPerson: string | null;
+  addingClient: boolean;
+  threadFor: string | null;
+  invoiceFor: string | null;
+};
 /** The cards after a job is done: how long it took, then the tune-up offer. They stay on the screen she marked it from. */
 type AfterDone = { jobId: string; tab: Tab; desk: Desk; offer: boolean; naming: boolean };
+
+function tabHref(tab: Tab): string {
+  if (tab === "flat") return "/?tab=today";
+  if (tab === "people") return "/?tab=clients";
+  if (tab === "desk") return "/?tab=business";
+  return "/";
+}
+
+function sameTrail(left: NavTrail, right: NavTrail): boolean {
+  return (
+    left.tab === right.tab &&
+    left.face === right.face &&
+    left.tool === right.tool &&
+    left.desk === right.desk &&
+    left.openPerson === right.openPerson &&
+    left.addingClient === right.addingClient &&
+    left.threadFor === right.threadFor &&
+    left.invoiceFor === right.invoiceFor
+  );
+}
+
+function readNeatlyTrail(state: unknown): NavTrail | null {
+  if (!state || typeof state !== "object" || !("neatly" in state)) return null;
+  const trail = (state as { neatly?: unknown }).neatly;
+  if (!trail || typeof trail !== "object") return null;
+  const row = trail as Partial<NavTrail>;
+  if (row.tab !== "home" && row.tab !== "flat" && row.tab !== "people" && row.tab !== "desk") return null;
+  if (row.face !== "today" && row.face !== "quote") return null;
+  if (row.desk !== "hub" && row.desk !== "book" && row.desk !== "connections" && row.desk !== "rates") return null;
+  return {
+    tab: row.tab,
+    face: row.face,
+    tool: typeof row.tool === "string" || row.tool === null ? (row.tool as Tool | null) : null,
+    desk: row.desk,
+    openPerson: typeof row.openPerson === "string" || row.openPerson === null ? row.openPerson : null,
+    addingClient: row.addingClient === true,
+    threadFor: typeof row.threadFor === "string" || row.threadFor === null ? row.threadFor : null,
+    invoiceFor: typeof row.invoiceFor === "string" || row.invoiceFor === null ? row.invoiceFor : null,
+  };
+}
 
 type Job = {
   id: string;
@@ -354,6 +405,9 @@ function DaybookScreens({
   const [materialsCustom, setMaterialsCustom] = useState(false);
   const [estimateFor, setEstimateFor] = useState<string | null>(null);
   const [photosFor, setPhotosFor] = useState<Record<string, string[]>>({});
+  const navQuiet = useRef(true);
+  const navReady = useRef(false);
+  const navDepth = useRef(0);
   const holdSuggestion = useRef(false);
   const spaceKey = `${draft.service}|${draft.spaceIds.join(",")}|${draft.rooms}`;
 
@@ -477,12 +531,86 @@ function DaybookScreens({
   useEffect(() => {
     const back = connectBanner(window.location.search);
     if (!back) return;
-    window.history.replaceState(null, "", window.location.pathname);
+    navQuiet.current = true;
     setDeskFrom("hub");
     setTab("desk");
     setDesk("connections");
     setBanner(back);
   }, []);
+
+  useEffect(() => {
+    const trail: NavTrail = {
+      tab,
+      face,
+      tool,
+      desk,
+      openPerson,
+      addingClient,
+      threadFor,
+      invoiceFor,
+    };
+    window.history.replaceState({ neatly: trail, neatlyDepth: 0 }, "", tabHref(tab));
+    navDepth.current = 0;
+    navQuiet.current = false;
+    navReady.current = true;
+    function onPop(event: PopStateEvent) {
+      const next = readNeatlyTrail(event.state) ?? {
+        tab: "home" as Tab,
+        face: "today" as Face,
+        tool: null,
+        desk: "hub" as Desk,
+        openPerson: null,
+        addingClient: false,
+        threadFor: null,
+        invoiceFor: null,
+      };
+      const depth =
+        event.state && typeof event.state === "object" && "neatlyDepth" in event.state && typeof (event.state as { neatlyDepth?: unknown }).neatlyDepth === "number"
+          ? Math.max(0, (event.state as { neatlyDepth: number }).neatlyDepth)
+          : 0;
+      navDepth.current = depth;
+      navQuiet.current = true;
+      setTab(next.tab);
+      setFace(next.face);
+      setTool(next.tool);
+      setDesk(next.desk);
+      setOpenPerson(next.openPerson);
+      setAddingClient(next.addingClient);
+      setThreadFor(next.threadFor);
+      setInvoiceFor(next.invoiceFor);
+    }
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+    // Initial trail only; later steps push from the nav effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!navReady.current) return;
+    const trail: NavTrail = {
+      tab,
+      face,
+      tool,
+      desk,
+      openPerson,
+      addingClient,
+      threadFor,
+      invoiceFor,
+    };
+    const current = readNeatlyTrail(window.history.state);
+    if (current && sameTrail(current, trail)) {
+      navQuiet.current = false;
+      return;
+    }
+    if (navQuiet.current) {
+      window.history.replaceState({ neatly: trail, neatlyDepth: navDepth.current }, "", tabHref(tab));
+      navQuiet.current = false;
+      return;
+    }
+    const depth = navDepth.current + 1;
+    window.history.pushState({ neatly: trail, neatlyDepth: depth }, "", tabHref(tab));
+    navDepth.current = depth;
+  }, [tab, face, tool, desk, openPerson, addingClient, threadFor, invoiceFor]);
 
   useEffect(() => {
     if (!signedIn || peek || !serverSessionOn()) {
@@ -882,6 +1010,12 @@ function DaybookScreens({
   }
 
   function goBack() {
+    // Prefer the browser stack so Forward still works after an in-app Back.
+    if (navDepth.current > 0) {
+      window.history.back();
+      return;
+    }
+    navQuiet.current = true;
     if (tool === "thread" && threadFor) {
       setThreadFor(null);
       setThreadDraft("");
@@ -2144,7 +2278,7 @@ function DaybookScreens({
                 const ready = jobs.filter((job) => stateOf(job) === "done" && job.paidOn).length;
                 return `${asked} asked, ${ready} not asked`;
               })()}
-              showTeam={crew.length > 1}
+              crewCount={crew.length}
               onOpen={(place) => openTool(place)}
               onBookings={() => setDesk("book")}
               onRates={() => setDesk("rates")}
@@ -4529,7 +4663,7 @@ function BusinessHub({
   invoicesLine,
   reviewsLine,
   textsLine,
-  showTeam,
+  crewCount,
   onOpen,
   onBookings,
   onRates,
@@ -4543,7 +4677,7 @@ function BusinessHub({
   invoicesLine: string;
   reviewsLine: string;
   textsLine: string;
-  showTeam: boolean;
+  crewCount: number;
   onOpen: (place: "calendar" | "thread" | "invoice" | "reviews" | "posts" | "team" | "ledger") => void;
   onBookings: () => void;
   onRates: () => void;
@@ -4615,18 +4749,16 @@ function BusinessHub({
       </div>
       <div className="band">
         <h3 className="band-label">Team size</h3>
-        <p className="note-line">{showTeam ? "More than one organizer" : "One organizer"}</p>
+        <p className="note-line">{crewCount > 1 ? "More than one organizer" : "One organizer"}</p>
       </div>
       <div className="band">
         <h3 className="band-label">Settings</h3>
-        {showTeam ? (
-          <button className="book-row" type="button" onClick={() => onOpen("team")}>
-            <span>
-              <strong>Team</strong>
-              <em>Assign to a helper</em>
-            </span>
-          </button>
-        ) : null}
+        <button className="book-row" type="button" onClick={() => onOpen("team")}>
+          <span>
+            <strong>Team</strong>
+            <em>{crewCount > 1 ? "Assign to a helper" : "Add a helper"}</em>
+          </span>
+        </button>
         <button className="book-row" type="button" onClick={onConnections}>
           <span>
             <strong>Connections</strong>

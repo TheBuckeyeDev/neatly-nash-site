@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 
-const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 const MIGRATION_LOCK = 7272741;
 
 /**
@@ -42,6 +41,15 @@ create table if not exists organizer_sessions (
   created_at timestamptz not null default now()
 );
 `;
+
+/** Read at call time so a Netlify build that hides DATABASE_URL cannot bake in "". */
+function bookDatabaseUrl(): string {
+  return process.env.DATABASE_URL?.trim() ?? "";
+}
+
+function bookDirectUrl(): string {
+  return process.env.DATABASE_URL_UNPOOLED?.trim() || bookDatabaseUrl();
+}
 
 /** Cursor publish sets CURSOR_APP_ID; Netlify sets NETLIFY; Vercel sets VERCEL. */
 function publishedHost(): boolean {
@@ -97,6 +105,15 @@ async function findMigrations(): Promise<string | null> {
   return null;
 }
 
+async function connectBookClient(connectionString: string): Promise<pg.Client> {
+  const client = new pg.Client({
+    connectionString,
+    connectionTimeoutMillis: 10_000,
+  });
+  await client.connect();
+  return client;
+}
+
 async function applyPendingMigrations(client: pg.Client): Promise<void> {
   const dir = await findMigrations();
   if (!dir) {
@@ -147,15 +164,26 @@ async function localDb(): Promise<PGlite> {
 /** Create the sign-in tables, then any migration the build step skipped. */
 export async function ensureBookSchema(): Promise<void> {
   if (building()) return;
+  const databaseUrl = bookDatabaseUrl();
   if (databaseUrl !== "") {
-    const client = new pg.Client({
-      connectionString: process.env.DATABASE_URL_UNPOOLED?.trim() || databaseUrl,
-      connectionTimeoutMillis: 10_000,
-    });
-    await client.connect();
+    const direct = bookDirectUrl();
+    let client: pg.Client;
+    try {
+      client = await connectBookClient(direct);
+    } catch (error) {
+      if (direct === databaseUrl) throw error;
+      console.error("book schema: direct URL failed, trying DATABASE_URL");
+      client = await connectBookClient(databaseUrl);
+    }
     try {
       await client.query(CRITICAL_SCHEMA_SQL);
-      await applyPendingMigrations(client);
+      try {
+        await applyPendingMigrations(client);
+      } catch (error) {
+        // Sign-in only needs the critical tables. A later migration must not
+        // keep every /api/session call returning 500 before the password check.
+        console.error("book migrate: deferred", pgCode(error), error instanceof Error ? error.message : "unknown");
+      }
     } finally {
       await client.end();
     }
@@ -174,6 +202,7 @@ export async function sql<T = Record<string, unknown>>(text: string, params: unk
     });
     await globalForDb.daybookSchema;
   }
+  const databaseUrl = bookDatabaseUrl();
   if (databaseUrl !== "") {
     globalForDb.daybookPool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
     return (await globalForDb.daybookPool.query(text, params)).rows as T[];
