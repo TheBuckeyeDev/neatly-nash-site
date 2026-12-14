@@ -310,9 +310,242 @@
     });
   }
 
+
+  var PE_LEVELS = {
+    "pretty-neat": { label: "Pretty neat", price: 600, hours: "About 8 hours, 1 day", supplies: false, range: false },
+    normal: { label: "Normal", price: 750, hours: "About 10 hours, 1¼ days", supplies: false, range: false },
+    messy: { label: "Messy", price: 1200, hours: "About 16 hours, 2 days", supplies: false, range: false },
+    stuffed: { label: "Stuffed", price: 1350, hours: "About 18 hours, 2¼ of your days", supplies: "+ about $90 supplies", range: "$1,200 to $1,350" }
+  };
+
+  function formatDollars(n) {
+    return "$" + n.toLocaleString("en-US");
+  }
+
+  function bindPhotoEstimate() {
+    var roots = document.querySelectorAll("[data-photo-estimate]");
+    if (!roots.length) return;
+    var pePlay = document.documentElement.classList.contains("pe-play");
+    var mobile = window.matchMedia("(max-width: 859px)").matches;
+
+    roots.forEach(function (section) {
+      var root = section.querySelector(".photo-estimate");
+      if (!root) return;
+      var pair = root.querySelector("[data-pe-pair]");
+      var photo = root.querySelector("[data-pe-photo]");
+      var card = root.querySelector("[data-pe-card]");
+      var ladder = root.querySelector("[data-pe-ladder]");
+      var list = root.querySelector(".photo-ladder");
+      var cells = list ? Array.prototype.slice.call(list.querySelectorAll('[role="radio"]')) : [];
+      var priceEl = root.querySelector("[data-pe-price]");
+      var roomEl = root.querySelector("[data-pe-room]");
+      var suppliesEl = root.querySelector("[data-pe-supplies]");
+      var hoursEl = root.querySelector("[data-pe-hours]");
+      var rangeEl = root.querySelector("[data-pe-range]");
+      var result = root.querySelector("[data-pe-result]");
+      var send = root.querySelector("[data-pe-send]");
+      var timers = [];
+      var raf = 0;
+      var cancelled = false;
+      var finished = false;
+      var current = "stuffed";
+
+      function clearTimers() {
+        timers.forEach(function (id) { clearTimeout(id); });
+        timers = [];
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+      }
+
+      function later(ms, fn) {
+        timers.push(setTimeout(fn, ms));
+      }
+
+      function holdHero(on) {
+        if (!document.body.classList.contains("home")) return;
+        var stage = document.querySelector("[data-hero-loop]");
+        if (!stage) return;
+        stage.classList.toggle("is-held-photo", on);
+      }
+
+      function setFinalVisual() {
+        root.classList.add("pe-done");
+        root.classList.remove("pe-run", "pe-stage-photo", "pe-stage-card", "pe-stage-ladder");
+        if (send) send.classList.remove("pe-press");
+        holdHero(false);
+      }
+
+      function tweenPrice(from, to, ms, done) {
+        if (!priceEl) { if (done) done(); return; }
+        if (!pePlay || ms <= 0) {
+          priceEl.textContent = formatDollars(to);
+          if (done) done();
+          return;
+        }
+        var start = performance.now();
+        function frame(now) {
+          var t = Math.min(1, (now - start) / ms);
+          var eased = 1 - Math.pow(1 - t, 3);
+          priceEl.textContent = formatDollars(Math.round(from + (to - from) * eased));
+          if (t < 1) raf = requestAnimationFrame(frame);
+          else if (done) done();
+        }
+        raf = requestAnimationFrame(frame);
+      }
+
+      function applyLevel(level, instant) {
+        var data = PE_LEVELS[level];
+        if (!data) return;
+        var prev = PE_LEVELS[current] ? PE_LEVELS[current].price : data.price;
+        current = level;
+        cells.forEach(function (cell) {
+          var on = cell.getAttribute("data-level") === level;
+          cell.setAttribute("aria-checked", on ? "true" : "false");
+          cell.tabIndex = on ? 0 : -1;
+          cell.classList.toggle("is-selected", on);
+        });
+        function write() {
+          if (roomEl) roomEl.textContent = "Pantry · " + data.label;
+          if (hoursEl) hoursEl.textContent = data.hours;
+          if (result) result.classList.toggle("is-muted-extra", !data.supplies);
+          if (suppliesEl) suppliesEl.textContent = data.supplies || "+ about $90 supplies";
+          if (rangeEl) rangeEl.textContent = data.range || "$1,200 to $1,350";
+          if (result) {
+            result.setAttribute(
+              "aria-label",
+              "Pantry, " + data.label.toLowerCase() + ". " + data.hours + ". " + formatDollars(data.price) + " from your day rate" + (data.supplies ? ", plus about $90 supplies." : ".")
+            );
+          }
+        }
+        if (instant || !pePlay) {
+          write();
+          if (priceEl) priceEl.textContent = formatDollars(data.price);
+          return;
+        }
+        if (result) result.classList.add("is-swap");
+        later(140, function () {
+          write();
+          if (result) result.classList.remove("is-swap");
+          tweenPrice(prev, data.price, 350);
+        });
+      }
+
+      function finishIntro() {
+        if (finished) return;
+        finished = true;
+        clearTimers();
+        setFinalVisual();
+        applyLevel(current, true);
+      }
+
+      function cancelIntro() {
+        if (finished) return;
+        cancelled = true;
+        finishIntro();
+      }
+
+      function startDesktop() {
+        if (cancelled || finished) return;
+        root.classList.add("pe-run");
+        holdHero(true);
+        later(3600, function () { holdHero(false); });
+        later(1350, function () {
+          if (cancelled) return;
+          tweenPrice(0, 1350, 800);
+        });
+        later(3500, function () {
+          if (send) send.classList.add("pe-press");
+        });
+        later(3800, finishIntro);
+      }
+
+      function startStage(name, duration, onStart) {
+        if (cancelled || finished) return;
+        root.classList.add(name);
+        if (onStart) onStart();
+        later(duration, function () {
+          root.classList.remove(name);
+        });
+      }
+
+      function arm() {
+        if (!pePlay) {
+          root.classList.add("pe-done");
+          applyLevel("stuffed", true);
+          bindLadder();
+          return;
+        }
+        if (!("IntersectionObserver" in window)) {
+          startDesktop();
+          bindLadder();
+          return;
+        }
+        if (!mobile) {
+          var once = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+              if (!entry.isIntersecting || finished || cancelled) return;
+              once.disconnect();
+              startDesktop();
+            });
+          }, { threshold: 0.5 });
+          once.observe(pair || root);
+        } else {
+          var stages = [
+            { el: photo, name: "pe-stage-photo", ms: 950, start: function () { holdHero(true); later(3600, function () { holdHero(false); }); } },
+            { el: card, name: "pe-stage-card", ms: 1500, start: function () { later(420, function () { if (!cancelled) tweenPrice(0, 1350, 800); }); } },
+            { el: ladder, name: "pe-stage-ladder", ms: 1900, start: function () { later(1500, function () { if (send) send.classList.add("pe-press"); }); later(1900, finishIntro); } }
+          ];
+          stages.forEach(function (stage) {
+            if (!stage.el) return;
+            var io = new IntersectionObserver(function (entries) {
+              entries.forEach(function (entry) {
+                if (!entry.isIntersecting || cancelled || finished) return;
+                io.disconnect();
+                startStage(stage.name, stage.ms, stage.start);
+              });
+            }, { threshold: 0.5 });
+            io.observe(stage.el);
+          });
+        }
+        bindLadder();
+      }
+
+      function bindLadder() {
+        if (!cells.length) return;
+        cells.forEach(function (cell, index) {
+          cell.addEventListener("click", function () {
+            cancelIntro();
+            applyLevel(cell.getAttribute("data-level"), false);
+            cell.focus();
+          });
+          cell.addEventListener("keydown", function (event) {
+            var key = event.key;
+            if (key === " " || key === "Enter") {
+              event.preventDefault();
+              cancelIntro();
+              applyLevel(cell.getAttribute("data-level"), false);
+              return;
+            }
+            if (key !== "ArrowRight" && key !== "ArrowLeft" && key !== "ArrowDown" && key !== "ArrowUp") return;
+            event.preventDefault();
+            var dir = (key === "ArrowRight" || key === "ArrowDown") ? 1 : -1;
+            var next = cells[(index + dir + cells.length) % cells.length];
+            cancelIntro();
+            applyLevel(next.getAttribute("data-level"), false);
+            next.focus();
+          });
+        });
+      }
+
+      applyLevel("stuffed", true);
+      arm();
+    });
+  }
+
   ready(function () {
     bindReveal();
     bindMotion();
+    bindPhotoEstimate();
     fillStores();
     fillPrice();
     fillEmail();

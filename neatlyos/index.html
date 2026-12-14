@@ -30,7 +30,7 @@
   <link rel="stylesheet" href="css/marketing.css">
   <script>
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      document.documentElement.classList.add("basket-play", "hero-play");
+      document.documentElement.classList.add("basket-play", "hero-play", "pe-play");
     }
   </script>
   <script type="application/ld+json">
@@ -180,82 +180,86 @@
 
     <!-- [[NICHOLAS: final section name]] -->
     <!-- [[NICHOLAS: which is the headline figure for a stuffed pantry, $1,350 or $1,275? The app has the same mismatch, so its wording may need to change too]] -->
-    <!-- [[NICHOLAS: a higher-resolution pantry photo you own or may use, at least 1,128 x 840 px, and whether a client consent line is needed. Interim img/pantry-hires.jpg is generated stand-in.]] -->
+    <!-- [[NICHOLAS: a real pantry photo you own or may use, at least 1,128 x 840 px, and whether a client consent line is needed. Interim img/pantry-hires.jpg is generated stand-in.]] -->
     <!-- [[NICHOLAS: approved step labels]] -->
     <!-- [[NICHOLAS: OK to show the sample day rate on the public site?]] -->
-    <!-- [[NICHOLAS: can Look around open on the Price a room screen? If yes, link there; if not, link to Look around, not the app root]] -->
-    <section class="band band-melon" id="from-photo" data-reveal>
+    <!-- [[NICHOLAS: can Look around open on Price a room? If yes, give the URL; if not, link to Look around]] -->
+    <!-- [[NICHOLAS: do supplies stay about $90 at every level?]] -->
+    <section class="band band-melon" id="from-photo" data-photo-estimate data-reveal>
       <div class="wrap photo-estimate">
         <header class="photo-estimate-head">
           <h2>From a photo <span class="tag">Beta</span></h2>
           <p class="how-lead">Add a photo. How full the room looks is read on your device. The dollars come from your day rate. You edit the price before it goes out.</p>
         </header>
-        <ol class="photo-step-labels" aria-label="From a photo">
-          <li>
-            <p class="photo-step-label"><span class="photo-step-num">1</span> Add a photo</p>
-            <p class="photo-step-words">Photo or video</p>
-          </li>
-          <li>
-            <p class="photo-step-label"><span class="photo-step-num">2</span> Estimate</p>
-            <p class="photo-step-words">From the photo</p>
-          </li>
-          <li>
-            <p class="photo-step-label"><span class="photo-step-num">3</span> Send</p>
-            <p class="photo-step-words">Send the estimate</p>
-          </li>
-        </ol>
-        <div class="photo-pair">
-          <figure class="photo-before" aria-label="Before photo of a pantry">
-            <img src="img/pantry-hires.jpg" width="1152" height="864" alt="Pantry before" decoding="async">
-            <span class="photo-file">Photo or video</span>
-          </figure>
-          <div class="photo-bridge" aria-hidden="true">
+        <div class="photo-pair" data-pe-pair>
+          <div class="photo-col" data-pe-photo>
+            <div class="photo-step" data-pe-step="1">
+              <p class="photo-step-label"><span class="photo-step-num">1</span> Add a photo</p>
+              <p class="photo-step-words">Photo or video</p>
+            </div>
+            <figure class="photo-before" aria-label="Before photo of a pantry">
+              <img src="img/pantry-hires.jpg" width="1152" height="864" alt="Pantry before" decoding="async">
+              <span class="photo-scan" aria-hidden="true"></span>
+              <span class="photo-file">Photo or video</span>
+            </figure>
+          </div>
+          <div class="photo-bridge" data-pe-arrow aria-hidden="true">
             <span class="photo-arrow"></span>
           </div>
-          <div class="photo-result-col">
-            <article class="result-card" aria-label="Pantry, stuffed. About 18 hours, 2¼ of your days. $1,350 from your day rate, plus about $90 supplies.">
-              <p class="result-room">Pantry · Stuffed</p>
-              <p class="result-price">$1,350</p>
-              <p class="result-supplies">+ about $90 supplies</p>
+          <div class="photo-result-col" data-pe-card>
+            <div class="photo-step" data-pe-step="2">
+              <p class="photo-step-label"><span class="photo-step-num">2</span> Estimate</p>
+              <p class="photo-step-words">From the photo</p>
+            </div>
+            <article class="result-card" data-pe-result aria-label="Pantry, stuffed. About 18 hours, 2¼ of your days. $1,350 from your day rate, plus about $90 supplies.">
+              <p class="result-room" data-pe-room>Pantry · Stuffed</p>
+              <p class="result-price" data-pe-price>$1,350</p>
+              <!-- [[NICHOLAS: supplies and range for Pretty neat, Normal and Messy, or keep them hidden]] -->
+              <p class="result-supplies" data-pe-supplies>+ about $90 supplies</p>
               <ul class="result-facts">
-                <li>About 18 hours, 2¼ of your days</li>
-                <li>Your day rate, $600</li>
-                <li>$1,200 to $1,350</li>
+                <li data-pe-hours>About 18 hours, 2¼ of your days</li>
+                <li data-pe-rate>Your day rate, $600</li>
+                <li data-pe-range>$1,200 to $1,350</li>
               </ul>
-              <p class="result-callout">From your day rate. You edit before it goes out.</p>
+              <p class="result-callout" data-pe-callout>From your day rate. You edit before it goes out.</p>
             </article>
-            <span class="button result-send" aria-disabled="true">Send the estimate</span>
+            <div class="photo-step" data-pe-step="3">
+              <p class="photo-step-label"><span class="photo-step-num">3</span> Send</p>
+              <p class="photo-step-words">Send the estimate</p>
+            </div>
+            <span class="button result-send" data-pe-send aria-disabled="true">Send the estimate</span>
           </div>
         </div>
-        <div class="photo-ladder-block">
+        <div class="photo-ladder-block" data-pe-ladder>
           <h3 class="photo-ladder-title">How full it looks changes the price</h3>
           <p class="photo-ladder-note">Sample with a $600 day rate.</p>
-          <ol class="photo-ladder">
-            <li style="--ladder:600">
+          <ol class="photo-ladder" role="radiogroup" aria-label="How full it looks">
+            <li role="radio" aria-checked="false" tabindex="-1" data-level="pretty-neat" style="--ladder:600">
               <span class="ladder-label">Pretty neat</span>
               <span class="ladder-price">$600</span>
               <span class="ladder-bar" aria-hidden="true"></span>
               <span class="ladder-meta">About 8 hours, 1 day</span>
             </li>
-            <li style="--ladder:750">
+            <li role="radio" aria-checked="false" tabindex="-1" data-level="normal" style="--ladder:750">
               <span class="ladder-label">Normal</span>
               <span class="ladder-price">$750</span>
               <span class="ladder-bar" aria-hidden="true"></span>
               <span class="ladder-meta">About 10 hours, 1¼ days</span>
             </li>
-            <li style="--ladder:1200">
+            <li role="radio" aria-checked="false" tabindex="-1" data-level="messy" style="--ladder:1200">
               <span class="ladder-label">Messy</span>
               <span class="ladder-price">$1,200</span>
               <span class="ladder-bar" aria-hidden="true"></span>
               <span class="ladder-meta">About 16 hours, 2 days</span>
             </li>
-            <li class="is-stuffed" style="--ladder:1350">
+            <li role="radio" aria-checked="true" tabindex="0" data-level="stuffed" class="is-selected" style="--ladder:1350">
               <span class="ladder-label">Stuffed</span>
               <span class="ladder-price">$1,350</span>
               <span class="ladder-bar" aria-hidden="true"></span>
               <span class="ladder-meta">About 18 hours, 2¼ days</span>
             </li>
           </ol>
+          <!-- [[NICHOLAS: wording for a "tap a level" hint, or none]] -->
         </div>
         <p class="photo-try">
           <a class="button" href="https://app.neatlyos.com" rel="noopener">Try it free</a>
