@@ -39,7 +39,9 @@
   --space-64: 64px;
   --space-96: 96px;
   --phone: 288px;
-  --measure: 36rem;
+  --measure: 32rem;
+  --ease-out: cubic-bezier(.2,.7,.2,1);
+  --ease-io: cubic-bezier(.65,0,.35,1);
   color-scheme: light;
 }
 
@@ -107,7 +109,7 @@ h2 {
 }
 .eyebrow {
   margin: 0;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.2;
   font-weight: 500;
   letter-spacing: 0.14em;
@@ -615,12 +617,6 @@ form.stack.notify-form.is-open {
     width: min(100%, 23.75rem);
     max-width: 100%;
   }
-  #how .device,
-  #how .device-center {
-    display: flex;
-    justify-content: center;
-    width: 100%;
-  }
   #how .device-frame {
     width: 288px;
     max-width: 288px;
@@ -632,6 +628,18 @@ form.stack.notify-form.is-open {
     display: flex;
     justify-content: center;
   }
+}
+#how .device-center,
+#how figure.device {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+#how .phone-callout {
+  max-width: none;
+  width: 100%;
+  text-align: center;
 }
 
 @media (max-width: 479px) {
@@ -698,8 +706,99 @@ form.stack.notify-form.is-open {
   margin: 0 0 var(--space-8);
 }
 .band p + p,
-.page-main p + p {
-  margin-top: var(--space-12);
+.page-main p + p,
+.prose p + p {
+  margin-top: var(--space-16);
+}
+.band h1 + p,
+.page-main h1 + p,
+.prose h1 + p,
+.band h1 + .page-lead,
+.prose h1 + .page-lead {
+  margin-top: var(--space-24);
+}
+.band .prose h2,
+.prose h2.subhead,
+.subhead {
+  margin-top: var(--space-48);
+  margin-bottom: var(--space-8);
+  font-family: "Cormorant Garamond", "Palatino Linotype", Palatino, serif;
+  font-weight: 500;
+  font-size: 22px;
+  line-height: 1.2;
+}
+.band .prose > h2:first-child,
+.prose > h2:first-child {
+  margin-top: 0;
+}
+.prose p + h2.subhead,
+.prose p + .subhead {
+  margin-top: var(--space-48);
+}
+.band .prose h2:not(.subhead) {
+  margin-top: var(--space-48);
+  margin-bottom: var(--space-16);
+}
+.prose h1 + h2 {
+  margin-top: var(--space-24);
+}
+.iphone-lockup {
+  margin-block: var(--space-24);
+}
+.faq summary {
+  font-weight: 500;
+  font-size: 17px;
+}
+.faq details[open] p {
+  margin-bottom: var(--space-16);
+  max-width: var(--measure);
+}
+.support-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+.support-rows > * {
+  margin: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.long-link {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+@media (min-width: 860px) {
+  .pricing-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: var(--space-48);
+    align-items: start;
+  }
+  .about-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-48);
+  }
+  .about-pair .about-cell {
+    margin: 0;
+  }
+  .split.device-stack {
+    align-items: start;
+  }
+}
+@media (max-width: 859px) {
+  #how .device-center,
+  #how figure.device {
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+  }
+  #how .phone-callout {
+    max-width: none;
+    width: 100%;
+    text-align: center;
+  }
 }
 .how-lead { max-width: var(--measure); }
 .how-lead + .steps { margin-top: var(--space-16); }
@@ -825,7 +924,7 @@ html.step-play #how .steps.is-in li:nth-child(3) { animation-delay: 300ms; }
   color: var(--bark);
   font-family: "Jost", "Avenir Next", "Segoe UI", sans-serif;
   font-weight: 500;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.2;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -895,6 +994,10 @@ html.step-play #how .steps.is-in li:nth-child(3) { animation-delay: 300ms; }
 .faq details[open] summary::after { content: "−"; }
 .faq details p {
   margin: 0 0 var(--space-16);
+  max-width: var(--measure);
+}
+.faq .iphone-lockup {
+  margin-block: var(--space-24);
 }
 .see-all {
   display: inline-flex;
@@ -908,6 +1011,9 @@ html.step-play #how .steps.is-in li:nth-child(3) { animation-delay: 300ms; }
   text-underline-offset: 0.28em;
 }
 .feature { scroll-margin-top: 8rem; padding: var(--space-48) 0; }
+@media (min-width: 860px) {
+  .feature { padding: var(--space-64) 0; }
+}
 .feature-cream { background: var(--cream); color: var(--bark); }
 .feature-melon { background: var(--melon); color: var(--bark); }
 .feature-sage { background: var(--sage); color: var(--bark); }
@@ -1032,19 +1138,16 @@ html.has-reveal [data-reveal].in { animation: none; }
 .about-bands .band {
   padding: var(--space-48) 0;
 }
-.about-bands .band:nth-child(1),
-.about-bands .band:nth-child(2) {
-  min-height: 16.5rem;
-  display: flex;
-  align-items: center;
-}
 @media (min-width: 860px) {
   .about-bands .band { padding: var(--space-64) 0; }
-  .about-bands .band:nth-child(1),
-  .about-bands .band:nth-child(2) {
-    min-height: 17.75rem;
-  }
 }
+.about-pair {
+  display: grid;
+  gap: var(--space-24);
+  margin-top: var(--space-24);
+}
+.about-pair h2 { margin-top: 0; }
+
 .iphone-lockup form.stack {
   margin-top: 0;
   max-width: 20rem;
@@ -1435,27 +1538,50 @@ html.hero-play .loop-rail .loop-dot:nth-child(4) { animation-name: loop-dot-sent
 }
 
 /* Photo estimate: one composition */
-#from-photo.band,
-#quote.feature {
+#from-photo.band {
   padding-block: var(--space-24);
+}
+#quote.feature {
+  padding-block: var(--space-48);
 }
 .photo-estimate {
   display: grid;
-  gap: var(--space-12);
+  gap: 0;
 }
 .photo-estimate-head {
   max-width: 42rem;
+  margin: 0 0 var(--space-16);
+}
+@media (max-width: 859px) {
+  .photo-estimate-head { margin-bottom: var(--space-16); }
+  .photo-col { gap: var(--space-16); }
+  .photo-pair { gap: var(--space-12); }
+  .photo-before { aspect-ratio: 4 / 3; max-height: 200px; }
+  .photo-step-words { white-space: nowrap; }
+  .photo-result-col { gap: var(--space-16); }
+  .photo-ladder-block { margin-top: var(--space-48); }
+  .photo-ladder-title { margin-bottom: 0; }
+  .photo-ladder-note { margin-bottom: var(--space-8); }
+  .result-card { padding: var(--space-8) var(--space-12); }
+  .result-callout { padding: var(--space-8); }
+  .photo-try { margin-top: var(--space-24); }
+  #from-photo.band { padding-block: var(--space-24); }
 }
 .photo-estimate-head h2 {
-  margin-bottom: var(--space-8);
+  margin: 0 0 var(--space-8);
   font-size: 32px;
   line-height: 1.15;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: var(--space-8);
 }
 .photo-estimate-head .tag {
   font-size: 15px;
   line-height: 1.2;
-  min-height: 44px;
-  padding-inline: var(--space-12);
+  min-height: 0;
+  padding: var(--space-4) var(--space-12);
+  align-self: center;
 }
 .photo-estimate-head .how-lead {
   margin: 0;
@@ -1463,15 +1589,9 @@ html.hero-play .loop-rail .loop-dot:nth-child(4) { animation-name: loop-dot-sent
   line-height: 1.45;
   color: var(--bark);
 }
-.photo-step-labels {
-  list-style: none;
+.photo-step {
   margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-8);
 }
-.photo-step-labels li { margin: 0; padding: 0; }
 .photo-step-label {
   margin: 0;
   font-family: "Jost", "Avenir Next", "Segoe UI", sans-serif;
@@ -1479,6 +1599,19 @@ html.hero-play .loop-rail .loop-dot:nth-child(4) { animation-name: loop-dot-sent
   font-size: 15px;
   line-height: 1.25;
   color: var(--bark);
+  position: relative;
+  display: inline-block;
+}
+.photo-step-label::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  background: var(--bark);
+  transform: scaleX(1);
+  transform-origin: left center;
 }
 .photo-step-num {
   font-weight: 600;
@@ -1489,11 +1622,17 @@ html.hero-play .loop-rail .loop-dot:nth-child(4) { animation-name: loop-dot-sent
   font-size: 15px;
   line-height: 1.25;
   color: var(--bark);
+  white-space: nowrap;
 }
 .photo-pair {
   display: grid;
   gap: var(--space-12);
   align-items: start;
+}
+.photo-col {
+  display: grid;
+  gap: var(--space-16);
+  min-width: 0;
 }
 .photo-before {
   position: relative;
@@ -1513,11 +1652,21 @@ html.hero-play .loop-rail .loop-dot:nth-child(4) { animation-name: loop-dot-sent
   object-fit: cover;
   object-position: center;
 }
+.photo-scan {
+  display: none;
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  pointer-events: none;
+  z-index: 1;
+  background: color-mix(in srgb, var(--cream) 55%, transparent);
+  transform: translateX(-120%);
+}
 .photo-before .photo-file {
   position: absolute;
   top: var(--space-12);
   left: var(--space-12);
-  z-index: 1;
+  z-index: 2;
   width: auto;
   margin: 0;
   min-width: 44px;
@@ -1548,8 +1697,9 @@ html.hero-play .loop-rail .loop-dot:nth-child(4) { animation-name: loop-dot-sent
 }
 .photo-result-col {
   display: grid;
-  gap: var(--space-12);
+  gap: var(--space-16);
   align-content: start;
+  min-width: 0;
 }
 .result-card {
   margin: 0;
@@ -1576,6 +1726,7 @@ html.hero-play .loop-rail .loop-dot:nth-child(4) { animation-name: loop-dot-sent
   font-size: 48px;
   line-height: 0.95;
   color: var(--bark);
+  font-variant-numeric: tabular-nums;
 }
 .result-supplies {
   margin: 0;
@@ -1621,8 +1772,14 @@ html.hero-play .loop-rail .loop-dot:nth-child(4) { animation-name: loop-dot-sent
   min-width: 44px;
   min-height: 44px;
 }
+.result-send:hover,
+.result-send:focus-visible {
+  background: var(--bark);
+  color: var(--cream);
+  transform: none;
+}
 .photo-ladder-block {
-  margin: 0;
+  margin: var(--space-48) 0 0;
 }
 .photo-ladder-title {
   margin: 0 0 var(--space-4);
@@ -1649,15 +1806,27 @@ html.hero-play .loop-rail .loop-dot:nth-child(4) { animation-name: loop-dot-sent
   display: grid;
   gap: var(--space-4);
   margin: 0;
-  padding: var(--space-8) var(--space-12);
+  padding: calc(var(--space-8) + 1px) calc(var(--space-12) + 1px);
   border: 1px solid var(--tan);
   border-radius: 12px;
   background: var(--cream);
   color: var(--bark);
+  cursor: pointer;
 }
-.photo-ladder li.is-stuffed {
+.photo-ladder li.is-selected,
+.photo-ladder li[aria-checked="true"] {
+  padding: var(--space-8) var(--space-12);
   border-width: 2px;
   border-color: var(--bark);
+}
+.photo-ladder li:focus-visible {
+  outline: 2px solid var(--bark);
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  .photo-ladder li:hover {
+    transform: translateY(-2px);
+  }
 }
 .ladder-label {
   font-weight: 500;
@@ -1677,6 +1846,8 @@ html.hero-play .loop-rail .loop-dot:nth-child(4) { animation-name: loop-dot-sent
   max-width: 100%;
   border-radius: 999px;
   background: var(--bark);
+  transform-origin: left center;
+  transform: scaleX(1);
 }
 .ladder-meta {
   font-size: 15px;
@@ -1688,7 +1859,7 @@ html.hero-play .loop-rail .loop-dot:nth-child(4) { animation-name: loop-dot-sent
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-12) var(--space-16);
-  margin: 0;
+  margin: var(--space-24) 0 0;
 }
 .photo-try .see-all {
   display: inline-flex;
@@ -1697,6 +1868,265 @@ html.hero-play .loop-rail .loop-dot:nth-child(4) { animation-name: loop-dot-sent
   min-width: 44px;
   padding: 0 var(--space-12);
 }
+.result-card.is-muted-extra .result-supplies,
+.result-card.is-muted-extra [data-pe-range] {
+  visibility: hidden;
+}
+.result-card.is-swap {
+  transition: opacity 140ms var(--ease-out);
+  opacity: 0;
+}
+
+/* Motion: before states only when pe-play and not done */
+html.pe-play .photo-estimate:not(.pe-done) .photo-before {
+  opacity: 0;
+  transform: scale(1.04);
+}
+html.pe-play .photo-estimate:not(.pe-done) .photo-scan {
+  display: block;
+}
+html.pe-play .photo-estimate:not(.pe-done) .photo-step-label::after {
+  transform: scaleX(0);
+}
+html.pe-play .photo-estimate:not(.pe-done) [data-pe-arrow],
+html.pe-play .photo-estimate:not(.pe-done) [data-pe-result],
+html.pe-play .photo-estimate:not(.pe-done) [data-pe-supplies],
+html.pe-play .photo-estimate:not(.pe-done) [data-pe-hours],
+html.pe-play .photo-estimate:not(.pe-done) [data-pe-rate],
+html.pe-play .photo-estimate:not(.pe-done) [data-pe-range],
+html.pe-play .photo-estimate:not(.pe-done) [data-pe-callout],
+html.pe-play .photo-estimate:not(.pe-done) [data-pe-send],
+html.pe-play .photo-estimate:not(.pe-done) .photo-ladder li {
+  opacity: 0;
+}
+html.pe-play .photo-estimate:not(.pe-done) [data-pe-result] {
+  transform: translateY(12px);
+}
+html.pe-play .photo-estimate:not(.pe-done) [data-pe-supplies],
+html.pe-play .photo-estimate:not(.pe-done) [data-pe-hours],
+html.pe-play .photo-estimate:not(.pe-done) [data-pe-rate],
+html.pe-play .photo-estimate:not(.pe-done) [data-pe-range],
+html.pe-play .photo-estimate:not(.pe-done) [data-pe-callout],
+html.pe-play .photo-estimate:not(.pe-done) [data-pe-send],
+html.pe-play .photo-estimate:not(.pe-done) .photo-ladder li {
+  transform: translateY(12px);
+}
+html.pe-play .photo-estimate:not(.pe-done) .ladder-bar {
+  transform: scaleX(0);
+}
+html.pe-play .photo-estimate.pe-run .photo-before {
+  animation: pe-photo-in 450ms var(--ease-out) forwards;
+}
+html.pe-play .photo-estimate.pe-run .photo-scan {
+  animation: pe-scan 700ms var(--ease-io) 250ms forwards;
+}
+html.pe-play .photo-estimate.pe-run [data-pe-step="1"] .photo-step-label::after {
+  animation: pe-line 500ms var(--ease-out) 100ms forwards;
+}
+html.pe-play .photo-estimate.pe-run [data-pe-arrow] {
+  animation: pe-fade 300ms var(--ease-out) 900ms forwards;
+}
+html.pe-play .photo-estimate.pe-run [data-pe-result] {
+  animation: pe-rise 320ms var(--ease-out) 1000ms forwards;
+}
+html.pe-play .photo-estimate.pe-run [data-pe-step="2"] .photo-step-label::after {
+  animation: pe-line 500ms var(--ease-out) 1000ms forwards;
+}
+html.pe-play .photo-estimate.pe-run [data-pe-supplies] {
+  animation: pe-rise 240ms var(--ease-out) 1900ms forwards;
+}
+html.pe-play .photo-estimate.pe-run [data-pe-hours] {
+  animation: pe-rise 240ms var(--ease-out) 2000ms forwards;
+}
+html.pe-play .photo-estimate.pe-run [data-pe-rate] {
+  animation: pe-rise 240ms var(--ease-out) 2120ms forwards;
+}
+html.pe-play .photo-estimate.pe-run [data-pe-range] {
+  animation: pe-rise 240ms var(--ease-out) 2240ms forwards;
+}
+html.pe-play .photo-estimate.pe-run [data-pe-callout] {
+  animation: pe-rise 240ms var(--ease-out) 2360ms forwards;
+}
+html.pe-play .photo-estimate.pe-run [data-pe-send] {
+  animation: pe-rise 240ms var(--ease-out) 2480ms forwards;
+}
+html.pe-play .photo-estimate.pe-run [data-pe-step="3"] .photo-step-label::after {
+  animation: pe-line 500ms var(--ease-out) 2900ms forwards;
+}
+html.pe-play .photo-estimate.pe-run .photo-ladder li:nth-child(1) {
+  animation: pe-rise 240ms var(--ease-out) 2000ms forwards;
+}
+html.pe-play .photo-estimate.pe-run .photo-ladder li:nth-child(2) {
+  animation: pe-rise 240ms var(--ease-out) 2090ms forwards;
+}
+html.pe-play .photo-estimate.pe-run .photo-ladder li:nth-child(3) {
+  animation: pe-rise 240ms var(--ease-out) 2180ms forwards;
+}
+html.pe-play .photo-estimate.pe-run .photo-ladder li:nth-child(4) {
+  animation: pe-rise 240ms var(--ease-out) 2270ms forwards;
+}
+html.pe-play .photo-estimate.pe-run .photo-ladder li:nth-child(1) .ladder-bar {
+  animation: pe-bar 600ms var(--ease-out) 2150ms forwards;
+}
+html.pe-play .photo-estimate.pe-run .photo-ladder li:nth-child(2) .ladder-bar {
+  animation: pe-bar 600ms var(--ease-out) 2240ms forwards;
+}
+html.pe-play .photo-estimate.pe-run .photo-ladder li:nth-child(3) .ladder-bar {
+  animation: pe-bar 600ms var(--ease-out) 2330ms forwards;
+}
+html.pe-play .photo-estimate.pe-run .photo-ladder li:nth-child(4) .ladder-bar {
+  animation: pe-bar 600ms var(--ease-out) 2420ms forwards;
+}
+html.pe-play .photo-estimate.pe-run .photo-ladder li[data-level="stuffed"] {
+  animation: pe-rise 240ms var(--ease-out) 2270ms forwards, pe-pulse 420ms var(--ease-io) 3000ms;
+}
+html.pe-play .photo-estimate.pe-run [data-pe-send].pe-press {
+  animation: pe-rise 240ms var(--ease-out) 2480ms forwards, pe-press 260ms var(--ease-io) 3500ms;
+}
+@keyframes pe-photo-in {
+  from { opacity: 0; transform: scale(1.04); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes pe-scan {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(280%); }
+}
+@keyframes pe-line {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes pe-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pe-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes pe-bar {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes pe-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+}
+@keyframes pe-press {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(0.96); }
+}
+.hero-stage.is-held-photo .loop-anim {
+  animation-play-state: paused;
+}
+
+@media (max-width: 859px) {
+  html.pe-play .photo-estimate.pe-stage-photo:not(.pe-done) .photo-before {
+    animation: pe-photo-in 450ms var(--ease-out) forwards;
+  }
+  html.pe-play .photo-estimate.pe-stage-photo:not(.pe-done) .photo-scan {
+    display: block;
+    animation: pe-scan 700ms var(--ease-io) 250ms forwards;
+  }
+  html.pe-play .photo-estimate.pe-stage-photo:not(.pe-done) [data-pe-step="1"] .photo-step-label::after {
+    animation: pe-line 500ms var(--ease-out) 100ms forwards;
+  }
+  html.pe-play .photo-estimate.pe-stage-card:not(.pe-done) [data-pe-arrow] {
+    animation: pe-fade 300ms var(--ease-out) forwards;
+  }
+  html.pe-play .photo-estimate.pe-stage-card:not(.pe-done) [data-pe-result] {
+    animation: pe-rise 320ms var(--ease-out) forwards;
+  }
+  html.pe-play .photo-estimate.pe-stage-card:not(.pe-done) [data-pe-step="2"] .photo-step-label::after {
+    animation: pe-line 500ms var(--ease-out) forwards;
+  }
+  html.pe-play .photo-estimate.pe-stage-card:not(.pe-done) [data-pe-supplies] {
+    animation: pe-rise 240ms var(--ease-out) 900ms forwards;
+  }
+  html.pe-play .photo-estimate.pe-stage-card:not(.pe-done) [data-pe-hours] {
+    animation: pe-rise 240ms var(--ease-out) 1000ms forwards;
+  }
+  html.pe-play .photo-estimate.pe-stage-card:not(.pe-done) [data-pe-rate] {
+    animation: pe-rise 240ms var(--ease-out) 1120ms forwards;
+  }
+  html.pe-play .photo-estimate.pe-stage-card:not(.pe-done) [data-pe-range] {
+    animation: pe-rise 240ms var(--ease-out) 1240ms forwards;
+  }
+  html.pe-play .photo-estimate.pe-stage-card:not(.pe-done) [data-pe-callout] {
+    animation: pe-rise 240ms var(--ease-out) 1360ms forwards;
+  }
+  html.pe-play .photo-estimate.pe-stage-card:not(.pe-done) [data-pe-send] {
+    animation: pe-rise 240ms var(--ease-out) 1480ms forwards;
+  }
+  html.pe-play .photo-estimate.pe-stage-ladder:not(.pe-done) .photo-ladder li:nth-child(1) {
+    animation: pe-rise 240ms var(--ease-out) forwards;
+  }
+  html.pe-play .photo-estimate.pe-stage-ladder:not(.pe-done) .photo-ladder li:nth-child(2) {
+    animation: pe-rise 240ms var(--ease-out) 90ms forwards;
+  }
+  html.pe-play .photo-estimate.pe-stage-ladder:not(.pe-done) .photo-ladder li:nth-child(3) {
+    animation: pe-rise 240ms var(--ease-out) 180ms forwards;
+  }
+  html.pe-play .photo-estimate.pe-stage-ladder:not(.pe-done) .photo-ladder li:nth-child(4) {
+    animation: pe-rise 240ms var(--ease-out) 270ms forwards, pe-pulse 420ms var(--ease-io) 1000ms;
+  }
+  html.pe-play .photo-estimate.pe-stage-ladder:not(.pe-done) .ladder-bar {
+    animation: pe-bar 600ms var(--ease-out) 150ms forwards;
+  }
+  html.pe-play .photo-estimate.pe-stage-ladder:not(.pe-done) [data-pe-step="3"] .photo-step-label::after {
+    animation: pe-line 500ms var(--ease-out) 900ms forwards;
+  }
+  html.pe-play .photo-estimate.pe-stage-ladder:not(.pe-done) [data-pe-send].pe-press {
+    animation: pe-press 260ms var(--ease-io) 1500ms;
+  }
+}
+
+@media (min-width: 860px) {
+  #from-photo.band {
+    padding-block: var(--space-48);
+  }
+  #quote.feature {
+    padding-block: var(--space-64);
+  }
+  .photo-estimate-head {
+    margin-bottom: var(--space-24);
+    max-width: none;
+    width: calc((7 / 12) * 100%);
+  }
+  .photo-pair {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: var(--space-24);
+    align-items: start;
+  }
+  .photo-col {
+    gap: var(--space-16);
+  }
+  .photo-before {
+    height: 320px;
+    aspect-ratio: auto;
+  }
+  .photo-bridge {
+    align-self: center;
+    margin-top: 3.5rem;
+  }
+  .photo-arrow {
+    width: 48px;
+    height: 2px;
+  }
+  .photo-arrow::after {
+    left: auto;
+    right: 0;
+    bottom: auto;
+    top: 50%;
+    transform: translateY(-50%) rotate(-45deg);
+  }
+  .result-price {
+    font-size: 72px;
+  }
+  .photo-ladder {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 .hero-does {
   list-style: none;
   margin: var(--space-12) 0 0;
@@ -1810,7 +2240,7 @@ html.hero-play .loop-rail .loop-dot:nth-child(4) { animation-name: loop-dot-sent
 }
 .pay-meta {
   margin-top: 4px;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.35;
   color: var(--sage-os);
 }
@@ -1830,61 +2260,6 @@ html.hero-play .loop-rail .loop-dot:nth-child(4) { animation-name: loop-dot-sent
   background: var(--sage);
 }
 @media (min-width: 860px) {
-  #from-photo.band,
-  #quote.feature {
-    padding-block: var(--space-48);
-  }
-  .photo-estimate {
-    gap: var(--space-12);
-  }
-  .photo-estimate-head {
-    max-width: none;
-    width: calc((7 / 12) * 100%);
-  }
-  .photo-step-labels {
-    gap: var(--space-24);
-  }
-  .photo-pair {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    gap: var(--space-24);
-    align-items: stretch;
-  }
-  .photo-before,
-  .photo-result-col {
-    min-height: 360px;
-  }
-  .photo-before {
-    height: 360px;
-    aspect-ratio: auto;
-  }
-  .photo-bridge {
-    align-self: stretch;
-    height: auto;
-  }
-  .photo-arrow {
-    width: 48px;
-    height: 2px;
-  }
-  .photo-arrow::after {
-    left: auto;
-    right: 0;
-    bottom: auto;
-    top: 50%;
-    transform: translateY(-50%) rotate(-45deg);
-  }
-  .photo-result-col {
-    grid-template-rows: 1fr auto;
-  }
-  .result-card {
-    height: 100%;
-    align-content: start;
-  }
-  .result-price {
-    font-size: 72px;
-  }
-  .photo-ladder {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
   .does-phones {
     grid-template-columns: repeat(2, minmax(0, 18rem));
   }
@@ -1905,3 +2280,11 @@ html.hero-play .loop-rail .loop-dot:nth-child(4) { animation-name: loop-dot-sent
     font-size: 14px;
   }
 }
+
+.field-stack label { margin-top: var(--space-24); }
+.field-stack label:first-of-type { margin-top: 0; }
+.field-stack label { display: grid; gap: var(--space-8); }
+.field-stack .button,
+.field-stack button[type="submit"] { margin-top: var(--space-24); }
+.login-note { margin-top: var(--space-16); }
+.login-iphone { margin-top: var(--space-48); }
