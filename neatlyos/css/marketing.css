@@ -119,9 +119,10 @@ h2 {
 .site-header {
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: 20;
   background: var(--cream);
   border-bottom: 0;
+  isolation: isolate;
 }
 .bar {
   display: flex;
@@ -1155,6 +1156,8 @@ html.has-reveal [data-reveal].in { animation: none; }
 
 .hero-stage {
   position: relative;
+  z-index: 0;
+  isolation: isolate;
   width: 100%;
   aspect-ratio: 780 / 1150;
   flex: none;
@@ -1351,7 +1354,11 @@ html.has-reveal [data-reveal].in { animation: none; }
 .hero-stage .loop-scene > .loop-primary { margin-top: 20px; }
 .hero-stage .loop-act .loop-primary { margin-top: 0; }
 .hero-stage .loop-note { margin-top: auto; padding-top: 16px; }
-.hero-device .device-frame { position: relative; }
+.hero-device .device-frame {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+}
 .hero-device .device-screen { position: relative; }
 .photo-file {
   position: relative;
@@ -1767,16 +1774,8 @@ html.hero-play .loop-rail .loop-dot:nth-child(4) { animation-name: loop-dot-sent
 }
 .result-send {
   justify-self: start;
-  pointer-events: none;
-  cursor: default;
   min-width: 44px;
   min-height: 44px;
-}
-.result-send:hover,
-.result-send:focus-visible {
-  background: var(--bark);
-  color: var(--cream);
-  transform: none;
 }
 .photo-ladder-block {
   margin: var(--space-48) 0 0;

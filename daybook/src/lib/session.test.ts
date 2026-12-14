@@ -119,3 +119,16 @@ test("the sign-in tables can be created twice on an empty database", async () =>
   const rows = await db.query<{ username: string }>("select username from organizer_logins where username = $1", ["organizer"]);
   assert.equal(rows.rows.length, 0);
 });
+
+test("a short password is rejected before the book rate limit runs", async () => {
+  const response = await POST(
+    new Request("http://127.0.0.1:3000/api/session", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "ab", password: "short", enroll: false }),
+    }),
+  );
+  assert.equal(response.status, 400);
+  const body = (await response.json()) as { error?: string };
+  assert.match(body.error ?? "", /at least 3/i);
+});

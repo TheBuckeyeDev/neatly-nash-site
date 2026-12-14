@@ -91,11 +91,22 @@
     document.querySelectorAll(".nav-toggle").forEach(function (btn) {
       var nav = document.getElementById(btn.getAttribute("aria-controls"));
       if (!nav) return;
+
+      function setOpen(open) {
+        btn.setAttribute("aria-expanded", open ? "true" : "false");
+        btn.textContent = open ? "Close" : "Menu";
+        nav.classList.toggle("is-open", open);
+      }
+
       btn.addEventListener("click", function () {
-        var open = btn.getAttribute("aria-expanded") === "true";
-        btn.setAttribute("aria-expanded", open ? "false" : "true");
-        btn.textContent = open ? "Menu" : "Close";
-        nav.classList.toggle("is-open", !open);
+        setOpen(btn.getAttribute("aria-expanded") !== "true");
+      });
+
+      document.addEventListener("keydown", function (event) {
+        if (event.key !== "Escape") return;
+        if (btn.getAttribute("aria-expanded") !== "true") return;
+        setOpen(false);
+        btn.focus();
       });
     });
   }
