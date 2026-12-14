@@ -500,9 +500,9 @@ form.stack.notify-form.is-open {
     padding-block: 0;
   }
   .lockup { min-height: 44px; }
-  .site-header .lockup-stack { display: none; }
-  .site-header .lockup-basket { display: block; }
-  .site-header .lockup { min-width: 44px; min-height: 44px; }
+  .home .site-header .lockup-stack { display: none; }
+  .home .site-header .lockup-basket { display: block; }
+  .home .site-header .lockup { min-width: 44px; min-height: 44px; }
   .lockup-neatly,
   .lockup-os { font-size: 17px; }
   .lockup-os { margin-top: 2px; }
