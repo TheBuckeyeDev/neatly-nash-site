@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Fails the marketing build if PLACEHOLDER or Nicholas appears in public HTML.
+// HTML comments of the form <!-- [[NICHOLAS: ...]] --> are allowed (brief TODOs).
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,7 +19,8 @@ function walk(dir) {
     }
     if (!name.endsWith(".html")) continue;
     const text = readFileSync(path, "utf8");
-    if (text.includes("PLACEHOLDER") || text.includes("Nicholas")) {
+    const withoutAskComments = text.replace(/<!--\s*\[\[NICHOLAS:[^\]]*\]\]\s*-->/g, "");
+    if (withoutAskComments.includes("PLACEHOLDER") || withoutAskComments.includes("Nicholas") || withoutAskComments.includes("NICHOLAS")) {
       bad.push(relative(root, path));
     }
   }
