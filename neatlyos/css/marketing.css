@@ -470,6 +470,16 @@ form.stack.notify-form.is-open {
   object-fit: cover;
   object-position: center 18%;
 }
+#from-photo .device-screen img {
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  object-position: center top;
+}
+#quote .device-screen img {
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  object-position: center top;
+}
 .device-home {
   flex: none;
   height: 1.05rem;
@@ -554,7 +564,8 @@ form.stack.notify-form.is-open {
     max-width: 75%;
     padding: var(--space-12);
   }
-  #how .device-frame {
+  #how .device-frame,
+  #from-photo .device-frame {
     width: 75%;
     max-width: 75%;
   }
