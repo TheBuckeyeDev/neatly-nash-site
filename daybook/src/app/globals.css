@@ -324,7 +324,7 @@ button.brand {
 .today { display: grid; gap: 8px; }
 .today h2 {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   font-weight: 500;
   font-size: 2.25rem;
   opacity: 1;

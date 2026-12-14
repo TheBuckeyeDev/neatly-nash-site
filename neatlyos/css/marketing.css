@@ -1063,14 +1063,13 @@ html.has-reveal [data-reveal].in { animation: none; }
 }
 .loop-figure {
   margin-top: 10px;
-  font-family: "Cormorant Garamond", "Palatino Linotype", Palatino, serif;
+  font-family: "Jost", "Avenir Next", "Segoe UI", sans-serif;
   font-weight: 500;
   font-size: clamp(48px, 16vw, 64px);
   line-height: 0.9;
   color: var(--bark);
 }
 .loop-figure.loop-amount {
-  font-family: "Jost", "Avenir Next", "Segoe UI", sans-serif;
   font-weight: 600;
 }
 .loop-stack { display: grid; }

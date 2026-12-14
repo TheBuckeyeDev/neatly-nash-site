@@ -134,7 +134,7 @@ test("Home keeps New from photos, the money line, and Next apart", () => {
   assert.equal(home.includes("Waiting on them"), false);
 });
 
-test("dollar amounts use Jost, a step heavier, and headlines stay Cormorant", () => {
+test("dollar amounts use Jost, a step heavier; Today date chrome is Jost; other headlines stay Cormorant", () => {
   for (const selector of [".figure", ".price", ".day-card .money", ".tune-up-price .money", ".book-total p:first-child", ".draft-range", ".quote-sum"]) {
     const body = rule(css, selector);
     assert.match(body, /font-family:\s*var\(--font-body\)/, selector);
@@ -142,7 +142,7 @@ test("dollar amounts use Jost, a step heavier, and headlines stay Cormorant", ()
   }
   assert.match(css, /\.book-row b \{ font-family: var\(--font-body\); font-weight: 600;/);
   assert.match(rule(css, "h1, h2"), /font-family:\s*var\(--font-display\)/);
-  assert.match(rule(css, ".today h2"), /font-family:\s*var\(--font-display\)/);
+  assert.match(rule(css, ".today h2"), /font-family:\s*var\(--font-body\)/);
   assert.match(rule(css, ".figure-extras"), /font-family:\s*var\(--font-body\)/);
   assert.match(rule(css, ".figure-extras"), /font-weight:\s*500/);
 
