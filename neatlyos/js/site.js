@@ -558,19 +558,18 @@
   function bindHeroOnce() {
     var stage = document.querySelector("[data-hero-once]");
     if (!stage) return;
-    var quote = stage.querySelector(".hero-once-quote");
-    var photo = stage.querySelector(".hero-once-photo");
-    var img = photo && photo.querySelector("img");
+    var sheet = stage.querySelector(".hero-sheet");
+    var img = stage.querySelector("img");
     var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
     var started = false;
     var finished = false;
     var settleTimer = 0;
 
-    function showQuote() {
+    function showBook() {
       if (finished) return;
       finished = true;
       if (settleTimer) clearTimeout(settleTimer);
-      stage.classList.add("is-quote");
+      stage.classList.add("is-book");
       stage.classList.remove("is-run");
     }
 
@@ -578,17 +577,17 @@
       if (started || finished) return;
       started = true;
       if (reduce.matches) {
-        showQuote();
+        showBook();
         return;
       }
       stage.classList.add("is-run");
-      if (quote) {
-        quote.addEventListener("animationend", function (event) {
-          if (event.target !== quote) return;
-          showQuote();
+      if (sheet) {
+        sheet.addEventListener("animationend", function (event) {
+          if (event.target !== sheet || event.animationName !== "hero-sheet-in") return;
+          showBook();
         });
       }
-      settleTimer = setTimeout(showQuote, 1100);
+      settleTimer = setTimeout(showBook, 1700);
     }
 
     function arm() {
@@ -614,12 +613,12 @@
     }
 
     if (reduce.matches) {
-      showQuote();
+      showBook();
       return;
     }
     if (reduce.addEventListener) {
       reduce.addEventListener("change", function (event) {
-        if (event.matches) showQuote();
+        if (event.matches) showBook();
       });
     }
 

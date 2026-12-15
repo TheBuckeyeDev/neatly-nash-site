@@ -1470,44 +1470,80 @@ html.has-reveal [data-reveal].in { animation: none; }
 .loop-pause[aria-pressed="true"] .icon-pause { display: none; }
 .loop-pause[aria-pressed="true"] .icon-play { display: block; }
 html.hero-play .loop-pause { display: none; }
-.hero-stage .hero-once-photo {
-  opacity: 1;
+.hero-read {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--cream);
+}
+.hero-read > .loop-kicker {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  left: 14px;
+  margin: 0;
+}
+.hero-read-photo {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  aspect-ratio: auto;
+}
+.hero-device .hero-read-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 42%;
+}
+.hero-sheet {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  max-height: 68%;
+  padding: 16px 16px 14px;
+  border-radius: 20px 20px 0 0;
+  background: var(--cream);
+  box-shadow: 0 -12px 28px rgba(99, 66, 31, 0.14);
+  transform: translate3d(0, 110%, 0);
+}
+.hero-stage.is-run .hero-sheet {
+  animation: hero-sheet-in 520ms var(--ease-ios) 980ms both;
+}
+.hero-stage.is-book .hero-sheet {
   transform: none;
-  z-index: 0;
-}
-.hero-stage .hero-once-quote {
-  opacity: 0;
-  transform: translate3d(0, 10px, 0);
-  z-index: 1;
-}
-.hero-stage.is-run .hero-once-photo,
-.hero-stage.is-run .hero-once-quote {
-  will-change: opacity, transform;
-}
-.hero-stage.is-run .hero-once-photo {
-  animation: hero-photo-out 320ms var(--ease-ios) 700ms both;
-}
-.hero-stage.is-run .hero-once-quote {
-  animation: hero-quote-in 320ms var(--ease-ios) 700ms both;
-}
-.hero-stage.is-quote .hero-once-photo {
-  opacity: 0;
-  transform: scale(0.98);
-  animation: none;
-  pointer-events: none;
-}
-.hero-stage.is-quote .hero-once-quote {
-  opacity: 1;
-  transform: none;
   animation: none;
 }
-@keyframes hero-photo-out {
-  from { opacity: 1; transform: none; }
-  to { opacity: 0; transform: scale(0.98); }
+.hero-sheet .loop-kicker { margin: 0 0 10px; }
+.hero-sheet .loop-name { margin: 0; }
+.hero-sheet .loop-detail { margin-top: 2px; }
+.hero-sheet .loop-figure {
+  margin: 8px 0 0;
+  font-size: 48px;
+  line-height: 0.95;
 }
-@keyframes hero-quote-in {
-  from { opacity: 0; transform: translate3d(0, 10px, 0); }
-  to { opacity: 1; transform: none; }
+.hero-sheet .loop-say { margin-top: 6px; }
+.hero-sheet .loop-primary { margin-top: 12px; }
+.hero-sheet .loop-note {
+  margin-top: 12px;
+  padding-top: 10px;
+  width: 100%;
+}
+@keyframes hero-sheet-in {
+  from { transform: translate3d(0, 110%, 0); }
+  to { transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1526,20 +1562,9 @@ html.hero-play .loop-pause { display: none; }
   }
   .button,
   .button:active { transition: none; transform: none; }
-  html.hero-play .hero-once-photo,
-  html.hero-play .hero-once-quote,
-  .hero-stage.is-run .hero-once-photo,
-  .hero-stage.is-run .hero-once-quote { animation: none; }
-  .hero-stage .hero-once-photo,
-  .hero-stage.is-run .hero-once-photo,
-  .hero-stage.is-quote .hero-once-photo {
-    opacity: 0;
-    transform: none;
-  }
-  .hero-stage .hero-once-quote,
-  .hero-stage.is-run .hero-once-quote,
-  .hero-stage.is-quote .hero-once-quote {
-    opacity: 1;
+  .hero-stage.is-run .hero-sheet,
+  .hero-sheet {
+    animation: none;
     transform: none;
   }
   html.hero-play .loop-pause { display: none; }
@@ -2533,34 +2558,6 @@ html.pe-play .photo-estimate.pe-run [data-pe-send].pe-press {
 .hero-stage .loop-scene {
   gap: 0;
   padding: 32px 18px 20px;
-}
-.hero-stage .hero-once-photo {
-  justify-content: flex-start;
-}
-.hero-stage .hero-once-quote {
-  justify-content: flex-start;
-}
-.hero-stage .hero-once-quote .loop-figure {
-  margin-block: var(--space-12);
-}
-.hero-stage .hero-once-quote .loop-muted,
-.hero-stage .hero-once-quote .loop-say {
-  margin-top: var(--space-8);
-}
-.hero-stage .hero-once-quote .loop-note {
-  margin-top: auto;
-  padding-top: var(--space-16);
-  width: 100%;
-}
-.hero-stage .hero-once-photo .photo-shot-wide {
-  margin-top: var(--space-12);
-  flex: 1 1 auto;
-  min-height: 0;
-  max-height: none;
-}
-.hero-stage .hero-once-photo .loop-say {
-  margin-top: var(--space-12);
-  margin-bottom: 0;
 }
 @media (min-width: 1024px) {
   .hero {
