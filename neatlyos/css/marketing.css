@@ -45,6 +45,8 @@
   --measure: 32rem;
   --ease-out: cubic-bezier(.2,.7,.2,1);
   --ease-io: cubic-bezier(.65,0,.35,1);
+  /* iOS sheet / push. Short motion only. */
+  --ease-ios: cubic-bezier(.32,.72,0,1);
   color-scheme: light;
 }
 
@@ -480,12 +482,14 @@ form.stack.notify-form.is-open {
   flex-basis: var(--phone-lg);
 }
 .device-screen {
+  box-sizing: border-box;
   aspect-ratio: var(--phone-ratio);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   background: var(--cream);
   border-radius: 1.8rem;
+  padding: var(--space-12);
 }
 .device-island {
   flex: none;
@@ -1363,7 +1367,7 @@ html.has-reveal [data-reveal].in { animation: none; }
   z-index: 0;
   isolation: isolate;
 }
-.hero-device .device-screen { position: relative; }
+.hero-device .device-screen { position: relative; padding: 0; }
 .hero-device .loop-pause { flex: none; }
 .photo-file {
   position: relative;
@@ -1466,21 +1470,44 @@ html.has-reveal [data-reveal].in { animation: none; }
 .loop-pause[aria-pressed="true"] .icon-pause { display: none; }
 .loop-pause[aria-pressed="true"] .icon-play { display: block; }
 html.hero-play .loop-pause { display: none; }
-.hero-once-photo { opacity: 1; }
-.hero-once-quote { opacity: 0; }
-html.hero-play .hero-once-photo {
-  animation: hero-once-photo 4.2s var(--ease-io) 1 both;
+.hero-stage .hero-once-photo {
+  opacity: 1;
+  transform: none;
+  z-index: 0;
 }
-html.hero-play .hero-once-quote {
-  animation: hero-once-quote 4.2s var(--ease-io) 1 both;
+.hero-stage .hero-once-quote {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+  z-index: 1;
 }
-@keyframes hero-once-photo {
-  0%, 48% { opacity: 1; }
-  62%, 100% { opacity: 0; }
+.hero-stage.is-run .hero-once-photo,
+.hero-stage.is-run .hero-once-quote {
+  will-change: opacity, transform;
 }
-@keyframes hero-once-quote {
-  0%, 48% { opacity: 0; }
-  62%, 100% { opacity: 1; }
+.hero-stage.is-run .hero-once-photo {
+  animation: hero-photo-out 320ms var(--ease-ios) 700ms both;
+}
+.hero-stage.is-run .hero-once-quote {
+  animation: hero-quote-in 320ms var(--ease-ios) 700ms both;
+}
+.hero-stage.is-quote .hero-once-photo {
+  opacity: 0;
+  transform: scale(0.98);
+  animation: none;
+  pointer-events: none;
+}
+.hero-stage.is-quote .hero-once-quote {
+  opacity: 1;
+  transform: none;
+  animation: none;
+}
+@keyframes hero-photo-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(0.98); }
+}
+@keyframes hero-quote-in {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1500,10 +1527,24 @@ html.hero-play .hero-once-quote {
   .button,
   .button:active { transition: none; transform: none; }
   html.hero-play .hero-once-photo,
-  html.hero-play .hero-once-quote { animation: none; }
-  html.hero-play .hero-once-photo { opacity: 0; }
-  html.hero-play .hero-once-quote { opacity: 1; }
+  html.hero-play .hero-once-quote,
+  .hero-stage.is-run .hero-once-photo,
+  .hero-stage.is-run .hero-once-quote { animation: none; }
+  .hero-stage .hero-once-photo,
+  .hero-stage.is-run .hero-once-photo,
+  .hero-stage.is-quote .hero-once-photo {
+    opacity: 0;
+    transform: none;
+  }
+  .hero-stage .hero-once-quote,
+  .hero-stage.is-run .hero-once-quote,
+  .hero-stage.is-quote .hero-once-quote {
+    opacity: 1;
+    transform: none;
+  }
   html.hero-play .loop-pause { display: none; }
+  .photo-ladder li { transition: none; }
+  .photo-ladder li:hover { transform: none; }
 }
 
 /* Photo estimate / fullness: use band padding */
@@ -1770,6 +1811,7 @@ html.hero-play .hero-once-quote {
   background: var(--cream);
   color: var(--bark);
   cursor: pointer;
+  transition: transform 180ms var(--ease-ios);
 }
 .photo-ladder li.is-selected,
 .photo-ladder li[aria-checked="true"] {
@@ -1800,7 +1842,7 @@ html.hero-play .hero-once-quote {
 .ladder-bar {
   display: block;
   height: 4px;
-  width: calc((var(--ladder) / 1350) * 100%);
+  width: 100%;
   max-width: 100%;
   border-radius: 999px;
   background: var(--bark);
@@ -2429,8 +2471,33 @@ html.pe-play .photo-estimate.pe-run [data-pe-send].pe-press {
   font-weight: 500;
 }
 
-#data.measure p + p { margin-top: var(--space-16); }
+#helpers .section-head,
+#tax .section-head {
+  margin-bottom: 0;
+}
+#deposit .section-head { margin-bottom: 0; }
+#data .section-head { margin-bottom: var(--space-16); }
 #data .see-all { display: inline-flex; min-height: 44px; align-items: center; }
+#pay .pay-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#pay .pay-chips li {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-24);
+  border-radius: 999px;
+  border: 1px solid var(--tan);
+  background: var(--cream);
+  color: var(--bark);
+  font-weight: 500;
+  font-size: 17px;
+}
 
 .before-after.is-waiting,
 .before-after[hidden] { display: none !important; }

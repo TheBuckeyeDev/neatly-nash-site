@@ -555,7 +555,101 @@
     });
   }
 
+  function bindHeroOnce() {
+    var stage = document.querySelector("[data-hero-once]");
+    if (!stage) return;
+    var quote = stage.querySelector(".hero-once-quote");
+    var photo = stage.querySelector(".hero-once-photo");
+    var img = photo && photo.querySelector("img");
+    var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    var started = false;
+    var finished = false;
+    var settleTimer = 0;
+
+    function showQuote() {
+      if (finished) return;
+      finished = true;
+      if (settleTimer) clearTimeout(settleTimer);
+      stage.classList.add("is-quote");
+      stage.classList.remove("is-run");
+    }
+
+    function start() {
+      if (started || finished) return;
+      started = true;
+      if (reduce.matches) {
+        showQuote();
+        return;
+      }
+      stage.classList.add("is-run");
+      if (quote) {
+        quote.addEventListener("animationend", function (event) {
+          if (event.target !== quote) return;
+          showQuote();
+        });
+      }
+      settleTimer = setTimeout(showQuote, 1100);
+    }
+
+    function arm() {
+      if (document.hidden) {
+        document.addEventListener("visibilitychange", function onVis() {
+          if (document.hidden) return;
+          document.removeEventListener("visibilitychange", onVis);
+          start();
+        });
+        return;
+      }
+      start();
+    }
+
+    function afterPaint(fn) {
+      if (typeof requestAnimationFrame !== "function") {
+        fn();
+        return;
+      }
+      requestAnimationFrame(function () {
+        requestAnimationFrame(fn);
+      });
+    }
+
+    if (reduce.matches) {
+      showQuote();
+      return;
+    }
+    if (reduce.addEventListener) {
+      reduce.addEventListener("change", function (event) {
+        if (event.matches) showQuote();
+      });
+    }
+
+    var fallback = setTimeout(function () {
+      afterPaint(arm);
+    }, 800);
+
+    function fromImage() {
+      clearTimeout(fallback);
+      afterPaint(arm);
+    }
+
+    if (!img) {
+      fromImage();
+      return;
+    }
+    if (img.complete && img.naturalWidth) {
+      if (img.decode) img.decode().then(fromImage, fromImage);
+      else fromImage();
+      return;
+    }
+    img.addEventListener("load", function () {
+      if (img.decode) img.decode().then(fromImage, fromImage);
+      else fromImage();
+    }, { once: true });
+    img.addEventListener("error", fromImage, { once: true });
+  }
+
   ready(function () {
+    bindHeroOnce();
     bindReveal();
     bindMotion();
     bindPhotoEstimate();
