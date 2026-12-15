@@ -12,8 +12,8 @@ test("the product name is Neatly OS, and older names still stay off a client's p
   assert.equal(isProductName("Neatly Nash"), false);
   assert.equal(isProductName(""), false);
   assert.equal(isProductName(undefined), false);
-  assert.equal(VALUE_LINE, "Snap the room. Send the price.");
-  assert.deepEqual([...VALUE_HEADLINES], ["Snap the room.", "Send the price."]);
+  assert.equal(VALUE_LINE, "It reads the room. It runs the book.");
+  assert.deepEqual([...VALUE_HEADLINES], ["It reads the room.", "It runs the book."]);
   assert.equal(THEME_COLOR, "#F2C9A0");
   assert.equal(PAGE_COLOR, "#FBF7EE");
   assert.doesNotMatch(VALUE_LINE, /\u2014/);
@@ -170,8 +170,10 @@ test("the marketing page hands a username to the app and keeps each shot distinc
   const login = readFileSync(new URL("../../../neatlyos/login/index.html", import.meta.url), "utf8");
   const css = readFileSync(new URL("../../../neatlyos/css/marketing.css", import.meta.url), "utf8");
   const page = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
-  assert.match(home, /Snap the room\./);
-  assert.match(home, /Send the price\./);
+  assert.match(home, /It reads the room\./);
+  assert.match(home, /It runs the book\./);
+  assert.match(home, /class="hero-sheet"/);
+  assert.doesNotMatch(home, /You edit before it goes out/);
   assert.match(home, /Try it free/);
   assert.doesNotMatch(home, /collect the deposit/);
   assert.doesNotMatch(home, /Everything else/);

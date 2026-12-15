@@ -2,8 +2,8 @@
 export const PRODUCT_NAME = "Neatly OS";
 
 /** Same headline as neatlyos.com. The gate splits it onto two lines. */
-export const VALUE_LINE = "Snap the room. Send the price.";
-export const VALUE_HEADLINES = ["Snap the room.", "Send the price."] as const;
+export const VALUE_LINE = "It reads the room. It runs the book.";
+export const VALUE_HEADLINES = ["It reads the room.", "It runs the book."] as const;
 
 /** Status bar. Melon matches the strip at the top of the app. The page stays cream. */
 export const THEME_COLOR = "#F2C9A0";
