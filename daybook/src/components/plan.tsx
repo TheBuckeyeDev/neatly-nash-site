@@ -75,7 +75,7 @@ export function PlanPanel({
     doc.title = `Labels for ${job.clientName}`;
     const style = doc.createElement("style");
     style.textContent =
-      "body{font-family:Jost,system-ui,sans-serif;padding:24px;color:#2b2118}h2{font-size:16px;margin:24px 0 8px}p{display:inline-block;margin:4px;padding:8px 16px;border:1px solid #c68a50;border-radius:999px;font-size:16px}";
+      "body{font-family:Jost,system-ui,sans-serif;padding:24px;color:#63421F}h2{font-size:16px;margin:24px 0 8px}p{display:inline-block;margin:4px;padding:8px 16px;border:1px solid #C68A50;border-radius:999px;font-size:16px}";
     doc.head.appendChild(style);
     for (const row of labelList(plans)) {
       const heading = doc.createElement("h2");

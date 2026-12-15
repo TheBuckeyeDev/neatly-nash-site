@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { isProductName, PAGE_COLOR, PRODUCT_NAME, THEME_COLOR, VALUE_LINE } from "./product.ts";
+import { isProductName, PAGE_COLOR, PRODUCT_NAME, THEME_COLOR, VALUE_HEADLINES, VALUE_LINE } from "./product.ts";
 
 test("the product name is Neatly OS, and older names still stay off a client's page", () => {
   assert.equal(PRODUCT_NAME, "Neatly OS");
@@ -12,7 +12,8 @@ test("the product name is Neatly OS, and older names still stay off a client's p
   assert.equal(isProductName("Neatly Nash"), false);
   assert.equal(isProductName(""), false);
   assert.equal(isProductName(undefined), false);
-  assert.equal(VALUE_LINE, "The price for the work, said in the room.");
+  assert.equal(VALUE_LINE, "Snap the room. Send the price.");
+  assert.deepEqual([...VALUE_HEADLINES], ["Snap the room.", "Send the price."]);
   assert.equal(THEME_COLOR, "#F2C9A0");
   assert.equal(PAGE_COLOR, "#FBF7EE");
   assert.doesNotMatch(VALUE_LINE, /\u2014/);
@@ -36,17 +37,18 @@ test("the installed app and the phone page are named Neatly OS", () => {
   assert.equal(screen.includes("Sortlight"), false);
   assert.equal(layout.includes("Sortlight"), false);
   assert.equal(manifest.includes("Sortlight"), false);
+  assert.match(screen, /className="mark-word"/);
   assert.match(screen, /className="mark-neatly">neatly</);
   assert.match(screen, /className="mark-os">os</);
   assert.match(screen, /className="mark-line"/);
-  assert.match(screen, /M212 702Q512 730 812 702/);
+  assert.match(screen, /M212 702Q512 736 812 702/);
   const mark = screen.slice(screen.indexOf("function Mark("), screen.indexOf("function FirstRun("));
   const neatlyAt = mark.indexOf('className="mark-neatly"');
   const lineAt = mark.indexOf('className="mark-line"');
   const osAt = mark.indexOf('className="mark-os"');
   assert.ok(neatlyAt !== -1 && lineAt !== -1 && osAt !== -1);
-  assert.ok(neatlyAt < lineAt && lineAt < osAt, "sage os is painted over the tan curve, and neatly stays above both");
-  assert.equal(mark.includes("neatly os"), false);
+  assert.ok(neatlyAt < osAt && osAt < lineAt, "inline lockup: bark neatly, sage os, bark signature");
+  assert.match(mark, /mark-neatly">neatly<\/span> <span className="mark-os">os</);
   assert.equal(screen.includes("mark-rule"), false);
   assert.equal(screen.includes("mark-business"), false);
   assert.match(layout, /title: PRODUCT_NAME/);
@@ -66,28 +68,27 @@ test("the installed app and the phone page are named Neatly OS", () => {
   assert.match(plist, /<key>NSMicrophoneUsageDescription<\/key>\s*<string>[^<]*Neatly OS[^<]*<\/string>/);
 });
 
-test("the wordmark copies the site logo's type, weight, color, and line", () => {
-  const site = readFileSync(new URL("../../../static/css/style.css", import.meta.url), "utf8");
+test("the wordmark copies the marketing inline lockup's type, weight, color, and line", () => {
+  const site = readFileSync(new URL("../../../neatlyos/css/marketing.css", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  const siteLogo = site.match(/\.logo span \{([^}]+)\}/)?.[1] ?? "";
   const appWords = app.match(/\.mark-neatly,\s*\.mark-os \{([^}]+)\}/)?.[1] ?? "";
-  for (const declaration of ["font-weight: 200", "line-height: 1.15", "letter-spacing: .3em", "text-indent: .3em"]) {
-    const normalized = declaration.replace(": .", ": 0.");
-    assert.match(siteLogo, new RegExp(declaration.replace(".", "\\.")), `site logo ${declaration}`);
-    if (declaration !== "font-weight: 200") {
-      assert.match(appWords, new RegExp(normalized.replace(".", "\\.")), `app wordmark ${declaration}`);
-    }
+  for (const declaration of ["font-weight: 500", "line-height: 1", "letter-spacing: 0.12em", "text-indent: 0"]) {
+    assert.match(appWords, new RegExp(declaration.replaceAll(".", "\\.")), `app wordmark ${declaration}`);
   }
-  assert.match(appWords, /font-weight: 500/);
-  assert.match(siteLogo, /font-family: var\(--font-label\)/);
+  assert.match(site, /\.lockup-neatly,\s*\.lockup-os \{[\s\S]*?letter-spacing: 0\.12em/);
+  assert.match(app, /\.mark-word \{[\s\S]*?gap: 0\.28em/);
   assert.match(appWords, /font-family: var\(--font-logo\)/);
-  assert.match(site, /\.logo \{[^}]*gap: 2px/);
-  assert.match(app, /\.mark \{[^}]*gap: 2px/);
-  assert.match(site, /\.logo \.logo-neatly \{ color: var\(--bark\)/);
-  assert.match(site, /\.logo \.logo-nash \{ color: var\(--sage-deep\)/);
-  assert.match(app, /\.mark-neatly \{ color: var\(--bark\); grid-row: 1;/);
-  assert.match(app, /\.mark-os \{ color: #55665c; justify-self: center;[^}]*grid-row: 2/);
-  assert.match(app, /\.mark-line \{[^}]*grid-row: 2;[^}]*color: var\(--bark\)/);
+  assert.match(site, /\.lockup-neatly \{ color: var\(--bark\)/);
+  assert.match(site, /\.lockup-os \{[\s\S]*?color: var\(--sage-os\)/);
+  assert.match(app, /\.mark-neatly \{ color: var\(--bark\)/);
+  assert.match(app, /\.mark-os \{[\s\S]*?color: var\(--sage-os\)/);
+  assert.match(app, /\.mark-line \{[\s\S]*?color: var\(--bark\)/);
+  assert.match(app, /\.gate-headline \{[\s\S]*?font-size: 36px/);
+  assert.doesNotMatch(app, /\.gate-choices \.primary, \.gate-choices \.secondary \{ width: 100%/);
+  assert.match(app, /\.gate-screen \.primary[\s\S]*?background: var\(--bark\)/);
+  assert.match(app, /\.gate-screen \.secondary \{[\s\S]*?background: var\(--cream\)/);
+  assert.match(app, /\.gate-screen input \{[\s\S]*?background: var\(--cream\)/);
+  assert.match(app, /\.gate-screen input \{[\s\S]*?border: 1px solid var\(--tan\)/);
   assert.equal(app.includes(".mark-rule"), false);
   assert.equal(app.includes("width: 42%"), false);
   assert.match(app, /\.tabs \{[\s\S]*?padding: 8px 8px calc\(8px \+ env\(safe-area-inset-bottom\)\)/);
@@ -144,7 +145,7 @@ test("a desktop pin uses the home screen icon", () => {
   assert.deepEqual(size(appIcon), { w: 1024, h: 1024 });
   assert.equal(appIcon[25], 2, "app icon is opaque RGB");
 
-  assert.match(worker, /const CACHE = "neatly-os-static-v5"/);
+  assert.match(worker, /const CACHE = "neatly-os-static-v6"/);
   assert.equal(worker.includes("sortlight-static"), false);
   assert.equal(worker.includes("favicon.ico"), false);
   assert.match(worker, /pathname === "\/favicon-32\.png"/);
@@ -179,6 +180,7 @@ test("the marketing page hands a username to the app and keeps each shot distinc
   assert.match(page, /initialUsername/);
   assert.doesNotMatch(page, /password/);
   assert.match(home, /class="loop-figure loop-amount"/);
+  assert.match(home, /class="loop-figure loop-amount">\$1,350</);
   assert.match(home, /Mark deposit paid/);
   assert.match(css, /\.loop-figure \{[^}]*font-family:\s*"Jost"/);
   assert.match(css, /\.loop-figure\.loop-amount \{[^}]*font-weight:\s*600/);
