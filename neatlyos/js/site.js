@@ -329,6 +329,8 @@
     stuffed: { label: "Stuffed", price: 1350, hours: "About 18 hours, 2¼ of your days", supplies: "+ about $90 supplies", range: "$1,200 to $1,350" }
   };
 
+  /** Home fullness control: large price + hours only. No intro choreography. */
+
   function formatDollars(n) {
     return "$" + n.toLocaleString("en-US");
   }
@@ -340,8 +342,8 @@
     var mobile = window.matchMedia("(max-width: 859px)").matches;
 
     roots.forEach(function (section) {
-      var root = section.querySelector(".photo-estimate");
-      if (!root) return;
+      var root = section.querySelector(".photo-estimate") || section;
+      if (!root.querySelector(".photo-ladder")) return;
       var pair = root.querySelector("[data-pe-pair]");
       var photo = root.querySelector("[data-pe-photo]");
       var card = root.querySelector("[data-pe-card]");
