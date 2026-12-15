@@ -1714,6 +1714,7 @@ html.hero-play .loop-pause { display: none; }
   background: var(--cream);
   box-shadow: 0 -12px 28px rgba(99, 66, 31, 0.14);
   transform: translate3d(0, 110%, 0);
+  will-change: transform;
 }
 .hero-stage.is-run .hero-sheet {
   animation: hero-sheet-in 520ms var(--ease-ios) 980ms both;
@@ -1721,6 +1722,18 @@ html.hero-play .loop-pause { display: none; }
 .hero-stage.is-book .hero-sheet {
   transform: none;
   animation: none;
+  will-change: auto;
+}
+.hero-device .device-screen {
+  /* Keep the hero stage height even while the pantry image decodes. */
+  min-height: 0;
+}
+.hero-stage,
+.hero-read {
+  min-height: 0;
+}
+.hero-read-photo {
+  background: color-mix(in srgb, var(--melon) 35%, var(--cream));
 }
 .hero-sheet .loop-kicker { margin: 0 0 10px; }
 .hero-sheet .loop-name { margin: 0; }

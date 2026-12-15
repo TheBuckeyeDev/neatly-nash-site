@@ -25,7 +25,11 @@
   <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="../css/marketing.css">
-  <!-- From a photo stays static. Only the home hero phone animates. -->
+  <script>
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.documentElement.classList.add("pe-play");
+    }
+  </script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
