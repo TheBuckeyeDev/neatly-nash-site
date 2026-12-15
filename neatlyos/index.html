@@ -29,6 +29,11 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="preload" as="image" href="/img/pantry-hires.jpg" fetchpriority="high">
   <link rel="stylesheet" href="css/marketing.css">
+  <script>
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.documentElement.classList.add("hero-play");
+    }
+  </script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",

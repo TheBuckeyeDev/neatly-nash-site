@@ -560,8 +560,13 @@
               once.disconnect();
               startDesktop();
             });
-          }, { threshold: 0.5 });
-          once.observe(pair || root);
+          }, { threshold: 0.35 });
+          /* Prefer the visible flow/root — a hidden data-pe-pair never intersects. */
+          var observeEl = root;
+          if (pair && !pair.hasAttribute("hidden") && pair.getAttribute("aria-hidden") !== "true") {
+            observeEl = pair;
+          }
+          once.observe(observeEl);
         } else {
           var stages = [
             { el: photo, name: "pe-stage-photo", start: function () { holdHero(true); later(3600, function () { holdHero(false); }); } },
