@@ -37,10 +37,15 @@ function prop(body: string, name: string): string {
 
 test("sections sit 48px apart on cream, with a tan rule and the same type", () => {
   const root = rule(css, ":root");
-  assert.equal(prop(root, "--paper"), "#fbf7ee");
-  assert.equal(prop(root, "--ink"), "#3a2a18");
-  assert.equal(prop(root, "--tan"), "#c68a50");
-  assert.match(css, /(?:^|\n)body \{\s*background:\s*var\(--paper\);\s*color:\s*var\(--ink\);/);
+  assert.equal(prop(root, "--cream"), "#FBF7EE");
+  assert.equal(prop(root, "--bark"), "#63421F");
+  assert.equal(prop(root, "--melon"), "#F2C9A0");
+  assert.equal(prop(root, "--sage"), "#A9C0B4");
+  assert.equal(prop(root, "--tan"), "#C68A50");
+  assert.equal(prop(root, "--paper"), "var(--cream)");
+  assert.equal(prop(root, "--ink"), "var(--bark)");
+  assert.equal(prop(root, "--card"), "var(--cream)");
+  assert.match(css, /(?:^|\n)body \{\s*background:\s*var\(--cream\);\s*color:\s*var\(--bark\);/);
 
   const split = rule(css, ".band + .band");
   assert.equal(prop(split, "margin-top"), "24px");
@@ -73,8 +78,9 @@ function contrast(fore: string, back: string): number {
 
 test("muted client text on the cream page meets 4.5:1", () => {
   const root = rule(css, ":root");
-  const ratio = contrast(prop(root, "--muted"), prop(root, "--paper"));
-  assert.ok(ratio >= 4.5, `muted on paper is ${ratio.toFixed(2)}`);
+  assert.equal(prop(root, "--muted"), "var(--sage-os)");
+  const ratio = contrast(prop(root, "--sage-os"), prop(root, "--cream"));
+  assert.ok(ratio >= 4.5, `sage-os on cream is ${ratio.toFixed(2)}`);
   assert.match(rule(css, "button.client-row p"), /color:\s*var\(--muted\)/);
   assert.doesNotMatch(css, /#90877b/i);
 });
@@ -134,15 +140,15 @@ test("Home keeps New from photos, the money line, and Next apart", () => {
   assert.equal(home.includes("Waiting on them"), false);
 });
 
-test("dollar amounts use Jost, a step heavier; Today date chrome is Jost; other headlines stay Cormorant", () => {
+test("dollar amounts use Jost, a step heavier; screen headlines stay Cormorant", () => {
   for (const selector of [".figure", ".price", ".day-card .money", ".tune-up-price .money", ".book-total p:first-child", ".draft-range", ".quote-sum"]) {
     const body = rule(css, selector);
     assert.match(body, /font-family:\s*var\(--font-body\)/, selector);
     assert.match(body, /font-weight:\s*600/, selector);
   }
   assert.match(css, /\.book-row b \{ font-family: var\(--font-body\); font-weight: 600;/);
-  assert.match(rule(css, "h1, h2"), /font-family:\s*var\(--font-display\)/);
-  assert.match(rule(css, ".today h2"), /font-family:\s*var\(--font-body\)/);
+  assert.match(rule(css, "h1, h2, h3"), /font-family:\s*var\(--font-display\)/);
+  assert.match(rule(css, ".today h2"), /font-family:\s*var\(--font-display\)/);
   assert.match(rule(css, ".figure-extras"), /font-family:\s*var\(--font-body\)/);
   assert.match(rule(css, ".figure-extras"), /font-weight:\s*500/);
 
@@ -160,12 +166,14 @@ test("dollar amounts use Jost, a step heavier; Today date chrome is Jost; other 
 test("the wordmark and the phone tab bar padding stay as they are", () => {
   const words = rule(css, ".mark-os");
   assert.equal(prop(words, "font-weight"), "500");
-  assert.equal(prop(words, "letter-spacing"), "0.3em");
-  assert.equal(prop(words, "line-height"), "1.15");
+  assert.equal(prop(words, "letter-spacing"), "0.32em");
+  assert.equal(prop(words, "line-height"), "1");
   assert.equal(prop(rule(css, ".mark-line"), "color"), "var(--bark)");
   assert.equal(css.includes(".mark-rule"), false);
 
   const mobile = css.slice(css.indexOf("@media (max-width: 800px)"));
   const tabs = rule(mobile, ".tabs");
   assert.equal(prop(tabs, "padding"), "8px 8px calc(8px + env(safe-area-inset-bottom))");
+  assert.doesNotMatch(mobile, /\.top-home \.brand \.mark \{ display: none/);
+  assert.equal(prop(rule(mobile, ".top .mark"), "font-size"), "17px");
 });

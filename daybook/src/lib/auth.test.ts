@@ -77,7 +77,7 @@ test("the public demo login is hashed, and the sign-in screen offers it beside L
   assert.match(forgot, /PasswordField/);
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   const gateFields = css.slice(css.indexOf(".gate-screen input {"), css.indexOf(".gate-note"));
-  assert.match(gateFields, /background:\s*var\(--paper\)/);
+  assert.match(gateFields, /background:\s*var\(--cream\)/);
   assert.doesNotMatch(gateFields, /#fff/);
   assert.match(css, /\.password-toggle/);
 });

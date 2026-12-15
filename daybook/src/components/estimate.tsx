@@ -264,7 +264,7 @@ async function drawEstimate(estimate: ClientEstimate, photos: string[], payNote:
 
   write(estimate.business, `500 76px ${kit.display}`, kit.ink, 76, 1.1);
   y += 8;
-  write(estimate.madeFor.toUpperCase(), `400 28px ${kit.body}`, "#7b654d", 28);
+  write(estimate.madeFor.toUpperCase(), `400 28px ${kit.body}`, kit.ink, 28);
 
   const shots = photos.slice(0, 4);
   if (shots.length > 0) {
@@ -297,7 +297,7 @@ async function drawEstimate(estimate: ClientEstimate, photos: string[], payNote:
   rule();
   write(estimate.total, `600 132px ${kit.body}`, kit.ink, 132, 1.05);
   y += 6;
-  write(estimate.breakdown.join(" · "), `400 28px ${kit.body}`, "#7b654d", 28);
+  write(estimate.breakdown.join(" · "), `400 28px ${kit.body}`, kit.ink, 28);
   if (estimate.addOn) {
     rule();
     write(estimate.addOn.line, `400 34px ${kit.body}`, kit.ink, 34);
