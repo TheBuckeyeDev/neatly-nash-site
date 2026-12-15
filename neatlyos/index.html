@@ -60,12 +60,14 @@
       <nav class="nav" id="site-nav" aria-label="Primary">
         <a href="/features/">Features</a>
         <a href="/pricing/">Pricing</a>
+        <a href="/for-organizers/">For organizers</a>
+        <a href="/for-cleaners/">For cleaners</a>
         <a href="/faq/">FAQ</a>
         <a class="nav-login" href="/login/">Log in</a>
       </nav>
       <div class="header-actions">
         <a class="login-link" href="login/">Log in</a>
-        <a class="button header-cta" href="https://app.neatlyos.com" rel="noopener">Try it free</a>
+        <a class="button header-cta" href="https://app.neatlyos.com/?start=create" rel="noopener">Try it free</a>
       </div>
     </div>
   </header>
@@ -77,7 +79,7 @@
             <h1><span class="h1-line">Snap the room.</span><span class="h1-line">Send the price.</span></h1>
             <p class="lede">Set your day rate, price the job from a photo, and hold the date with a deposit.</p>
             <div class="hero-cta-stack">
-              <a class="button hero-cta" href="https://app.neatlyos.com" rel="noopener">Try it free</a>
+              <a class="button hero-cta" href="https://app.neatlyos.com/?start=create" rel="noopener">Try it free</a>
               <p class="hero-free">Free while we're building it. No card.</p>
             </div>
           </div>
@@ -158,7 +160,8 @@
           <div data-pe-card></div>
         </div>
         <p class="photo-try">
-          <a class="button" href="https://app.neatlyos.com" rel="noopener">Try it free</a>
+          <a class="button" href="https://app.neatlyos.com/?start=create" rel="noopener">Try it free</a>
+          <a class="see-all" href="/features/#quote">See the draft</a>
         </p>
       </div>
     </section>
@@ -182,28 +185,55 @@
     </section>
 
     <section class="band band-cream" id="deposit" data-reveal>
-      <div class="wrap split">
+      <div class="wrap">
         <header class="section-head">
           <h2>Hold the date with a deposit</h2>
           <p class="how-lead">The quote names the amount that holds the day. You send a pay link. You mark it paid when the money is in.</p>
         </header>
-        <figure class="device" aria-label="Deposit. Maya Ellis. Half holds the day. Mark deposit paid. Good for 14 days.">
-          <div class="device-frame">
-            <div class="device-screen">
-              <div class="device-island" aria-hidden="true"><span></span></div>
-              <div class="static-scene">
-                <p class="loop-kicker">Deposit</p>
-                <p class="loop-name">Maya Ellis</p>
-                <p class="loop-detail">The Reset · Franklin</p>
-                <p class="loop-figure loop-amount">$300</p>
-                <p class="loop-say">Half holds the day for Maya Ellis.</p>
-                <span class="loop-primary">Mark deposit paid</span>
-                <p class="loop-note">Good for 14 days.</p>
+        <div class="does-phones" id="does-phones" data-phone-swipe>
+          <figure class="device device-static" aria-label="Deposit. Maya Ellis. Half holds the day. Mark deposit paid. Good for 14 days.">
+            <div class="device-frame">
+              <div class="device-screen">
+                <div class="device-island" aria-hidden="true"><span></span></div>
+                <div class="static-scene">
+                  <p class="loop-kicker">Deposit</p>
+                  <p class="loop-name">Maya Ellis</p>
+                  <p class="loop-detail">The Reset · Franklin</p>
+                  <p class="loop-figure loop-amount">$300</p>
+                  <p class="loop-say">Half holds the day for Maya Ellis.</p>
+                  <span class="loop-primary">Mark deposit paid</span>
+                  <p class="loop-note">Good for 14 days.</p>
+                </div>
+                <div class="device-home" aria-hidden="true"></div>
               </div>
-              <div class="device-home" aria-hidden="true"></div>
             </div>
-          </div>
-        </figure>
+            <figcaption class="phone-callout">Half holds the day for Maya Ellis.</figcaption>
+          </figure>
+          <figure class="device device-static" aria-label="Booked. Maya Ellis. Dec 13. $600, deposit $300 in.">
+            <div class="device-frame">
+              <div class="device-screen">
+                <div class="device-island" aria-hidden="true"><span></span></div>
+                <div class="static-scene">
+                  <p class="loop-kicker">Booked</p>
+                  <p class="loop-name">Maya Ellis</p>
+                  <p class="loop-detail">The Reset · Franklin</p>
+                  <p class="loop-figure">Dec 13</p>
+                  <p class="loop-money">$600<small>deposit $300 in</small></p>
+                  <p class="loop-status">Booked</p>
+                  <span class="loop-primary">Put it on the calendar</span>
+                  <p class="loop-note">$1,800 booked · $3,750 waiting.</p>
+                </div>
+                <div class="device-home" aria-hidden="true"></div>
+              </div>
+            </div>
+            <figcaption class="phone-callout">$1,800 booked · $3,750 waiting.</figcaption>
+          </figure>
+        </div>
+        <p class="does-phones-pager" data-phone-swipe-pager data-for="does-phones">1 of 2</p>
+        <ul class="does-phones-dots" data-phone-swipe-dots aria-label="Deposit and Booked phones">
+          <li><button type="button" aria-label="Show Deposit" aria-current="true"></button></li>
+          <li><button type="button" aria-label="Show Booked" aria-current="false"></button></li>
+        </ul>
       </div>
     </section>
 
@@ -277,7 +307,7 @@
     <section class="band band-bark" id="close" data-reveal>
       <div class="wrap">
         <h2>Price the next job.</h2>
-        <a class="button" href="https://app.neatlyos.com" rel="noopener">Try it free</a>
+        <a class="button" href="https://app.neatlyos.com/?start=create" rel="noopener">Try it free</a>
       </div>
     </section>
   </main>
