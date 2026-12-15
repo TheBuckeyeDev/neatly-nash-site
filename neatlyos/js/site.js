@@ -565,6 +565,8 @@
     var started = false;
     var finished = false;
     var settleTimer = 0;
+    var imageReady = !img;
+    var inView = false;
 
     function showQuote() {
       if (finished) return;
@@ -572,35 +574,6 @@
       if (settleTimer) clearTimeout(settleTimer);
       stage.classList.add("is-quote");
       stage.classList.remove("is-run");
-    }
-
-    function start() {
-      if (started || finished) return;
-      started = true;
-      if (reduce.matches) {
-        showQuote();
-        return;
-      }
-      stage.classList.add("is-run");
-      if (quote) {
-        quote.addEventListener("animationend", function (event) {
-          if (event.target !== quote) return;
-          showQuote();
-        });
-      }
-      settleTimer = setTimeout(showQuote, 1100);
-    }
-
-    function arm() {
-      if (document.hidden) {
-        document.addEventListener("visibilitychange", function onVis() {
-          if (document.hidden) return;
-          document.removeEventListener("visibilitychange", onVis);
-          start();
-        });
-        return;
-      }
-      start();
     }
 
     function afterPaint(fn) {
@@ -613,6 +586,29 @@
       });
     }
 
+    function start() {
+      if (started || finished) return;
+      if (reduce.matches) {
+        started = true;
+        showQuote();
+        return;
+      }
+      if (document.hidden || !imageReady || !inView) return;
+      started = true;
+      stage.classList.add("is-run");
+      if (quote) {
+        quote.addEventListener("animationend", function (event) {
+          if (event.target !== quote) return;
+          showQuote();
+        });
+      }
+      settleTimer = setTimeout(showQuote, 1100);
+    }
+
+    function tryStart() {
+      afterPaint(start);
+    }
+
     if (reduce.matches) {
       showQuote();
       return;
@@ -623,13 +619,39 @@
       });
     }
 
-    var fallback = setTimeout(function () {
-      afterPaint(arm);
-    }, 800);
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) start();
+    });
+
+    function markImageReady() {
+      imageReady = true;
+      tryStart();
+    }
+
+    function markInView() {
+      inView = true;
+      tryStart();
+    }
+
+    if ("IntersectionObserver" in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          io.disconnect();
+          markInView();
+        });
+      }, { threshold: 0.35, rootMargin: "0px 0px -8% 0px" });
+      io.observe(stage);
+    } else {
+      markInView();
+    }
 
     function fromImage() {
-      clearTimeout(fallback);
-      afterPaint(arm);
+      if (img && img.naturalWidth && img.decode) {
+        img.decode().then(markImageReady, markImageReady);
+        return;
+      }
+      markImageReady();
     }
 
     if (!img) {
@@ -637,15 +659,14 @@
       return;
     }
     if (img.complete && img.naturalWidth) {
-      if (img.decode) img.decode().then(fromImage, fromImage);
-      else fromImage();
+      fromImage();
       return;
     }
-    img.addEventListener("load", function () {
-      if (img.decode) img.decode().then(fromImage, fromImage);
-      else fromImage();
-    }, { once: true });
-    img.addEventListener("error", fromImage, { once: true });
+    img.addEventListener("load", fromImage, { once: true });
+    img.addEventListener("error", showQuote, { once: true });
+    setTimeout(function () {
+      if (!started && !finished && !imageReady) markImageReady();
+    }, 8000);
   }
 
   ready(function () {
