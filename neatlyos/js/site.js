@@ -127,11 +127,15 @@
       form.addEventListener("submit", function (event) {
         event.preventDefault();
         var address = (form.querySelector("input[type=email]") || {}).value || "";
-        postForm(form, {
-          "form-name": "notify",
+        var listInput = form.querySelector("input[name=list]");
+        var formNameInput = form.querySelector("input[name=form-name]");
+        var fields = {
+          "form-name": (formNameInput && formNameInput.value) || form.getAttribute("name") || "notify",
           email: address,
           page: location.pathname || "/"
-        }, "/api/notify");
+        };
+        if (listInput && listInput.value) fields.list = listInput.value;
+        postForm(form, fields, "/api/notify");
       });
     });
   }

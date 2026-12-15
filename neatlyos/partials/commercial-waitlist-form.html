@@ -1,0 +1,21 @@
+<!-- Reusable commercial waitlist form. Paste into pages; keep form-name and list fields. -->
+<form
+  class="stack notify-form commercial-waitlist-form"
+  name="notify-commercial"
+  method="POST"
+  action="/api/notify"
+  data-netlify="true"
+  netlify-honeypot="bot-field"
+  data-notify-form
+  data-success="You're on the commercial waitlist. We'll only email you about commercial cleaning support."
+>
+  <input type="hidden" name="form-name" value="notify-commercial">
+  <input type="hidden" name="list" value="commercial">
+  <p class="hp"><label>Leave this empty<input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+  <label>Email
+    <input type="email" name="email" autocomplete="email" required>
+  </label>
+  <button class="button" type="submit">Join the commercial waitlist</button>
+  <p class="form-consent">We'll only email you about commercial cleaning support. See <a href="/privacy/">Privacy</a>.</p>
+  <p class="form-note" data-form-status role="status"></p>
+</form>
