@@ -53,6 +53,8 @@ test("the public demo login is hashed, and the sign-in screen offers it beside L
   assert.match(signIn, /Log in/);
   assert.match(signIn, /Create account/);
   assert.match(signIn, /ValueHeadline/);
+  assert.match(signIn, /<GateShell/);
+  assert.match(signIn, /hero/);
   assert.match(screen, /VALUE_HEADLINES/);
   assert.match(signIn, /<SiteLink \/>/);
   assert.match(signIn, /initialUsername/);

@@ -2,12 +2,17 @@
 # The netlify.toml at the repo root builds the Neatly Nash marketing site.
 
 [build]
-  command = "npm run build"
+  command = "npx next build && node scripts/migrate.mjs"
   publish = ".next"
 
 # Preview: skip migrate so chrome CSS can land when DATABASE_URL is missing or dummy.
+# Production still migrates; migrate.mjs exits 0 if the database host does not resolve,
+# so a palette/CSS change can ship the way #138's preview did.
 [context.deploy-preview]
   command = "npx next build"
+
+[context.production]
+  command = "npx next build && node scripts/migrate.mjs"
 
 [build.environment]
   NODE_VERSION = "22"

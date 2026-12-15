@@ -1131,29 +1131,83 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
   .run-qty { min-width: 0; text-align: left; }
 }
 
-body:has(.app.gate)::before { background: var(--melon); }
-.app.gate { padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
-@media (min-width: 801px) {
-  .app.gate { display: flex; flex-direction: column; align-items: center; }
-  .gate-screen { width: min(24rem, 100%); }
+/* Gate uses a cream header and a melon hero, like neatlyos.com. No thin strip. */
+body:has(.app.gate)::before { display: none; }
+.app.gate {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0 0 calc(48px + env(safe-area-inset-bottom));
 }
-.gate-screen { max-width: 24rem; }
-.gate-screen .mark.large { margin: 8px 0 24px; }
+.gate-home,
+.gate-screen {
+  width: 100%;
+  max-width: none;
+  background: var(--cream);
+}
+.gate-wrap {
+  width: min(71.25rem, calc(100% - 2rem));
+  margin-inline: auto;
+}
+.gate-hero .gate-wrap,
+.gate-body .gate-wrap,
+.gate-foot .gate-wrap {
+  width: min(32rem, calc(100% - 2rem));
+  margin-left: max(1rem, calc((100% - 71.25rem) / 2));
+  margin-right: auto;
+}
+.gate-bar {
+  background: var(--cream);
+  color: var(--bark);
+  padding-top: env(safe-area-inset-top);
+}
+.gate-bar .gate-wrap {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding-block: 8px;
+}
+.gate-bar .mark { font-size: 22px; }
+.gate-hero {
+  background: var(--melon);
+  color: var(--bark);
+  padding: 24px 0 32px;
+}
+.gate-body {
+  background: var(--cream);
+  color: var(--bark);
+  padding: 8px 0 24px;
+}
+.gate-foot {
+  background: var(--cream);
+  color: var(--bark);
+  padding: 8px 0 0;
+}
+.app.gate > .gate-screen:not(:has(.gate-bar)) {
+  width: min(32rem, calc(100% - 2rem));
+  margin-inline: auto;
+  padding-top: 24px;
+}
 @media (max-width: 800px) {
   .top .mark { font-size: 17px; }
-  .top .mark-os { margin-top: 2px; }
+  .gate-bar .mark { font-size: 17px; }
   .top .mark-line { height: 8px; margin-top: 2px; }
-  .gate-screen .mark.large {
-    margin-inline: 0;
-    font-size: 22px;
+  .gate-bar .mark-line { height: 8px; margin-top: 2px; }
+  .gate-bar .gate-wrap {
+    height: 64px;
+    min-height: 64px;
+    max-height: 64px;
+    padding-block: 0;
   }
   .top-home .brand { min-width: 44px; min-height: 44px; }
 }
-.gate-screen h2 {
+.gate-screen h2,
+.gate-home h2 {
   margin: 0;
   letter-spacing: -0.01em;
 }
-.gate-screen .say {
+.gate-screen .say,
+.gate-home .say {
   margin: 8px 0 0;
   max-width: 22rem;
   font-weight: 400;
@@ -1162,7 +1216,7 @@ body:has(.app.gate)::before { background: var(--melon); }
   color: var(--muted);
 }
 .gate-headline {
-  margin: 0 0 24px;
+  margin: 0;
   max-width: 18rem;
   font-family: var(--font-display);
   font-style: normal;
@@ -1173,30 +1227,44 @@ body:has(.app.gate)::before { background: var(--melon); }
   color: var(--bark);
 }
 .gate-headline .h1-line { display: block; }
+.gate-home .primary,
 .gate-screen .primary,
+.gate-home a.primary,
 .gate-screen a.primary {
   width: auto;
   min-height: 48px;
   padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
   background: var(--bark);
   color: var(--cream);
+  font-family: var(--font-body);
+  font-weight: 500;
   font-size: 17px;
   line-height: 1;
 }
+.gate-home .primary:hover,
+.gate-home .primary:active,
 .gate-screen .primary:hover,
 .gate-screen .primary:active,
+.gate-home a.primary:hover,
+.gate-home a.primary:active,
 .gate-screen a.primary:hover,
 .gate-screen a.primary:active {
   background: color-mix(in srgb, var(--bark) 88%, #000);
   color: var(--cream);
 }
+.gate-home .secondary,
 .gate-screen .secondary {
   width: auto;
   min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--bark);
-  background: var(--cream);
+  border-radius: 999px;
+  background: transparent;
   color: var(--bark);
+  font-family: var(--font-body);
+  font-weight: 500;
   font-size: 15px;
   letter-spacing: 0.04em;
   line-height: 1;
@@ -1220,9 +1288,6 @@ body:has(.app.gate)::before { background: var(--melon); }
   caret-color: var(--ink);
   box-shadow: 0 0 0 1000px var(--cream) inset;
 }
-.gate-screen {
-  background: var(--cream);
-}
 .gate-note {
   margin: 20px 0 0;
   max-width: 22rem;
@@ -1238,12 +1303,23 @@ body:has(.app.gate)::before { background: var(--melon); }
   color: var(--bark);
   font-weight: 500;
 }
-.opening-retry { margin-top: 24px; width: 100%; justify-content: center; }
+.gate-foot .gate-site { margin-top: 0; }
+.opening-retry { margin-top: 24px; }
 .opening-retry[hidden],
-.gate-screen [hidden] { display: none; }
-.gate-screen .text-btn { font-size: 0.95rem; }
-.gate-signin { color: var(--bark); font-weight: 400; }
+.gate-screen [hidden],
+.gate-home [hidden] { display: none; }
+.gate-screen .text-btn,
+.gate-home .text-btn { font-size: 0.95rem; }
+.gate-signin {
+  color: var(--bark);
+  font-weight: 500;
+  text-decoration-color: var(--tan);
+}
+.gate-hero .secondary:active {
+  background: transparent;
+}
 .legal-links { display: flex; gap: 16px; margin-top: 28px; }
+.gate-foot .legal-links { margin-top: 0; }
 .legal-links a {
   display: inline-flex;
   align-items: center;
