@@ -55,11 +55,29 @@
     });
   }
 
+  function withStartCreate(url) {
+    try {
+      var parsed = new URL(url, window.location.origin);
+      if (!parsed.searchParams.get("start")) parsed.searchParams.set("start", "create");
+      return parsed.toString();
+    } catch (err) {
+      return url;
+    }
+  }
+
   function fillAppLinks() {
     var live = (cfg.currentAppUrl || "").trim();
-    if (!live) return;
-    document.querySelectorAll("[data-app-link]").forEach(function (node) {
-      node.href = live;
+    if (live) {
+      var startUrl = withStartCreate(live);
+      document.querySelectorAll("[data-app-link]").forEach(function (node) {
+        node.href = startUrl;
+      });
+    }
+    document.querySelectorAll("a.header-cta, a.hero-cta, a.button").forEach(function (node) {
+      if ((node.textContent || "").trim() !== "Try it free") return;
+      var href = node.getAttribute("href") || "";
+      if (!/app\.neatlyos\.com/i.test(href)) return;
+      node.href = withStartCreate(href);
     });
   }
 
@@ -98,16 +116,46 @@
         nav.classList.toggle("is-open", open);
       }
 
-      btn.addEventListener("click", function () {
-        setOpen(btn.getAttribute("aria-expanded") !== "true");
+      function isOpen() {
+        return btn.getAttribute("aria-expanded") === "true";
+      }
+
+      btn.addEventListener("click", function (event) {
+        event.stopPropagation();
+        setOpen(!isOpen());
+      });
+
+      nav.addEventListener("click", function (event) {
+        if (event.target.closest("a")) setOpen(false);
+      });
+
+      document.addEventListener("click", function (event) {
+        if (!isOpen()) return;
+        if (nav.contains(event.target) || btn.contains(event.target)) return;
+        setOpen(false);
       });
 
       document.addEventListener("keydown", function (event) {
         if (event.key !== "Escape") return;
-        if (btn.getAttribute("aria-expanded") !== "true") return;
+        if (!isOpen()) return;
         setOpen(false);
         btn.focus();
       });
+
+      function onFocusLeave(event) {
+        if (!isOpen()) return;
+        var next = event.relatedTarget;
+        if (next && (nav.contains(next) || btn.contains(next))) return;
+        setTimeout(function () {
+          if (!isOpen()) return;
+          var active = document.activeElement;
+          if (active && (nav.contains(active) || btn.contains(active))) return;
+          setOpen(false);
+        }, 0);
+      }
+
+      btn.addEventListener("focusout", onFocusLeave);
+      nav.addEventListener("focusout", onFocusLeave);
     });
   }
 
@@ -329,8 +377,6 @@
     stuffed: { label: "Stuffed", price: 1350, hours: "About 18 hours, 2¼ of your days", supplies: "+ about $90 supplies", range: "$1,200 to $1,350" }
   };
 
-  /** Home fullness control: large price + hours only. No intro choreography. */
-
   function formatDollars(n) {
     return "$" + n.toLocaleString("en-US");
   }
@@ -342,8 +388,8 @@
     var mobile = window.matchMedia("(max-width: 859px)").matches;
 
     roots.forEach(function (section) {
-      var root = section.querySelector(".photo-estimate") || section;
-      if (!root.querySelector(".photo-ladder")) return;
+      var root = section.querySelector(".photo-estimate");
+      if (!root) return;
       var pair = root.querySelector("[data-pe-pair]");
       var photo = root.querySelector("[data-pe-photo]");
       var card = root.querySelector("[data-pe-card]");
@@ -472,13 +518,12 @@
         later(3800, finishIntro);
       }
 
-      function startStage(name, duration, onStart) {
+      function startStage(name, onStart) {
         if (cancelled || finished) return;
+        // Keep stage classes until pe-done so revealed pieces stay visible
+        // after their intro animation ends (mobile bug fix).
         root.classList.add(name);
         if (onStart) onStart();
-        later(duration, function () {
-          root.classList.remove(name);
-        });
       }
 
       function arm() {
@@ -493,6 +538,17 @@
           bindLadder();
           return;
         }
+
+        // If the section is scrolled past before the intro finishes, lock the final state.
+        var pastIo = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (finished || cancelled) return;
+            if (entry.isIntersecting) return;
+            if (entry.boundingClientRect.bottom < 0) finishIntro();
+          });
+        }, { threshold: 0 });
+        pastIo.observe(section);
+
         if (!mobile) {
           var once = new IntersectionObserver(function (entries) {
             entries.forEach(function (entry) {
@@ -504,19 +560,37 @@
           once.observe(pair || root);
         } else {
           var stages = [
-            { el: photo, name: "pe-stage-photo", ms: 950, start: function () { holdHero(true); later(3600, function () { holdHero(false); }); } },
-            { el: card, name: "pe-stage-card", ms: 1500, start: function () { later(420, function () { if (!cancelled) tweenPrice(0, 1350, 800); }); } },
-            { el: ladder, name: "pe-stage-ladder", ms: 1900, start: function () { later(1500, function () { if (send) send.classList.add("pe-press"); }); later(1900, finishIntro); } }
+            { el: photo, name: "pe-stage-photo", start: function () { holdHero(true); later(3600, function () { holdHero(false); }); } },
+            {
+              el: card,
+              name: "pe-stage-card",
+              start: function () {
+                // Jumping straight to the card must still reveal the photo.
+                if (!root.classList.contains("pe-stage-photo")) startStage("pe-stage-photo");
+                later(420, function () { if (!cancelled) tweenPrice(0, 1350, 800); });
+              }
+            },
+            {
+              el: ladder,
+              name: "pe-stage-ladder",
+              start: function () {
+                if (!root.classList.contains("pe-stage-photo")) startStage("pe-stage-photo");
+                if (!root.classList.contains("pe-stage-card")) startStage("pe-stage-card");
+                later(1500, function () { if (send) send.classList.add("pe-press"); });
+                later(1900, finishIntro);
+              }
+            }
           ];
           stages.forEach(function (stage) {
             if (!stage.el) return;
             var io = new IntersectionObserver(function (entries) {
               entries.forEach(function (entry) {
                 if (!entry.isIntersecting || cancelled || finished) return;
+                if (root.classList.contains(stage.name)) return;
                 io.disconnect();
-                startStage(stage.name, stage.ms, stage.start);
+                startStage(stage.name, stage.start);
               });
-            }, { threshold: 0.5 });
+            }, { threshold: 0.35 });
             io.observe(stage.el);
           });
         }
@@ -647,6 +721,51 @@
     img.addEventListener("error", fromImage, { once: true });
   }
 
+  function bindPhoneSwipe() {
+    document.querySelectorAll("[data-phone-swipe]").forEach(function (scroller) {
+      var phones = Array.prototype.slice.call(scroller.querySelectorAll(".device"));
+      if (phones.length < 2) return;
+      var pager = document.querySelector("[data-phone-swipe-pager][data-for='" + (scroller.id || "does-phones") + "']")
+        || scroller.parentElement.querySelector("[data-phone-swipe-pager]");
+      var dots = scroller.parentElement.querySelector("[data-phone-swipe-dots]");
+      var dotBtns = dots ? Array.prototype.slice.call(dots.querySelectorAll("button")) : [];
+
+      function indexOf() {
+        var left = scroller.scrollLeft;
+        var best = 0;
+        var bestDist = Infinity;
+        phones.forEach(function (phone, i) {
+          var dist = Math.abs(phone.offsetLeft - left);
+          if (dist < bestDist) {
+            bestDist = dist;
+            best = i;
+          }
+        });
+        return best;
+      }
+
+      function sync() {
+        var i = indexOf();
+        if (pager) pager.textContent = (i + 1) + " of " + phones.length;
+        dotBtns.forEach(function (btn, di) {
+          btn.setAttribute("aria-current", di === i ? "true" : "false");
+        });
+      }
+
+      scroller.addEventListener("scroll", function () {
+        window.requestAnimationFrame(sync);
+      }, { passive: true });
+
+      dotBtns.forEach(function (btn, di) {
+        btn.addEventListener("click", function () {
+          phones[di].scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
+        });
+      });
+
+      sync();
+    });
+  }
+
   ready(function () {
     bindHeroOnce();
     bindReveal();
@@ -660,5 +779,6 @@
     bindNav();
     bindNotify();
     bindDelete();
+    bindPhoneSwipe();
   });
 })();
