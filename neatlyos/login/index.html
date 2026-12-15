@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Log in. Neatly OS</title>
+  <title>Log in: Neatly OS</title>
   <meta name="description" content="Open Neatly OS. Sign-in is a username and password kept on the device.">
   <link rel="canonical" href="https://neatlyos.com/login/">
   <meta name="robots" content="noindex">
@@ -31,12 +31,14 @@
       <nav class="nav" id="site-nav" aria-label="Primary">
         <a href="/features/">Features</a>
         <a href="/pricing/">Pricing</a>
+        <a href="/for-organizers/">For organizers</a>
+        <a href="/for-cleaners/">For cleaners</a>
         <a href="/faq/">FAQ</a>
         <a class="nav-login" href="/login/" aria-current="page">Log in</a>
       </nav>
       <div class="header-actions">
         <a class="login-link" href="/login/" aria-current="page">Log in</a>
-        <a class="button header-cta" href="https://app.neatlyos.com" rel="noopener">Try it free</a>
+        <a class="button header-cta" href="https://app.neatlyos.com/?start=create" rel="noopener">Try it free</a>
       </div>
     </div>
   </header>
@@ -63,23 +65,13 @@
               <span class="tag">Coming soon</span>
             </div>
           </div>
-          <button type="button" class="notify-open" data-notify-open aria-expanded="false" aria-controls="notify-form-login">Notify me</button>
-          <form class="stack notify-form" id="notify-form-login" name="notify" method="POST" action="/api/notify" data-netlify="true" netlify-honeypot="bot-field" data-notify-form data-success="We'll email you when it's on the App Store.">
-            <input type="hidden" name="form-name" value="notify">
-            <p class="hp"><label>Leave this empty<input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
-            <label>Email
-              <input type="email" name="email" autocomplete="email" required>
-            </label>
-            <button class="button" type="submit">Notify me</button>
-            <p class="form-note" data-form-status role="status"></p>
-          </form>
         </div>
       </div>
     </section>
     <section class="band band-bark" id="close">
       <div class="wrap">
         <h2>Price the next job.</h2>
-        <a class="button" href="https://app.neatlyos.com" rel="noopener">Try it free</a>
+        <a class="button" href="https://app.neatlyos.com/?start=create" rel="noopener">Try it free</a>
       </div>
     </section>
   </main>
