@@ -119,7 +119,7 @@ function firstName(name: string): string {
 
 /** The Next card in a sentence. Today says the same words. */
 export function lineFor(action: DayAction, name: string, lead: boolean, label: string): string {
-  if (action === "calendar") return `Put ${name} on the calendar.`;
+  if (action === "calendar") return `Put ${name} on Google Calendar.`;
   if (action === "call") return label === "Add a phone" ? `Add a phone for ${name}.` : `Call ${name}.`;
   if (action === "price") return lead ? `Start ${name}'s estimate.` : `Price a room for ${name}.`;
   if (action === "send") return `Send ${name} the estimate.`;
@@ -133,7 +133,7 @@ export function lineFor(action: DayAction, name: string, lead: boolean, label: s
 }
 
 function whyFor(action: DayAction, name: string, when: string): string {
-  if (action === "calendar") return `${name} is booked for ${when}. The visit is not on the calendar yet.`;
+  if (action === "calendar") return `${name} is booked for ${when} on your in-app calendar. It is not on Google Calendar yet.`;
   if (action === "call") return `${name} has not been called.`;
   if (action === "send") return `${name} has a price that hasn't gone out.`;
   if (action === "nudge") return `${name} hasn't answered the estimate.`;
@@ -195,9 +195,9 @@ export function commandCenter(
     : null;
   if (next && next.action === "calendar" && nextJob?.helperName && nextJob.scheduledOn) {
     const helper = nextJob.helperName.split(/\s+/)[0] || nextJob.helperName;
-    next.line = `${nextJob.clientName} is booked for ${spokenDate(nextJob.scheduledOn)} with ${helper}. Add it to the calendar so ${helper} sees it.`;
-    next.why = "The visit is not on the calendar yet.";
-    next.label = "Add to calendar";
+    next.line = `${nextJob.clientName} is booked for ${spokenDate(nextJob.scheduledOn)} with ${helper}. Add it to Google Calendar so ${helper} sees it.`;
+    next.why = "It is on your in-app calendar. It is not on Google Calendar yet.";
+    next.label = "Add to Google Calendar";
   }
 
   const drafts: HomeDraft[] = requests

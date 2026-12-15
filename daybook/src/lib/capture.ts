@@ -163,8 +163,7 @@ export function draftRange(
 /**
  * A low-to-high band for each space, from the same pricing as the estimate.
  * The low end is this fullness, the high end is one step fuller, because a room hides things.
- * A single price is shown alone. When the band is real, most likely is the estimate,
- * or the midpoint when that estimate would land on the top of the range.
+ * Labor lines add up to the quote total. Supplies stay on the total only (shared bins are not split).
  */
 export function spaceRanges(
   visit: { service: string; spaceIds: readonly string[]; rooms: number; condition: string; donate?: boolean; colorOrder?: boolean; organizers?: number },
@@ -184,6 +183,7 @@ export function spaceRanges(
       });
   const [lowCondition, highCondition] = rangeSteps(seen);
   const lines: string[] = [];
+  let laborSum = 0;
   for (const slice of slices) {
     const priceAt = (condition: ConditionId) => {
       const input: QuoteInput = {
@@ -191,7 +191,7 @@ export function spaceRanges(
         spaceIds: slice.spaceIds,
         rooms: slice.rooms,
         condition,
-        materials: suggestMaterials({ service, spaceIds: slice.spaceIds, rooms: slice.rooms }, settings),
+        materials: [],
         ownedCreditCents: 0,
         town: "",
         ...(visit.donate ? { donate: true } : {}),
@@ -206,17 +206,45 @@ export function spaceRanges(
     if (!low.ok || !high.ok || !likely.ok) continue;
     const bottom = Math.min(low.quote.laborCents, high.quote.laborCents);
     const top = Math.max(low.quote.laborCents, high.quote.laborCents);
-    const supplies = likely.quote.materialsCents > 0 ? `, plus about ${formatMoney(likely.quote.materialsCents)} supplies` : "";
-    if (bottom === top) {
-      lines.push(`${capitalRange(slice.name)}: ${formatMoney(bottom)}${supplies}.`);
-      continue;
-    }
     let spoken = likely.quote.laborCents;
-    if (spoken >= top) {
+    if (spoken >= top && bottom !== top) {
       spoken = Math.round((bottom + top) / 2);
       if (spoken >= top) spoken = bottom;
     }
-    lines.push(`${capitalRange(slice.name)}: ${formatMoney(bottom)} to ${formatMoney(top)}, most likely ${formatMoney(spoken)}${supplies}.`);
+    laborSum += spoken;
+    if (bottom === top) {
+      lines.push(`${capitalRange(slice.name)}: ${formatMoney(spoken)}.`);
+      continue;
+    }
+    if (spoken === bottom) {
+      lines.push(
+        `${capitalRange(slice.name)}: ${formatMoney(bottom)} from what photos show, up to ${formatMoney(top)} if fuller.`,
+      );
+      continue;
+    }
+    lines.push(`${capitalRange(slice.name)}: ${formatMoney(bottom)} to ${formatMoney(top)}, most likely ${formatMoney(spoken)}.`);
+  }
+  if (lines.length > 1 && laborSum > 0) {
+    lines.push(`Rooms add up to ${formatMoney(laborSum)} for the work.`);
+  }
+  const together = priceQuote(
+    {
+      service,
+      spaceIds,
+      rooms: visit.rooms,
+      condition: seen,
+      materials: suggestMaterials({ service, spaceIds, rooms: visit.rooms }, settings),
+      ownedCreditCents: 0,
+      town: "",
+      ...(visit.donate ? { donate: true } : {}),
+      ...(visit.colorOrder ? { colorOrder: true } : {}),
+      ...(visit.organizers && visit.organizers > 1 ? { organizers: visit.organizers } : {}),
+    },
+    settings,
+    paceFor({ service, spaceIds, rooms: visit.rooms, condition: seen }, jobs),
+  );
+  if (together.ok && together.quote.materialsCents > 0) {
+    lines.push(`Plus about ${formatMoney(together.quote.materialsCents)} supplies for these rooms.`);
   }
   return lines;
 }
