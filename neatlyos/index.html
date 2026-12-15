@@ -31,7 +31,7 @@
   <link rel="stylesheet" href="css/marketing.css">
   <script>
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      document.documentElement.classList.add("hero-play");
+      document.documentElement.classList.add("hero-play", "pe-play");
     }
   </script>
   <script type="application/ld+json">
@@ -118,20 +118,47 @@
     </section>
 
     <section class="band band-melon" id="from-photo" data-photo-estimate data-reveal>
-      <div class="wrap photo-estimate fullness-block">
+      <div class="wrap photo-estimate">
         <header class="photo-estimate-head section-head">
           <h2>Price from a photo <span class="tag">Beta</span></h2>
           <p class="how-lead">Neatly OS reads how full the room looks. The price uses your day rate and lands in the book.</p>
           <p class="photo-ladder-note">Sample with a $600 day rate</p>
         </header>
-        <div class="fullness-stage">
-          <p class="fullness-price" data-pe-price aria-live="polite">$1,350</p>
-          <p class="fullness-hours" data-pe-hours>About 18 hours, 2¼ of your days</p>
-          <p class="fullness-room" data-pe-room>Pantry · Stuffed</p>
-          <p class="result-supplies" data-pe-supplies hidden>+ about $90 supplies</p>
-          <p class="result-rate" data-pe-range hidden>$1,200 to $1,350</p>
+        <div class="photo-flow" data-pe-pair>
+          <div class="photo-flow-card" data-pe-photo data-pe-step="1">
+            <p class="photo-step-label"><span class="photo-step-num">1</span> Add a photo</p>
+            <p class="photo-step-words">Photo or video</p>
+            <figure class="photo-before" aria-label="Before photo of a pantry">
+              <img src="img/pantry-hires.jpg" width="1152" height="864" alt="Pantry before" decoding="async">
+              <span class="photo-scan" aria-hidden="true"></span>
+              <span class="photo-file">Photo or video</span>
+            </figure>
+          </div>
+          <div class="photo-flow-arrow" data-pe-arrow aria-hidden="true"></div>
+          <div class="photo-flow-card" data-pe-card data-pe-step="2">
+            <p class="photo-step-label"><span class="photo-step-num">2</span> Estimate</p>
+            <p class="photo-step-words">From the photo</p>
+            <article class="result-card" data-pe-result aria-label="Pantry, stuffed. About 18 hours, 2¼ of your days. $1,350 from your day rate, plus about $90 supplies.">
+              <p class="result-room" data-pe-room>Pantry · Stuffed</p>
+              <p class="result-price" data-pe-price aria-live="polite">$0</p>
+              <p class="result-supplies" data-pe-supplies>+ about $90 supplies</p>
+              <ul class="result-facts">
+                <li data-pe-hours>About 18 hours, 2¼ of your days</li>
+                <li data-pe-rate>Your day rate, $600</li>
+                <li data-pe-range>$1,200 to $1,350</li>
+              </ul>
+              <p class="result-callout" data-pe-callout>From your day rate. You edit before it goes out.</p>
+            </article>
+          </div>
+          <div class="photo-flow-arrow" data-pe-arrow-2 aria-hidden="true"></div>
+          <div class="photo-flow-card" data-pe-step="3">
+            <p class="photo-step-label"><span class="photo-step-num">3</span> Send</p>
+            <p class="photo-step-words">Send the estimate</p>
+            <a class="button result-send" data-pe-send href="https://app.neatlyos.com/?start=create" rel="noopener">Send the estimate</a>
+          </div>
         </div>
         <div class="photo-ladder-block" data-pe-ladder>
+          <h3 class="photo-ladder-title">How full it looks changes the price</h3>
           <ol class="photo-ladder" role="radiogroup" aria-label="How full it looks">
             <li role="radio" aria-checked="false" tabindex="-1" data-level="pretty-neat" style="--ladder:600">
               <span class="ladder-label">Pretty neat</span>
@@ -158,10 +185,6 @@
               <span class="ladder-meta">About 18 hours, 2¼ days</span>
             </li>
           </ol>
-        </div>
-        <div class="photo-pair" data-pe-pair hidden aria-hidden="true">
-          <div data-pe-photo></div>
-          <div data-pe-card></div>
         </div>
         <p class="photo-try">
           <a class="button" href="https://app.neatlyos.com/?start=create" rel="noopener">Try it free</a>

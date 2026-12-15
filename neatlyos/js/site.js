@@ -510,6 +510,7 @@
       function startDesktop() {
         if (cancelled || finished) return;
         root.classList.add("pe-run");
+        if (priceEl) priceEl.textContent = formatDollars(0);
         holdHero(true);
         later(3600, function () { holdHero(false); });
         later(1350, function () {
