@@ -157,10 +157,11 @@ test("the marketing page hands a username to the app and keeps each shot distinc
   const login = readFileSync(new URL("../../../neatlyos/login/index.html", import.meta.url), "utf8");
   const css = readFileSync(new URL("../../../neatlyos/css/marketing.css", import.meta.url), "utf8");
   const page = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
-  assert.match(home, /You do the work\./);
-  assert.match(home, /Neatly OS runs the book\./);
-  assert.match(home, /home organizers and cleaners/);
+  assert.match(home, /Snap the room\./);
+  assert.match(home, /Send the price\./);
   assert.match(home, /Try it free/);
+  assert.doesNotMatch(home, /collect the deposit/);
+  assert.doesNotMatch(home, /Everything else/);
   assert.equal(home.includes("lockup-mark"), false);
   assert.match(css, /\.lockup-neatly,\s*\.lockup-os \{[^}]*font-weight: 500/);
   assert.match(home, /rel="icon" href="\/neatly-os-icon\.svg"/);
@@ -178,7 +179,7 @@ test("the marketing page hands a username to the app and keeps each shot distinc
   assert.match(page, /initialUsername/);
   assert.doesNotMatch(page, /password/);
   assert.match(home, /class="loop-figure loop-amount"/);
-  assert.match(home, /class="loop-figure">Dec 13</);
+  assert.match(home, /Mark deposit paid/);
   assert.match(css, /\.loop-figure \{[^}]*font-family:\s*"Jost"/);
   assert.match(css, /\.loop-figure\.loop-amount \{[^}]*font-weight:\s*600/);
   assert.match(css, /\.loop-money \{[^}]*font-family:\s*"Jost"/);

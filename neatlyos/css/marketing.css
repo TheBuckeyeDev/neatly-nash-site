@@ -482,12 +482,14 @@ form.stack.notify-form.is-open {
   flex-basis: var(--phone-lg);
 }
 .device-screen {
+  box-sizing: border-box;
   aspect-ratio: var(--phone-ratio);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   background: var(--cream);
   border-radius: 1.8rem;
+  padding: var(--space-12);
 }
 .device-island {
   flex: none;
@@ -1365,7 +1367,7 @@ html.has-reveal [data-reveal].in { animation: none; }
   z-index: 0;
   isolation: isolate;
 }
-.hero-device .device-screen { position: relative; }
+.hero-device .device-screen { position: relative; padding: 0; }
 .hero-device .loop-pause { flex: none; }
 .photo-file {
   position: relative;
@@ -1840,7 +1842,7 @@ html.hero-play .loop-pause { display: none; }
 .ladder-bar {
   display: block;
   height: 4px;
-  width: calc((var(--ladder) / 1350) * 100%);
+  width: 100%;
   max-width: 100%;
   border-radius: 999px;
   background: var(--bark);
@@ -2469,8 +2471,33 @@ html.pe-play .photo-estimate.pe-run [data-pe-send].pe-press {
   font-weight: 500;
 }
 
-#data.measure p + p { margin-top: var(--space-16); }
+#helpers .section-head,
+#tax .section-head {
+  margin-bottom: 0;
+}
+#deposit .section-head { margin-bottom: 0; }
+#data .section-head { margin-bottom: var(--space-16); }
 #data .see-all { display: inline-flex; min-height: 44px; align-items: center; }
+#pay .pay-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#pay .pay-chips li {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-24);
+  border-radius: 999px;
+  border: 1px solid var(--tan);
+  background: var(--cream);
+  color: var(--bark);
+  font-weight: 500;
+  font-size: 17px;
+}
 
 .before-after.is-waiting,
 .before-after[hidden] { display: none !important; }
