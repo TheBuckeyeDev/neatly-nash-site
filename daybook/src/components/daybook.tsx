@@ -14,7 +14,7 @@ import {
   type FeedKind,
   type Visit,
 } from "../lib/book";
-import { OPEN_WAIT_MS, PRODUCT_NAME, VALUE_LINE } from "../lib/product";
+import { OPEN_WAIT_MS, PRODUCT_NAME, VALUE_HEADLINES } from "../lib/product";
 import { LEAD_SOURCES, accounts, sourceLabel, type Person } from "../lib/clients";
 import {
   BIN_AMAZON,
@@ -3100,12 +3100,25 @@ function loadFrame(url: string): Promise<ImageBitmap> {
 function Mark({ large = false }: { large?: boolean }) {
   return (
     <span className={large ? "mark large" : "mark"}>
-      <span className="mark-neatly">neatly</span>
-      <span className="mark-os">os</span>
+      <span className="mark-word">
+        <span className="mark-neatly">neatly</span> <span className="mark-os">os</span>
+      </span>
       <svg className="mark-line" viewBox="190 684 650 72" aria-hidden="true" focusable="false">
         <path d="M212 702Q512 736 812 702" fill="none" stroke="currentColor" strokeWidth="34" strokeLinecap="round" />
       </svg>
     </span>
+  );
+}
+
+function ValueHeadline() {
+  return (
+    <p className="gate-headline">
+      {VALUE_HEADLINES.map((line) => (
+        <span className="h1-line" key={line}>
+          {line}
+        </span>
+      ))}
+    </p>
   );
 }
 
@@ -3375,7 +3388,7 @@ function SignIn({
     return (
       <div className="gate-screen">
         <Mark large />
-        <p className="value-line">{VALUE_LINE}</p>
+        <ValueHeadline />
         <div className="gate-choices">
           <button className="primary" type="button" onClick={onCreate}>
             Create account
@@ -3410,7 +3423,7 @@ function SignIn({
         </button>
       </div>
       <Mark large />
-      <p className="value-line">{VALUE_LINE}</p>
+      <ValueHeadline />
       <h2>Log in</h2>
       <label className={problem ? "field bad" : "field"}>
         Username or email

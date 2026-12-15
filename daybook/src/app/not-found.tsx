@@ -5,8 +5,9 @@ export default function NotFound() {
   return (
     <main className="gate-screen" style={{ margin: "0 auto", padding: "3rem 1.25rem 4rem", maxWidth: "28rem" }}>
       <p className="mark large" style={{ marginBottom: "1.5rem" }}>
-        <span className="mark-neatly">neatly</span>
-        <span className="mark-os">os</span>
+        <span className="mark-word">
+          <span className="mark-neatly">neatly</span> <span className="mark-os">os</span>
+        </span>
         <svg className="mark-line" viewBox="190 684 650 72" aria-hidden="true" focusable="false">
           <path d="M212 702Q512 736 812 702" fill="none" stroke="currentColor" strokeWidth="34" strokeLinecap="round" />
         </svg>

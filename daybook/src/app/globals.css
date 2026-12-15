@@ -25,7 +25,7 @@
   font-weight: 500;
   font-display: swap;
   src: url(/fonts/outfit-500.woff2) format("woff2");
-  /* Subset for the stacked lockup: a e l n o s t y */
+  /* Subset for the lockup: a e l n o s t y */
   unicode-range: U+61, U+65, U+6C, U+6E-6F, U+73-74, U+79;
 }
 @font-face {
@@ -118,7 +118,7 @@ h4 { font-weight: 500; }
 }
 
 .top .mark {
-  font-size: 26px;
+  font-size: 22px;
 }
 
 .top {
@@ -147,7 +147,14 @@ button.brand {
   align-items: stretch;
   width: max-content;
   max-width: 100%;
-  font-size: 26px;
+  gap: 2px;
+  font-size: 22px;
+}
+.mark-word {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.28em;
+  white-space: nowrap;
 }
 .mark-neatly,
 .mark-os {
@@ -155,23 +162,19 @@ button.brand {
   font-weight: 500;
   font-size: 1em;
   line-height: 1;
-  letter-spacing: 0.32em;
-  text-indent: 0.32em;
+  letter-spacing: 0.12em;
+  text-indent: 0;
 }
 .mark-neatly { color: var(--bark); }
-.mark-os {
-  color: var(--sage-os);
-  text-align: center;
-  margin-top: 4px;
-}
+.mark-os { color: var(--sage-os); }
 .mark-line {
   display: block;
   width: 100%;
-  height: 12px;
-  margin-top: 4px;
+  height: 8px;
+  margin-top: 0;
   color: var(--bark);
 }
-.mark.large { font-size: clamp(2.5rem, 14vw, 3.5rem); }
+.mark.large { font-size: 22px; }
 .mark-basket { display: none; width: 40px; height: 40px; }
 .mark-basket svg { display: block; width: 40px; height: 40px; }
 .back-row {
@@ -1135,14 +1138,14 @@ body:has(.app.gate)::before { background: var(--melon); }
   .gate-screen { width: min(24rem, 100%); }
 }
 .gate-screen { max-width: 24rem; }
-.gate-screen .mark.large { margin: 8px auto 34px; }
+.gate-screen .mark.large { margin: 8px 0 24px; }
 @media (max-width: 800px) {
   .top .mark { font-size: 17px; }
   .top .mark-os { margin-top: 2px; }
   .top .mark-line { height: 8px; margin-top: 2px; }
   .gate-screen .mark.large {
-    margin-inline: auto;
-    font-size: calc(clamp(2.5rem, 14vw, 3.5rem) / 2);
+    margin-inline: 0;
+    font-size: 22px;
   }
   .top-home .brand { min-width: 44px; min-height: 44px; }
 }
@@ -1158,20 +1161,27 @@ body:has(.app.gate)::before { background: var(--melon); }
   line-height: 1.45;
   color: var(--muted);
 }
-.gate-screen .value-line {
-  margin: 0 0 20px;
+.gate-headline {
+  margin: 0 0 24px;
   max-width: 18rem;
   font-family: var(--font-display);
-  font-style: italic;
+  font-style: normal;
   font-weight: 500;
-  font-size: 1.5rem;
-  line-height: 1.2;
+  font-size: 36px;
+  line-height: 42px;
+  letter-spacing: -0.01em;
   color: var(--bark);
 }
+.gate-headline .h1-line { display: block; }
 .gate-screen .primary,
 .gate-screen a.primary {
+  width: auto;
+  min-height: 48px;
+  padding: 0 16px;
   background: var(--bark);
   color: var(--cream);
+  font-size: 17px;
+  line-height: 1;
 }
 .gate-screen .primary:hover,
 .gate-screen .primary:active,
@@ -1181,16 +1191,24 @@ body:has(.app.gate)::before { background: var(--melon); }
   color: var(--cream);
 }
 .gate-screen .secondary {
-  border-color: var(--bark);
+  width: auto;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--bark);
+  background: var(--cream);
   color: var(--bark);
-  background: transparent;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  line-height: 1;
 }
 .paper-field,
 .gate-screen input {
-  min-height: 48px;
+  min-height: 44px;
+  padding: 8px 12px;
   background: var(--cream);
   color: var(--bark);
-  border-color: var(--bark);
+  border: 1px solid var(--tan);
+  border-radius: 12px;
 }
 .paper-field:-webkit-autofill,
 .paper-field:-webkit-autofill:hover,
@@ -1374,8 +1392,7 @@ label.file-btn.primary { background: var(--bark); border-color: var(--bark); col
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.gate-choices { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 24px; }
-.gate-choices .primary, .gate-choices .secondary { width: 100%; }
+.gate-choices { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 24px; }
 .demo-sign {
   display: flex;
   flex-direction: column;
@@ -1396,7 +1413,7 @@ label.file-btn.primary { background: var(--bark); border-color: var(--bark); col
   text-transform: uppercase;
 }
 .demo-sign strong { font-weight: 500; color: var(--bark); }
-.demo-sign .secondary { width: 100%; margin-top: 8px; }
+.demo-sign .secondary { margin-top: 8px; }
 .demo-sign + .text-btn { margin-top: 16px; }
 .gate-screen .field { margin-top: 16px; }
 .field-error { display: block; margin-top: 4px; color: var(--danger); }

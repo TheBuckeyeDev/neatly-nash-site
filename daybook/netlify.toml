@@ -5,6 +5,10 @@
   command = "npm run build"
   publish = ".next"
 
+# Preview: skip migrate so chrome CSS can land when DATABASE_URL is missing or dummy.
+[context.deploy-preview]
+  command = "npx next build"
+
 [build.environment]
   NODE_VERSION = "22"
   # Set these in the Netlify UI (not here): DATABASE_URL for the book Postgres,
