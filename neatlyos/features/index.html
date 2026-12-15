@@ -69,26 +69,20 @@
           <h2>From a photo <span class="tag">Beta</span></h2>
           <p class="how-lead">Add a photo, or pick the room and how full it looks. How full the room looks is read on your device. The dollars come from your day rate. You edit the price before it goes out.</p>
         </header>
-        <div class="photo-pair" data-pe-pair>
-          <div class="photo-col" data-pe-photo>
-            <div class="photo-step" data-pe-step="1">
-              <p class="photo-step-label"><span class="photo-step-num">1</span> Add a photo</p>
-              <p class="photo-step-words">Photo or video</p>
-            </div>
+        <div class="photo-flow" data-pe-pair>
+          <div class="photo-flow-card" data-pe-photo data-pe-step="1">
+            <p class="photo-step-label"><span class="photo-step-num">1</span> Add a photo</p>
+            <p class="photo-step-words">Photo or video</p>
             <figure class="photo-before" aria-label="Before photo of a pantry">
               <img src="../img/pantry-hires.jpg" width="1152" height="864" alt="Pantry before" decoding="async">
               <span class="photo-scan" aria-hidden="true"></span>
               <span class="photo-file">Photo or video</span>
             </figure>
           </div>
-          <div class="photo-bridge" data-pe-arrow aria-hidden="true">
-            <span class="photo-arrow"></span>
-          </div>
-          <div class="photo-result-col" data-pe-card>
-            <div class="photo-step" data-pe-step="2">
-              <p class="photo-step-label"><span class="photo-step-num">2</span> Estimate</p>
-              <p class="photo-step-words">From the photo</p>
-            </div>
+          <div class="photo-flow-arrow" data-pe-arrow aria-hidden="true"></div>
+          <div class="photo-flow-card" data-pe-card data-pe-step="2">
+            <p class="photo-step-label"><span class="photo-step-num">2</span> Estimate</p>
+            <p class="photo-step-words">From the photo</p>
             <article class="result-card" data-pe-result aria-label="Pantry, stuffed. About 18 hours, 2¼ of your days. $1,350 from your day rate, plus about $90 supplies.">
               <p class="result-room" data-pe-room>Pantry · Stuffed</p>
               <p class="result-price" data-pe-price>$1,350</p>
@@ -101,11 +95,12 @@
               </ul>
               <p class="result-callout" data-pe-callout>From your day rate. You edit before it goes out.</p>
             </article>
-            <div class="photo-step" data-pe-step="3">
-              <p class="photo-step-label"><span class="photo-step-num">3</span> Send</p>
-              <p class="photo-step-words">Send the estimate</p>
-            </div>
-            <a class="button result-send" data-pe-send href="https://app.neatlyos.com" rel="noopener">Send the estimate</a>
+          </div>
+          <div class="photo-flow-arrow" aria-hidden="true"></div>
+          <div class="photo-flow-card" data-pe-step="3">
+            <p class="photo-step-label"><span class="photo-step-num">3</span> Send</p>
+            <p class="photo-step-words">Send the estimate</p>
+            <a class="button result-send" data-pe-send href="https://app.neatlyos.com/?start=create" rel="noopener">Send the estimate</a>
           </div>
         </div>
         <div class="photo-ladder-block" data-pe-ladder>
@@ -183,7 +178,16 @@
               <div class="device-screen">
                 <div class="device-island" aria-hidden="true"><span></span></div>
                 <!-- [[NICHOLAS: new full-screen app capture at 1170 x 2532 (or any 390:844 ratio, at least 768 px wide) for Clients with the Booked / Lead filters]] -->
-                <img src="../img/clients-booked.png" width="700" height="480" alt="Clients. Booked 3. Avery Quinn in Franklin, not invoiced. Casey Nguyen booked at $600." decoding="async">
+                <!-- <img src="../img/clients-booked.png" width="700" height="480" alt="Clients. Booked 3. Avery Quinn in Franklin, not invoiced. Casey Nguyen booked at $600." decoding="async"> -->
+                <div class="static-scene" aria-label="Clients. Booked 3. Avery Quinn in Franklin, not invoiced. Casey Nguyen booked at $600.">
+                  <p class="loop-kicker">Clients</p>
+                  <p class="loop-figure">Booked 3</p>
+                  <p class="loop-name">Avery Quinn</p>
+                  <p class="loop-detail">Franklin · Not invoiced</p>
+                  <p class="loop-name">Casey Nguyen</p>
+                  <p class="loop-detail">Booked · $600</p>
+                  <span class="loop-primary">Open clients</span>
+                </div>
                 <div class="device-home" aria-hidden="true"></div>
               </div>
             </div>
@@ -202,7 +206,16 @@
               <div class="device-screen">
                 <div class="device-island" aria-hidden="true"><span></span></div>
                 <!-- [[NICHOLAS: new full-screen app capture at 1170 x 2532 (or any 390:844 ratio, at least 768 px wide) for Send a text compose]] -->
-                <img src="../img/texts-compose.png" width="700" height="700" alt="Casey Nguyen in Franklin, booked, with Call, Text, and Send a text." decoding="async">
+                <!-- <img src="../img/texts-compose.png" width="700" height="700" alt="Casey Nguyen in Franklin, booked, with Call, Text, and Send a text." decoding="async"> -->
+                <div class="static-scene" aria-label="Casey Nguyen in Franklin, booked, with Call, Text, Price a room, and Send a text.">
+                  <p class="loop-kicker">Texts</p>
+                  <p class="loop-name">Casey Nguyen</p>
+                  <p class="loop-detail">Franklin · Booked</p>
+                  <p class="loop-say">Call</p>
+                  <p class="loop-say">Text</p>
+                  <p class="loop-say">Price a room</p>
+                  <span class="loop-primary">Send a text</span>
+                </div>
                 <div class="device-home" aria-hidden="true"></div>
               </div>
             </div>
@@ -221,7 +234,15 @@
               <div class="device-screen">
                 <div class="device-island" aria-hidden="true"><span></span></div>
                 <!-- [[NICHOLAS: new full-screen app capture at 1170 x 2532 (or any 390:844 ratio, at least 768 px wide) for The crew]] -->
-                <img src="../img/crew.png" width="700" height="1224" alt="The crew. You, and Riley Green on the visits, with Add a helper." decoding="async">
+                <!-- <img src="../img/crew.png" width="700" height="1224" alt="The crew. You, and Riley Green on the visits, with Add a helper." decoding="async"> -->
+                <div class="static-scene" aria-label="The crew. You, and Riley Green on the visits, with Add a helper.">
+                  <p class="loop-kicker">The crew</p>
+                  <p class="loop-name">You</p>
+                  <p class="loop-detail">Owner</p>
+                  <p class="loop-name">Riley Green</p>
+                  <p class="loop-detail">On the visits</p>
+                  <span class="loop-primary">Add a helper</span>
+                </div>
                 <div class="device-home" aria-hidden="true"></div>
               </div>
             </div>
