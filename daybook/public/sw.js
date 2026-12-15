@@ -2,8 +2,8 @@
 // Fonts can be reused when the driveway signal drops mid-quote.
 // Icons are fetched fresh so a pin shows the current home screen mark, and the last copy stays for the driveway.
 
-const CACHE = "neatly-os-static-v5";
-const SHELL = "sortlight-shell-v1";
+const CACHE = "neatly-os-static-v7";
+const SHELL = "neatly-os-shell-v1";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());

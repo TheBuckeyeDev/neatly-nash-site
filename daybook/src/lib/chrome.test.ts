@@ -131,6 +131,6 @@ test("the last phone control sits above the tab bar, with room to tap it", () =>
   assert.ok(Number(reserved[1]) >= Math.ceil(bar - 1e-6), `reserved ${reserved[1]}px for a ${bar}px bar`);
   assert.ok(Number(above[1]) >= 16, "gap above the bar");
   assert.match(mobile, /\.app:has\(\.tabs\)\s*\{[^}]*padding-bottom:\s*calc\(var\(--tab-bar\) \+ var\(--above-tabs\)\)/);
-  assert.match(rule(mobile, ".commit"), /bottom:\s*var\(--tab-bar\)/);
+  assert.match(rule(mobile, ".app:not(.quoting) .commit"), /bottom:\s*var\(--tab-bar\)/);
   assert.match(rule(mobile, ".rates-save"), /bottom:\s*var\(--tab-bar\)/);
 });

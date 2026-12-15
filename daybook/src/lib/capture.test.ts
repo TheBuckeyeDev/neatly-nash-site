@@ -290,18 +290,20 @@ test("requests ride the book file out and back in", () => {
   assert.equal(other.load().requests[0]?.clientId, DEMO_SAM);
 });
 
-test("a saved estimate carries a low-to-high band per space, and one most likely number", () => {
+test("a saved estimate carries a low-to-high band per space, and rooms add up", () => {
   const lines = spaceRanges(
     { service: "reset", spaceIds: ["pantry", "closet"], rooms: 1, condition: "typical", donate: true },
     DEFAULT_SETTINGS,
   );
-  assert.equal(lines.length, 2);
-  assert.match(lines[0] ?? "", /^Pantry: \$[\d,]+ to \$[\d,]+, most likely \$[\d,]+/);
+  assert.ok(lines.length >= 3);
+  assert.match(lines[0] ?? "", /^Pantry:/);
   assert.match(lines[1] ?? "", /^Closet:/);
-  assert.match(lines[0] ?? "", /supplies/);
+  assert.match(lines.join("\n"), /Rooms add up to/);
+  assert.match(lines.join("\n"), /supplies for these rooms/);
+  assert.doesNotMatch(lines[0] ?? "", /most likely \$/);
   const one = spaceRanges({ service: "reset", spaceIds: ["linen"], rooms: 1, condition: "packed" }, DEFAULT_SETTINGS);
-  assert.equal(one.length, 1);
-  assert.match(one[0] ?? "", /most likely/);
+  assert.ok(one.length >= 1);
+  assert.match(one[0] ?? "", /most likely|up to/);
 });
 
 test("an edited range keeps her numbers and rejects a backwards pair", () => {

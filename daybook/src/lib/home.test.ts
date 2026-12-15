@@ -7,8 +7,8 @@ import { demoShelf } from "./sample.ts";
 test("home is the business, and the next step is still Maya", () => {
   const shelf = demoShelf("2026-12-07");
   const desk = commandCenter(shelf.jobs, shelf.clients, "2026-12-07");
-  assert.equal(desk.next?.line, "Put Maya Ellis on the calendar.");
-  assert.match(desk.next?.why ?? "", /not on the calendar/);
+  assert.equal(desk.next?.line, "Put Maya Ellis on Google Calendar.");
+  assert.match(desk.next?.why ?? "", /not on Google Calendar/);
   assert.equal(desk.calendar.some((row) => row.name === "Maya Ellis" && row.when === "Dec 9 · 9 AM–5 PM"), true);
   assert.equal(desk.book.some((row) => row.name === "Maya Ellis" && row.place === "invoice" && row.line.includes("9 AM")), true);
   assert.equal(desk.book.some((row) => row.name === "Jordan Hale" && row.place === "estimate"), true);

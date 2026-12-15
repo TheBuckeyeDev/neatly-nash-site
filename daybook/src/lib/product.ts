@@ -1,8 +1,9 @@
 /** The name on the screen, the icon, and the page title. */
 export const PRODUCT_NAME = "Neatly OS";
 
-/** One line under the logo. Same sentence as the page description. */
-export const VALUE_LINE = "The price for the work, said in the room.";
+/** Same headline as neatlyos.com. The gate splits it onto two lines. */
+export const VALUE_LINE = "Snap the room. Send the price.";
+export const VALUE_HEADLINES = ["Snap the room.", "Send the price."] as const;
 
 /** Status bar. Melon matches the strip at the top of the app. The page stays cream. */
 export const THEME_COLOR = "#F2C9A0";

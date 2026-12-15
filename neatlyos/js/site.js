@@ -629,6 +629,120 @@
     });
   }
 
+  function bindHeroOnce() {
+    var stage = document.querySelector("[data-hero-once]");
+    if (!stage) return;
+    var quote = stage.querySelector(".hero-once-quote");
+    var photo = stage.querySelector(".hero-once-photo");
+    var img = photo && photo.querySelector("img");
+    var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    var started = false;
+    var finished = false;
+    var settleTimer = 0;
+    var imageReady = !img;
+    var inView = false;
+
+    function showQuote() {
+      if (finished) return;
+      finished = true;
+      if (settleTimer) clearTimeout(settleTimer);
+      stage.classList.add("is-quote");
+      stage.classList.remove("is-run");
+    }
+
+    function afterPaint(fn) {
+      if (typeof requestAnimationFrame !== "function") {
+        fn();
+        return;
+      }
+      requestAnimationFrame(function () {
+        requestAnimationFrame(fn);
+      });
+    }
+
+    function start() {
+      if (started || finished) return;
+      if (reduce.matches) {
+        started = true;
+        showQuote();
+        return;
+      }
+      if (document.hidden || !imageReady || !inView) return;
+      started = true;
+      stage.classList.add("is-run");
+      if (quote) {
+        quote.addEventListener("animationend", function (event) {
+          if (event.target !== quote) return;
+          showQuote();
+        });
+      }
+      settleTimer = setTimeout(showQuote, 1100);
+    }
+
+    function tryStart() {
+      afterPaint(start);
+    }
+
+    if (reduce.matches) {
+      showQuote();
+      return;
+    }
+    if (reduce.addEventListener) {
+      reduce.addEventListener("change", function (event) {
+        if (event.matches) showQuote();
+      });
+    }
+
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) start();
+    });
+
+    function markImageReady() {
+      imageReady = true;
+      tryStart();
+    }
+
+    function markInView() {
+      inView = true;
+      tryStart();
+    }
+
+    if ("IntersectionObserver" in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          io.disconnect();
+          markInView();
+        });
+      }, { threshold: 0.35, rootMargin: "0px 0px -8% 0px" });
+      io.observe(stage);
+    } else {
+      markInView();
+    }
+
+    function fromImage() {
+      if (img && img.naturalWidth && img.decode) {
+        img.decode().then(markImageReady, markImageReady);
+        return;
+      }
+      markImageReady();
+    }
+
+    if (!img) {
+      fromImage();
+      return;
+    }
+    if (img.complete && img.naturalWidth) {
+      fromImage();
+      return;
+    }
+    img.addEventListener("load", fromImage, { once: true });
+    img.addEventListener("error", showQuote, { once: true });
+    setTimeout(function () {
+      if (!started && !finished && !imageReady) markImageReady();
+    }, 8000);
+  }
+
   function bindPhoneSwipe() {
     document.querySelectorAll("[data-phone-swipe]").forEach(function (scroller) {
       var phones = Array.prototype.slice.call(scroller.querySelectorAll(".device"));
@@ -675,6 +789,7 @@
   }
 
   ready(function () {
+    bindHeroOnce();
     bindReveal();
     bindMotion();
     bindPhotoEstimate();

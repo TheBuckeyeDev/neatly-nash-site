@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type Dispatch, type Ref, type SetStateAction } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type Ref, type SetStateAction } from "react";
 import { Tabs, type Section } from "./tabs";
 import {
   clearSessionBook,
@@ -14,7 +14,7 @@ import {
   type FeedKind,
   type Visit,
 } from "../lib/book";
-import { OPEN_WAIT_MS, PRODUCT_NAME, VALUE_LINE } from "../lib/product";
+import { OPEN_WAIT_MS, PRODUCT_NAME, VALUE_HEADLINES } from "../lib/product";
 import { LEAD_SOURCES, accounts, sourceLabel, type Person } from "../lib/clients";
 import {
   BIN_AMAZON,
@@ -39,7 +39,7 @@ import {
 } from "../lib/connections";
 import { dayCard, planDay, reviewIsDue, todayStops, type DayAction, type DayCard } from "../lib/day";
 import { VisitDayMode } from "./visit-day";
-import { lineFor, type HomeNext } from "../lib/home";
+import { commandCenter, lineFor, type HomeNext } from "../lib/home";
 import { clientFace, inThisWeek, isBooked, isFinished, isQuote, isVisit, jobFace, movesFrom, stateName, stateOf, type Transition } from "../lib/jobstate";
 import { InvoiceScreen, MonthScreen, PostsScreen, ReviewsScreen, ThreadScreen } from "./desk";
 import { LedgerScreen } from "./ledger";
@@ -81,6 +81,7 @@ import { nextOn, type Repeat } from "../lib/repeat";
 import { clientTimeline } from "../lib/timeline";
 import { ClientQuoteView } from "./client-quote";
 import { Answer, HomeScreen } from "./home";
+import { invoicesSummaryLine } from "../lib/invoice";
 import { LegalLinks, LegalScreen } from "./legal";
 import { TuneUpCard } from "./tuneup";
 import { clientBusinessName, icsForQuote, mailtoQuote, smsHello, smsQuote, textOnPhone, type Handoff } from "../lib/handoff";
@@ -737,7 +738,7 @@ function DaybookScreens({
     setPeek(shelf.peek === true);
   }
 
-  function peekBlocked(message = "Sample book. Look around only."): boolean {
+  function peekBlocked(message = "Sample only, nothing was saved."): boolean {
     if (!peek) return false;
     setBanner(message);
     return true;
@@ -832,15 +833,30 @@ function DaybookScreens({
       }
       imageIds.push(kept.id);
     }
-    const { photos: _sent, ...fields } = capture;
+    const { photos: _sent, newPerson, ...fields } = capture;
     void _sent;
-    const saved = openBook().saveRequest({ ...fields, imageIds });
+    let clientId = fields.clientId;
+    if (!clientId && newPerson) {
+      const created = openBook().saveClient({
+        name: newPerson.name,
+        phone: newPerson.phone,
+        town: newPerson.town,
+        source: "text",
+      });
+      if ("error" in created) {
+        photos.drop(imageIds);
+        setBanner(created.error);
+        return;
+      }
+      clientId = created.person.id;
+    }
+    const saved = openBook().saveRequest({ ...fields, clientId, imageIds });
     if ("error" in saved) {
       photos.drop(imageIds);
       setBanner(saved.error);
       return;
     }
-    const person = clients.find((item) => item.id === saved.request.clientId);
+    const person = openBook().load().clients.find((item) => item.id === saved.request.clientId);
     refreshBook();
     setTool(null);
     setCaptureFor(null);
@@ -988,7 +1004,13 @@ function DaybookScreens({
     setOpenQuote(null);
     setSavedMark("");
     setBanner("");
-    setTab("flat");
+    setTool(null);
+    if (person) {
+      setOpenPerson(person.id);
+      setTab("people");
+    } else {
+      setTab("flat");
+    }
     setFace("quote");
   }
 
@@ -1039,7 +1061,9 @@ function DaybookScreens({
       setCalling(null);
       return;
     }
-    if (tab === "flat" && face === "quote") {
+    if (face === "quote") {
+      setFace("today");
+      if (tab === "people" && openPerson) return;
       if (fromPhoto) showHome();
       else showToday();
       return;
@@ -1286,6 +1310,16 @@ function DaybookScreens({
   function runNext(step: HomeNext) {
     if (step.action === "schedule") {
       setTool(null);
+      const job =
+        (step.jobId ? dayJobs.find((item) => item.id === step.jobId) ?? jobs.find((item) => item.id === step.jobId) : null) ??
+        null;
+      const clientId = step.clientId ?? job?.clientId ?? null;
+      if (clientId) {
+        setOpenPerson(clientId);
+        setTab("people");
+        setFace("today");
+        return;
+      }
       setTab("flat");
       setFace("today");
       return;
@@ -2209,17 +2243,27 @@ function DaybookScreens({
           onResult={setBanner}
           onRemember={remember}
           onJobFinished={jobFinished}
+          inbox={commandCenter(dayJobs, visibleClients, localToday(), [], messages, requests, rates.businessName).inbox}
+          onInboxReply={(row) => {
+            if (row.kind === "call") callClient(row.clientId);
+            else textClient(row.clientId, row.reply);
+          }}
           onReachPerson={(person, kind) => {
             if (kind === "call") callClient(person.id);
             else textClient(person.id, `Hi ${person.name.split(" ")[0]}, I can help with that. What day works?`);
           }}
         />
       ) : null}
-      {tool === null && tab === "flat" && face === "quote" ? (
+      {tool === null && face === "quote" ? (
         <QuotePanel
-          onToday={fromPhoto ? showHome : showToday}
+          onToday={() => {
+            setFace("today");
+            if (tab === "people" && openPerson) return;
+            if (fromPhoto) showHome();
+            else showToday();
+          }}
           onHome={showHome}
-          backLabel={fromPhoto ? "Home" : "Today"}
+          backLabel={tab === "people" ? "Client" : fromPhoto ? "Home" : "Today"}
           modelOn={modelOn}
           draft={draft}
           setDraft={setDraft}
@@ -2250,7 +2294,7 @@ function DaybookScreens({
           )}
         />
       ) : null}
-      {tool === null && tab === "people" ? (
+      {tool === null && tab === "people" && face !== "quote" ? (
         <Clients
           onStep={runStep}
           clients={visibleClients}
@@ -2265,6 +2309,7 @@ function DaybookScreens({
           onResult={setBanner}
           onHome={showHome}
           onRemember={remember}
+          sampleOnly={peek}
           onReach={(person, kind) => {
             if (kind === "call") callClient(person.id);
             else textClient(person.id, `Hi ${person.name.split(" ")[0]}, I can help with that. What day works?`);
@@ -2293,13 +2338,7 @@ function DaybookScreens({
                 const totals = bookTotals(jobs);
                 return `${totals.line}. ${totals.bookedLabel} ${totals.waitingLabel}`;
               })()}
-              invoicesLine={(() => {
-                const done = jobs.filter((job) => isFinished(job));
-                const invoiced = done.filter((job) => job.invoiceNo).length;
-                const paid = done.filter((job) => job.paidOn).length;
-                const notYet = done.filter((job) => !job.invoiceNo).length;
-                return `${invoiced} invoiced, ${paid} paid, ${notYet} not invoiced`;
-              })()}
+              invoicesLine={invoicesSummaryLine(jobs)}
               textsLine={waiting.length === 1 ? "1 to answer" : `${waiting.length} to answer`}
               reviewsLine={(() => {
                 const asked = jobs.filter((job) => stateOf(job) === "review_asked" || stateOf(job) === "rebook_offered").length;
@@ -2462,14 +2501,18 @@ function TodayGlance({
   jobs,
   today,
   onStep,
+  inbox = [],
+  onInboxReply,
 }: {
   jobs: Job[];
   today: string;
   onStep: RunStep;
+  inbox?: { id: string; name: string; kind: "text" | "call"; line: string; reply: string; clientId: string }[];
+  onInboxReply?: (row: { id: string; name: string; kind: "text" | "call"; line: string; reply: string; clientId: string }) => void;
 }) {
   const booked = todayStops(jobs, today);
   const unpaid = jobs.filter((job) => stateOf(job) === "done" && !job.paidOn);
-  const replies = jobs.filter((job) => job.nudge);
+  const followUps = jobs.filter((job) => job.nudge);
   const reviews = jobs.filter((job) => reviewIsDue(job, today));
   return (
     <div className="band glance" aria-label="Today at a glance">
@@ -2501,14 +2544,27 @@ function TodayGlance({
         ))
       )}
       <h3>Needs a reply</h3>
-      {replies.length === 0 ? (
+      {inbox.length === 0 ? (
         <p className="note-line">Nobody is waiting on a reply.</p>
       ) : (
-        replies.map((job) => (
+        inbox.map((row) => (
+          <p key={row.id}>
+            {row.name}. {row.line}{" "}
+            <button className="secondary" type="button" onClick={() => onInboxReply?.(row)}>
+              {row.kind === "call" ? "Call" : "Reply"}
+            </button>
+          </p>
+        ))
+      )}
+      <h3>Follow up</h3>
+      {followUps.length === 0 ? (
+        <p className="note-line">No open quotes need a follow up.</p>
+      ) : (
+        followUps.map((job) => (
           <p key={job.id}>
             {job.clientName}{" "}
             <button className="secondary" type="button" onClick={() => onStep(job, "nudge")}>
-              Nudge
+              Follow up
             </button>
           </p>
         ))
@@ -2543,6 +2599,8 @@ function Today({
   onRemember,
   onJobFinished,
   onReachPerson,
+  inbox = [],
+  onInboxReply,
 }: {
   jobs: Job[];
   onStep: RunStep;
@@ -2556,6 +2614,8 @@ function Today({
   onRemember: (kind: FeedKind, name: string, line: string, clientId?: string, jobId?: string) => void;
   onJobFinished: (job: Job) => void;
   onReachPerson: (person: Person, kind: "text" | "call") => void;
+  inbox?: { id: string; name: string; kind: "text" | "call"; line: string; reply: string; clientId: string }[];
+  onInboxReply?: (row: { id: string; name: string; kind: "text" | "call"; line: string; reply: string; clientId: string }) => void;
 }) {
   const today = localToday();
   const visitDay = todayStops(jobs, today, baseTown).length > 0;
@@ -2663,7 +2723,7 @@ function Today({
   return (
     <section className="today banded">
       <h2>Today</h2>
-      <TodayGlance jobs={jobs} today={today} onStep={onStep} />
+      <TodayGlance jobs={jobs} today={today} onStep={onStep} inbox={inbox} onInboxReply={onInboxReply} />
       {visitDay ? (
         <div className="band" aria-label="Job-day mode, Finish visit">
           <VisitDayMode
@@ -3040,12 +3100,76 @@ function loadFrame(url: string): Promise<ImageBitmap> {
 function Mark({ large = false }: { large?: boolean }) {
   return (
     <span className={large ? "mark large" : "mark"}>
-      <span className="mark-neatly">neatly</span>
-      <svg className="mark-line" viewBox="180 688 660 56" aria-hidden="true" focusable="false" shapeRendering="geometricPrecision">
-        <path d="M212 702Q512 730 812 702" fill="none" stroke="currentColor" strokeWidth="14" strokeLinecap="round" />
+      <span className="mark-word">
+        <span className="mark-neatly">neatly</span> <span className="mark-os">os</span>
+      </span>
+      <svg className="mark-line" viewBox="190 684 650 72" aria-hidden="true" focusable="false">
+        <path d="M212 702Q512 736 812 702" fill="none" stroke="currentColor" strokeWidth="34" strokeLinecap="round" />
       </svg>
-      <span className="mark-os">os</span>
     </span>
+  );
+}
+
+function ValueHeadline() {
+  return (
+    <h2 className="gate-headline">
+      {VALUE_HEADLINES.map((line) => (
+        <span className="h1-line" key={line}>
+          {line}
+        </span>
+      ))}
+    </h2>
+  );
+}
+
+function GateShell({
+  hero = false,
+  opening = false,
+  footer,
+  children,
+  onSubmit,
+}: {
+  hero?: boolean;
+  opening?: boolean;
+  footer?: ReactNode;
+  children: ReactNode;
+  onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
+}) {
+  const inner = (
+    <>
+      <header className="gate-bar">
+        <div className="gate-wrap">
+          <Mark />
+        </div>
+      </header>
+      <div className={hero ? "gate-hero" : "gate-body"}>
+        <div className="gate-wrap">{children}</div>
+      </div>
+      {footer ? (
+        <div className="gate-foot">
+          <div className="gate-wrap">{footer}</div>
+        </div>
+      ) : null}
+    </>
+  );
+  const className = hero ? "gate-home" : "gate-screen";
+  if (onSubmit) {
+    return (
+      <form className={className} noValidate onSubmit={onSubmit}>
+        {inner}
+      </form>
+    );
+  }
+  return (
+    <div
+      className={className}
+      data-opening={opening ? "" : undefined}
+      role={opening ? "status" : undefined}
+      aria-live={opening ? "polite" : undefined}
+      aria-busy={opening ? true : undefined}
+    >
+      {inner}
+    </div>
   );
 }
 
@@ -3186,13 +3310,17 @@ function FirstRun({
   }
 
   return (
-    <form
-      className="gate-screen"
-      noValidate
+    <GateShell
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
+      footer={
+        <>
+          <SiteLink />
+          <LegalLinks onPick={onLegal} />
+        </>
+      }
     >
       {onBack ? (
         <div className="back-row">
@@ -3201,7 +3329,6 @@ function FirstRun({
           </button>
         </div>
       ) : null}
-      <Mark large />
       <h2>{askBusiness ? "Create account" : "Add a sign-in"}</h2>
       <p className="say">
         {askBusiness
@@ -3272,9 +3399,7 @@ function FirstRun({
           </button>
         </div>
       ) : null}
-      <SiteLink />
-      <LegalLinks onPick={onLegal} />
-    </form>
+    </GateShell>
   );
 }
 
@@ -3313,9 +3438,16 @@ function SignIn({
 
   if (!signingIn) {
     return (
-      <div className="gate-screen">
-        <Mark large />
-        <p className="value-line">{VALUE_LINE}</p>
+      <GateShell
+        hero
+        footer={
+          <>
+            <SiteLink />
+            <LegalLinks onPick={onLegal} />
+          </>
+        }
+      >
+        <ValueHeadline />
         <div className="gate-choices">
           <button className="primary" type="button" onClick={onCreate}>
             Create account
@@ -3330,27 +3462,28 @@ function SignIn({
             Have an account? Log in
           </button>
         </div>
-        <SiteLink />
-        <LegalLinks onPick={onLegal} />
-      </div>
+      </GateShell>
     );
   }
 
   return (
-    <form
-      className="gate-screen"
+    <GateShell
       onSubmit={(event) => {
         event.preventDefault();
         void onSubmit(username, password).then((error) => setProblem(error ?? ""));
       }}
+      footer={
+        <>
+          <SiteLink />
+          <LegalLinks onPick={onLegal} />
+        </>
+      }
     >
       <div className="back-row">
         <button className="text-btn" type="button" onClick={() => setSigningIn(false)}>
           Back
         </button>
       </div>
-      <Mark large />
-      <p className="value-line">{VALUE_LINE}</p>
       <h2>Log in</h2>
       <label className={problem ? "field bad" : "field"}>
         Username or email
@@ -3403,9 +3536,7 @@ function SignIn({
         </button>
       </aside>
       <p className="gate-note">This sign-in works on another phone. The book stays on this phone until you share it.</p>
-      <SiteLink />
-      <LegalLinks onPick={onLegal} />
-    </form>
+    </GateShell>
   );
 }
 
@@ -3423,8 +3554,7 @@ function ForgotPassword({
   const [problem, setProblem] = useState("");
 
   return (
-    <form
-      className="gate-screen"
+    <GateShell
       onSubmit={(event) => {
         event.preventDefault();
         if (password !== again) {
@@ -3433,13 +3563,18 @@ function ForgotPassword({
         }
         void onSubmit(password).then((error) => setProblem(error ?? ""));
       }}
+      footer={
+        <>
+          <SiteLink />
+          <LegalLinks onPick={onLegal} />
+        </>
+      }
     >
       <div className="back-row">
         <button className="text-btn" type="button" onClick={onBack}>
           Back
         </button>
       </div>
-      <Mark large />
       <h2>New password</h2>
       <p className="say">This sets a new lock on this phone. You don't need the old password.</p>
       <label className={problem ? "field bad" : "field"}>
@@ -3456,16 +3591,13 @@ function ForgotPassword({
           Save and log in
         </button>
       </div>
-      <SiteLink />
-      <LegalLinks onPick={onLegal} />
-    </form>
+    </GateShell>
   );
 }
 
 function Opening({ stalled }: { stalled: boolean }) {
   return (
-    <div className="gate-screen" data-opening="" role="status" aria-live="polite" aria-busy="true">
-      <Mark large />
+    <GateShell opening>
       <p className="say" data-opening-note="" hidden={stalled}>
         Opening Neatly OS.
       </p>
@@ -3479,7 +3611,7 @@ function Opening({ stalled }: { stalled: boolean }) {
         <p className="say">Reload this page. JavaScript has to run for Neatly OS to open.</p>
         <SiteLink />
       </noscript>
-    </div>
+    </GateShell>
   );
 }
 
@@ -3493,13 +3625,19 @@ function NoPassword({
   onLegal: (kind: "privacy" | "terms") => void;
 }) {
   return (
-    <div className="gate-screen">
+    <GateShell
+      footer={
+        <>
+          <SiteLink />
+          <LegalLinks onPick={onLegal} />
+        </>
+      }
+    >
       <div className="back-row">
         <button className="text-btn" type="button" onClick={onBack}>
           Back
         </button>
       </div>
-      <Mark large />
       <h2>Forgot password</h2>
       {/* [[NICHOLAS: reset policy and wording]] */}
       <p className="say">No password is saved on this phone yet.</p>
@@ -3511,9 +3649,7 @@ function NoPassword({
           Create account
         </button>
       </div>
-      <SiteLink />
-      <LegalLinks onPick={onLegal} />
-    </div>
+    </GateShell>
   );
 }
 
@@ -3527,13 +3663,19 @@ function AccountOnPhone({
   onLegal: (kind: "privacy" | "terms") => void;
 }) {
   return (
-    <div className="gate-screen">
+    <GateShell
+      footer={
+        <>
+          <SiteLink />
+          <LegalLinks onPick={onLegal} />
+        </>
+      }
+    >
       <div className="back-row">
         <button className="text-btn" type="button" onClick={onLogin}>
           Back
         </button>
       </div>
-      <Mark large />
       <h2>Create account</h2>
       <p className="say">An account is already on this phone. Log in with it, or set a new password.</p>
       <div className="gate-choices">
@@ -3544,9 +3686,7 @@ function AccountOnPhone({
           Forgot password
         </button>
       </div>
-      <SiteLink />
-      <LegalLinks onPick={onLegal} />
-    </div>
+    </GateShell>
   );
 }
 
@@ -4336,6 +4476,7 @@ function Clients({
   requests,
   onPhotos,
   onDraft,
+  sampleOnly = false,
 }: {
   clients: Person[];
   jobs: Job[];
@@ -4355,6 +4496,7 @@ function Clients({
   requests: Request[];
   onPhotos: (person: Person) => void;
   onDraft: (requestId: string, step: "start" | "sign" | "text" | "drop") => void;
+  sampleOnly?: boolean;
 }) {
   const today = localToday();
   const [query, setQuery] = useState("");
@@ -4400,6 +4542,7 @@ function Clients({
   if (adding) {
     return (
       <ClientForm
+        sampleOnly={sampleOnly}
         onCancel={() => onAdding(false)}
         onSaved={(person) => {
           onRefresh();
@@ -4610,11 +4753,13 @@ function ClientForm({
   onSaved,
   onResult,
   onHome,
+  sampleOnly = false,
 }: {
   onCancel: () => void;
   onSaved: (person: Person) => void;
   onResult: (message: string) => void;
   onHome: () => void;
+  sampleOnly?: boolean;
 }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -4626,6 +4771,11 @@ function ClientForm({
       className="today"
       onSubmit={(event) => {
         event.preventDefault();
+        if (sampleOnly) {
+          setWarning("Sample only, nothing was saved.");
+          onResult("Sample only, nothing was saved.");
+          return;
+        }
         const digits = phone.replace(/\D/g, "");
         if (digits.length < 10 || digits.length > 15) {
           setWarning("Enter a real phone number.");

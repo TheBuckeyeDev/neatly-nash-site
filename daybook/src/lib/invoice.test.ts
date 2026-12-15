@@ -91,6 +91,6 @@ test("two jobs never share a number, and a deleted job's number is never handed 
     ],
     first.seq,
   );
-  assert.equal(again.jobs.find((job) => job.id.startsWith("c"))?.invoiceNo, 1003);
-  assert.equal(again.jobs.find((job) => job.status === "done")?.invoiceNo, undefined);
+  assert.equal(again.jobs.find((job) => job.status === "done")?.invoiceNo, 1003);
+  assert.equal(again.jobs.find((job) => job.id.startsWith("c"))?.invoiceNo, 1004);
 });

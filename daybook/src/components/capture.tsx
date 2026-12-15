@@ -14,7 +14,10 @@ const ROOM_CHOICES: SpaceId[] = ["pantry", "closet", "kids-closet", "playroom", 
 
 type TieJob = PacedJob & { id: string; clientId?: string; clientName: string; status: string };
 
-export type CaptureSave = Omit<Request, "id" | "at" | "status" | "imageIds"> & { photos: string[] };
+export type CaptureSave = Omit<Request, "id" | "at" | "status" | "imageIds"> & {
+  photos: string[];
+  newPerson?: { name: string; phone: string; town: string } | null;
+};
 
 export function CaptureScreen({
   people,
@@ -49,6 +52,10 @@ export function CaptureScreen({
   const [rangeOk, setRangeOk] = useState(false);
   const [lowDollars, setLowDollars] = useState("");
   const [highDollars, setHighDollars] = useState("");
+  const [makingNew, setMakingNew] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newPhone, setNewPhone] = useState("");
+  const [newTown, setNewTown] = useState("");
 
   const tie = useMemo(() => proposeTie(note, people, jobs, presetClientId), [note, people, jobs, presetClientId]);
   const proposed = people.find((person) => person.id === tie.proposedClientId) ?? null;
@@ -134,6 +141,28 @@ export function CaptureScreen({
       return;
     }
     const source = findSource(note);
+    const fresh =
+      !who && makingNew
+        ? {
+            name: newName.trim(),
+            phone: newPhone.trim(),
+            town: newTown.trim(),
+          }
+        : null;
+    if (fresh) {
+      if (fresh.name === "") {
+        setProblem("Add their name.");
+        return;
+      }
+      if (fresh.phone.replace(/\D/g, "").length < 10) {
+        setProblem("Enter a real phone number.");
+        return;
+      }
+      if (fresh.town === "") {
+        setProblem("Add a town.");
+        return;
+      }
+    }
     onSave({
       kind: shots.length > 0 ? "photo" : "note",
       body: answers.join("\n"),
@@ -148,6 +177,7 @@ export function CaptureScreen({
       rangeSignedAt: who && range ? new Date().toISOString() : null,
       source: source || "text",
       photos: shots,
+      newPerson: fresh,
     });
   }
 
@@ -293,25 +323,65 @@ export function CaptureScreen({
                 Not them
               </button>
             </div>
+          ) : makingNew ? (
+            <div className="capture-new">
+              <label>
+                Name
+                <input value={newName} onChange={(event) => setNewName(event.target.value)} autoComplete="name" />
+              </label>
+              <label>
+                Phone
+                <input value={newPhone} onChange={(event) => setNewPhone(event.target.value)} inputMode="tel" autoComplete="tel" />
+              </label>
+              <label>
+                Town
+                <input value={newTown} onChange={(event) => setNewTown(event.target.value)} />
+              </label>
+              <button
+                className="text-btn"
+                type="button"
+                onClick={() => {
+                  setMakingNew(false);
+                  setNewName("");
+                  setNewPhone("");
+                  setNewTown("");
+                }}
+              >
+                Pick someone on file
+              </button>
+            </div>
           ) : (
-            <label>
-              <span className="sr">Pick the client</span>
-              <select value="" onChange={(event) => event.target.value && setConfirmed(event.target.value)} aria-label="Pick the client">
-                <option value="">Pick the client</option>
-                {people.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <>
+              <label>
+                <span className="sr">Pick the client</span>
+                <select value="" onChange={(event) => event.target.value && setConfirmed(event.target.value)} aria-label="Pick the client">
+                  <option value="">Pick the client</option>
+                  {people.map((person) => (
+                    <option key={person.id} value={person.id}>
+                      {person.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                className="secondary"
+                type="button"
+                onClick={() => {
+                  setPicking(false);
+                  setMakingNew(true);
+                  setConfirmed(null);
+                }}
+              >
+                Someone new
+              </button>
+            </>
           )}
           <p className="empty">{EMPTY.capture}</p>
         </div>
       )}
 
       <button className={`${shots.length === 0 ? "secondary" : "primary"} today-new`} type="button" onClick={save} disabled={reading}>
-        {who ? `Save to ${who.name.split(" ")[0]}` : "Save for later"}
+        {who ? `Save to ${who.name.split(" ")[0]}` : makingNew ? "Save new person" : "Save for later"}
       </button>
     </section>
   );
