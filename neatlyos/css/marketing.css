@@ -253,18 +253,18 @@ h2 {
 .button:active { transform: scale(0.98); }
 
 .hero {
-  flex: 1;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   min-height: 0;
-  padding: var(--space-48) 0;
+  padding: var(--space-24) 0;
   background: var(--melon);
   color: var(--bark);
 }
 .hero-grid {
   display: flex;
   flex-direction: column;
-  gap: var(--space-24);
+  gap: var(--space-16);
   min-height: 0;
 }
 .hero h1 { margin-bottom: var(--space-16); }
@@ -514,7 +514,7 @@ form.stack.notify-form.is-open {
 }
 
 @media (max-width: 859px) {
-  .hero { min-height: calc(100dvh - 64px); }
+  .hero { min-height: 0; }
   .hero-copy { flex: none; }
   .bar {
     position: relative;
@@ -650,12 +650,13 @@ form.stack.notify-form.is-open {
   .hero-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--phone-lg);
-    align-items: start;
+    align-items: center;
     gap: var(--space-16);
     column-gap: var(--space-16);
   }
   .hero-copy {
-    min-width: 480px;
+    min-width: 0;
+    max-width: 36rem;
   }
   .hero-device {
     justify-self: end;
@@ -1095,24 +1096,24 @@ html.has-reveal [data-reveal].in { animation: none; }
 
 @media (min-width: 860px) {
   h2 { font-size: 32px; line-height: 38px; }
-  .band { padding: var(--space-64) 0; }
-  .feature { padding: var(--space-64) 0; }
-  .hero { padding: var(--space-64) 0; }
-  .site-footer { padding: var(--space-64) 0; }
-  .page-main { padding: var(--space-64) 0; }
+  .band { padding: var(--space-48) 0; }
+  .feature { padding: var(--space-48) 0; }
+  .hero { padding: var(--space-48) 0; }
+  .site-footer { padding: var(--space-48) 0; }
+  .page-main { padding: var(--space-48) 0; }
   .split,
   .split.device-stack {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--phone);
-    align-items: start;
-    gap: var(--space-48);
+    align-items: center;
+    gap: var(--space-24);
   }
   .motion { max-width: var(--measure); }
   .feature-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--phone);
-    column-gap: var(--space-48);
-    align-items: start;
+    column-gap: var(--space-24);
+    align-items: center;
   }
   .feature .device,
   .split .device { margin-top: 0; }

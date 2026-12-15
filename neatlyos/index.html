@@ -30,7 +30,8 @@
   <link rel="stylesheet" href="css/marketing.css">
   <script>
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      document.documentElement.classList.add("basket-play", "hero-play", "pe-play");
+      /* Hero phone only. From a photo stays static (no pe-play). */
+      document.documentElement.classList.add("basket-play", "hero-play");
     }
   </script>
   <script type="application/ld+json">
