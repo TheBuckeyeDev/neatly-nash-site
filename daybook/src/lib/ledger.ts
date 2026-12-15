@@ -1,6 +1,8 @@
-// Cash in, cash out, and what is still owed. A paid job is money in. An expense is money out.
+// Cash in, cash out, and what is still owed. Paid jobs and received deposits are money in.
+// Owed is what clients still pay after deposits.
 
 import { isBooked, isFinished } from "./jobstate";
+import { depositInCents, owedCents as stillOwedCents } from "./money";
 
 export type ExpenseCategory = "supplies" | "mileage" | "fee" | "other";
 
@@ -18,6 +20,7 @@ export type LedgerJob = {
   status: string;
   totalCents: number;
   paidOn?: string | null;
+  depositOn?: string | null;
 };
 
 export type LedgerLine = {
@@ -34,15 +37,28 @@ const CATEGORIES = new Set<ExpenseCategory>(["supplies", "mileage", "fee", "othe
 export function ledger(jobs: readonly LedgerJob[], expenses: readonly Expense[]) {
   const lines: LedgerLine[] = [];
   for (const job of jobs) {
-    if (!job.paidOn || job.totalCents <= 0) continue;
-    lines.push({
-      id: job.id,
-      date: job.paidOn,
-      name: job.clientName,
-      memo: "Paid",
-      cents: job.totalCents,
-      direction: "in",
-    });
+    if (job.paidOn && job.totalCents > 0) {
+      lines.push({
+        id: job.id,
+        date: job.paidOn,
+        name: job.clientName,
+        memo: "Paid",
+        cents: job.totalCents,
+        direction: "in",
+      });
+      continue;
+    }
+    const deposit = depositInCents(job);
+    if (deposit > 0 && job.depositOn) {
+      lines.push({
+        id: `${job.id}-deposit`,
+        date: job.depositOn,
+        name: job.clientName,
+        memo: "Deposit",
+        cents: deposit,
+        direction: "in",
+      });
+    }
   }
   for (const expense of expenses) {
     if (expense.cents <= 0) continue;
@@ -60,7 +76,7 @@ export function ledger(jobs: readonly LedgerJob[], expenses: readonly Expense[])
   const spentCents = lines.filter((line) => line.direction === "out").reduce((sum, line) => sum + line.cents, 0);
   const owedCents = jobs
     .filter((job) => !job.paidOn && job.totalCents > 0 && (isBooked(job) || isFinished(job)))
-    .reduce((sum, job) => sum + job.totalCents, 0);
+    .reduce((sum, job) => sum + stillOwedCents(job), 0);
   return { receivedCents, spentCents, leftCents: receivedCents - spentCents, owedCents, lines };
 }
 

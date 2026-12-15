@@ -14,6 +14,14 @@ test("paid work is money in, an expense is money out, and open visits are still 
   assert.equal(books.lines.some((line) => line.name === "Avery Quinn" && line.direction === "in"), true);
 });
 
+test("received deposits count as In and come off Owed", () => {
+  const shelf = demoShelf("2026-12-14");
+  const books = ledger(shelf.jobs, demoExpenses("2026-12-14"));
+  assert.equal(books.receivedCents, 210000);
+  assert.equal(books.owedCents, 90000);
+  assert.equal(books.lines.filter((line) => line.memo === "Deposit").length, 3);
+});
+
 test("tax time export lists paid jobs and expenses", () => {
   const shelf = demoShelf("2026-12-07");
   const csv = taxCsv(shelf.jobs, demoExpenses("2026-12-07"));

@@ -44,19 +44,39 @@ export function invoiceNumber(invoiceNo: number | null | undefined, business: st
   return `${invoicePrefix(clientBusinessName(business))}-${invoiceNo ?? "new"}`;
 }
 
+/** Jobs that appear on the Invoices screen: finished work, or booked work still unpaid. */
+export function invoiceListJobs<T extends { status: string; scheduledOn: string | null; paidOn?: string | null }>(jobs: readonly T[]): T[] {
+  return jobs.filter((job) => isFinished(job) || (isBooked(job) && !job.paidOn));
+}
+
+/** One line for Business and Invoices: same jobs, same counts. */
+export function invoicesSummaryLine<T extends { status: string; scheduledOn: string | null; paidOn?: string | null; invoiceNo?: number | null }>(
+  jobs: readonly T[],
+): string {
+  const list = invoiceListJobs(jobs);
+  const open = list.filter((job) => !job.paidOn).length;
+  const paid = list.filter((job) => job.paidOn).length;
+  if (list.length === 0) return "None yet";
+  const parts = [
+    ...(open > 0 ? [`${open} open`] : []),
+    ...(paid > 0 ? [`${paid} paid`] : []),
+  ];
+  return parts.join(", ") || "None yet";
+}
+
 /**
- * Gives every booked or finished job its own number, counting up from the last one handed out.
+ * Gives every invoice-list job its own number, counting up from the last one handed out.
  * Deleting a job never frees its number, because the counter only moves forward.
  */
-export function numberInvoices<T extends { id: string; status: string; scheduledOn: string | null; invoiceNo?: number | null }>(
+export function numberInvoices<T extends { id: string; status: string; scheduledOn: string | null; paidOn?: string | null; invoiceNo?: number | null }>(
   jobs: readonly T[],
   seq: number,
 ): { jobs: T[]; seq: number; changed: boolean } {
   const taken = jobs.reduce((top, job) => Math.max(top, job.invoiceNo ?? 0), 0);
   let next = Math.max(seq, taken + 1, FIRST_INVOICE);
   let changed = next !== seq;
-  const waiting = jobs
-    .filter((job) => isBooked(job) && !isFinished(job) && !job.invoiceNo)
+  const waiting = invoiceListJobs(jobs)
+    .filter((job) => !job.invoiceNo)
     .slice()
     .sort((a, b) => (a.scheduledOn ?? "9999").localeCompare(b.scheduledOn ?? "9999") || a.id.localeCompare(b.id));
   const given = new Map<string, number>();
