@@ -28,11 +28,6 @@
   <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="css/marketing.css">
-  <script>
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      document.documentElement.classList.add("hero-play");
-    }
-  </script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -94,7 +89,7 @@
                     <p class="loop-kicker">From the photo <span class="tag tag-on-cream">Beta</span></p>
                     <p class="loop-detail">Pantry · Stuffed</p>
                     <figure class="photo-shot photo-shot-wide">
-                      <img src="img/pantry-hires.jpg" width="1152" height="864" alt="">
+                      <img src="img/pantry-hires.jpg" width="1152" height="864" alt="" fetchpriority="high">
                     </figure>
                     <p class="loop-say">Pantry. Stuffed, so the day runs long.</p>
                   </div>
@@ -351,24 +346,6 @@
       <p>© 2026 Neatly OS</p>
     </div>
   </footer>
-  <script>
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      document.documentElement.classList.add("has-reveal");
-      var reveal = document.querySelectorAll("[data-reveal]");
-      if ("IntersectionObserver" in window) {
-        var watcher = new IntersectionObserver(function (entries) {
-          entries.forEach(function (entry) {
-            if (!entry.isIntersecting) return;
-            entry.target.classList.add("in");
-            watcher.unobserve(entry.target);
-          });
-        }, { threshold: 0.15 });
-        reveal.forEach(function (el) { watcher.observe(el); });
-      } else {
-        reveal.forEach(function (el) { el.classList.add("in"); });
-      }
-    }
-  </script>
   <script src="config.js"></script>
   <script src="js/site.js"></script>
 </body>
