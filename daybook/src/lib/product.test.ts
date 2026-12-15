@@ -44,6 +44,7 @@ test("the installed app and the phone page are named Neatly OS", () => {
   assert.match(screen, /function GateShell\(/);
   assert.match(screen, /className="gate-bar"/);
   assert.match(screen, /className=\{hero \? "gate-hero" : "gate-body"\}/);
+  assert.doesNotMatch(screen, /const Tag = onSubmit/);
   assert.doesNotMatch(screen, /The price for the work/);
   assert.match(screen, /M212 702Q512 736 812 702/);
   const mark = screen.slice(screen.indexOf("function Mark("), screen.indexOf("function FirstRun("));

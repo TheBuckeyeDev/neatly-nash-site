@@ -3135,17 +3135,8 @@ function GateShell({
   children: ReactNode;
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
 }) {
-  const Tag = onSubmit ? "form" : "div";
-  return (
-    <Tag
-      className={hero ? "gate-home" : "gate-screen"}
-      data-opening={opening ? "" : undefined}
-      role={opening ? "status" : undefined}
-      aria-live={opening ? "polite" : undefined}
-      aria-busy={opening ? true : undefined}
-      noValidate={onSubmit ? true : undefined}
-      onSubmit={onSubmit}
-    >
+  const inner = (
+    <>
       <header className="gate-bar">
         <div className="gate-wrap">
           <Mark />
@@ -3159,7 +3150,26 @@ function GateShell({
           <div className="gate-wrap">{footer}</div>
         </div>
       ) : null}
-    </Tag>
+    </>
+  );
+  const className = hero ? "gate-home" : "gate-screen";
+  if (onSubmit) {
+    return (
+      <form className={className} noValidate onSubmit={onSubmit}>
+        {inner}
+      </form>
+    );
+  }
+  return (
+    <div
+      className={className}
+      data-opening={opening ? "" : undefined}
+      role={opening ? "status" : undefined}
+      aria-live={opening ? "polite" : undefined}
+      aria-busy={opening ? true : undefined}
+    >
+      {inner}
+    </div>
   );
 }
 
