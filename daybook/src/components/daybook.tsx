@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type Dispatch, type Ref, type SetStateAction } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type Ref, type SetStateAction } from "react";
 import { Tabs, type Section } from "./tabs";
 import {
   clearSessionBook,
@@ -3112,13 +3112,54 @@ function Mark({ large = false }: { large?: boolean }) {
 
 function ValueHeadline() {
   return (
-    <p className="gate-headline">
+    <h2 className="gate-headline">
       {VALUE_HEADLINES.map((line) => (
         <span className="h1-line" key={line}>
           {line}
         </span>
       ))}
-    </p>
+    </h2>
+  );
+}
+
+function GateShell({
+  hero = false,
+  opening = false,
+  footer,
+  children,
+  onSubmit,
+}: {
+  hero?: boolean;
+  opening?: boolean;
+  footer?: ReactNode;
+  children: ReactNode;
+  onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
+}) {
+  const Tag = onSubmit ? "form" : "div";
+  return (
+    <Tag
+      className={hero ? "gate-home" : "gate-screen"}
+      data-opening={opening ? "" : undefined}
+      role={opening ? "status" : undefined}
+      aria-live={opening ? "polite" : undefined}
+      aria-busy={opening ? true : undefined}
+      noValidate={onSubmit ? true : undefined}
+      onSubmit={onSubmit}
+    >
+      <header className="gate-bar">
+        <div className="gate-wrap">
+          <Mark />
+        </div>
+      </header>
+      <div className={hero ? "gate-hero" : "gate-body"}>
+        <div className="gate-wrap">{children}</div>
+      </div>
+      {footer ? (
+        <div className="gate-foot">
+          <div className="gate-wrap">{footer}</div>
+        </div>
+      ) : null}
+    </Tag>
   );
 }
 
@@ -3259,13 +3300,17 @@ function FirstRun({
   }
 
   return (
-    <form
-      className="gate-screen"
-      noValidate
+    <GateShell
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
+      footer={
+        <>
+          <SiteLink />
+          <LegalLinks onPick={onLegal} />
+        </>
+      }
     >
       {onBack ? (
         <div className="back-row">
@@ -3274,7 +3319,6 @@ function FirstRun({
           </button>
         </div>
       ) : null}
-      <Mark large />
       <h2>{askBusiness ? "Create account" : "Add a sign-in"}</h2>
       <p className="say">
         {askBusiness
@@ -3345,9 +3389,7 @@ function FirstRun({
           </button>
         </div>
       ) : null}
-      <SiteLink />
-      <LegalLinks onPick={onLegal} />
-    </form>
+    </GateShell>
   );
 }
 
@@ -3386,8 +3428,15 @@ function SignIn({
 
   if (!signingIn) {
     return (
-      <div className="gate-screen">
-        <Mark large />
+      <GateShell
+        hero
+        footer={
+          <>
+            <SiteLink />
+            <LegalLinks onPick={onLegal} />
+          </>
+        }
+      >
         <ValueHeadline />
         <div className="gate-choices">
           <button className="primary" type="button" onClick={onCreate}>
@@ -3403,27 +3452,28 @@ function SignIn({
             Have an account? Log in
           </button>
         </div>
-        <SiteLink />
-        <LegalLinks onPick={onLegal} />
-      </div>
+      </GateShell>
     );
   }
 
   return (
-    <form
-      className="gate-screen"
+    <GateShell
       onSubmit={(event) => {
         event.preventDefault();
         void onSubmit(username, password).then((error) => setProblem(error ?? ""));
       }}
+      footer={
+        <>
+          <SiteLink />
+          <LegalLinks onPick={onLegal} />
+        </>
+      }
     >
       <div className="back-row">
         <button className="text-btn" type="button" onClick={() => setSigningIn(false)}>
           Back
         </button>
       </div>
-      <Mark large />
-      <ValueHeadline />
       <h2>Log in</h2>
       <label className={problem ? "field bad" : "field"}>
         Username or email
@@ -3476,9 +3526,7 @@ function SignIn({
         </button>
       </aside>
       <p className="gate-note">This sign-in works on another phone. The book stays on this phone until you share it.</p>
-      <SiteLink />
-      <LegalLinks onPick={onLegal} />
-    </form>
+    </GateShell>
   );
 }
 
@@ -3496,8 +3544,7 @@ function ForgotPassword({
   const [problem, setProblem] = useState("");
 
   return (
-    <form
-      className="gate-screen"
+    <GateShell
       onSubmit={(event) => {
         event.preventDefault();
         if (password !== again) {
@@ -3506,13 +3553,18 @@ function ForgotPassword({
         }
         void onSubmit(password).then((error) => setProblem(error ?? ""));
       }}
+      footer={
+        <>
+          <SiteLink />
+          <LegalLinks onPick={onLegal} />
+        </>
+      }
     >
       <div className="back-row">
         <button className="text-btn" type="button" onClick={onBack}>
           Back
         </button>
       </div>
-      <Mark large />
       <h2>New password</h2>
       <p className="say">This sets a new lock on this phone. You don't need the old password.</p>
       <label className={problem ? "field bad" : "field"}>
@@ -3529,16 +3581,13 @@ function ForgotPassword({
           Save and log in
         </button>
       </div>
-      <SiteLink />
-      <LegalLinks onPick={onLegal} />
-    </form>
+    </GateShell>
   );
 }
 
 function Opening({ stalled }: { stalled: boolean }) {
   return (
-    <div className="gate-screen" data-opening="" role="status" aria-live="polite" aria-busy="true">
-      <Mark large />
+    <GateShell opening>
       <p className="say" data-opening-note="" hidden={stalled}>
         Opening Neatly OS.
       </p>
@@ -3552,7 +3601,7 @@ function Opening({ stalled }: { stalled: boolean }) {
         <p className="say">Reload this page. JavaScript has to run for Neatly OS to open.</p>
         <SiteLink />
       </noscript>
-    </div>
+    </GateShell>
   );
 }
 
@@ -3566,13 +3615,19 @@ function NoPassword({
   onLegal: (kind: "privacy" | "terms") => void;
 }) {
   return (
-    <div className="gate-screen">
+    <GateShell
+      footer={
+        <>
+          <SiteLink />
+          <LegalLinks onPick={onLegal} />
+        </>
+      }
+    >
       <div className="back-row">
         <button className="text-btn" type="button" onClick={onBack}>
           Back
         </button>
       </div>
-      <Mark large />
       <h2>Forgot password</h2>
       {/* [[NICHOLAS: reset policy and wording]] */}
       <p className="say">No password is saved on this phone yet.</p>
@@ -3584,9 +3639,7 @@ function NoPassword({
           Create account
         </button>
       </div>
-      <SiteLink />
-      <LegalLinks onPick={onLegal} />
-    </div>
+    </GateShell>
   );
 }
 
@@ -3600,13 +3653,19 @@ function AccountOnPhone({
   onLegal: (kind: "privacy" | "terms") => void;
 }) {
   return (
-    <div className="gate-screen">
+    <GateShell
+      footer={
+        <>
+          <SiteLink />
+          <LegalLinks onPick={onLegal} />
+        </>
+      }
+    >
       <div className="back-row">
         <button className="text-btn" type="button" onClick={onLogin}>
           Back
         </button>
       </div>
-      <Mark large />
       <h2>Create account</h2>
       <p className="say">An account is already on this phone. Log in with it, or set a new password.</p>
       <div className="gate-choices">
@@ -3617,9 +3676,7 @@ function AccountOnPhone({
           Forgot password
         </button>
       </div>
-      <SiteLink />
-      <LegalLinks onPick={onLegal} />
-    </div>
+    </GateShell>
   );
 }
 

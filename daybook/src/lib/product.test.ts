@@ -41,6 +41,10 @@ test("the installed app and the phone page are named Neatly OS", () => {
   assert.match(screen, /className="mark-neatly">neatly</);
   assert.match(screen, /className="mark-os">os</);
   assert.match(screen, /className="mark-line"/);
+  assert.match(screen, /function GateShell\(/);
+  assert.match(screen, /className="gate-bar"/);
+  assert.match(screen, /className=\{hero \? "gate-hero" : "gate-body"\}/);
+  assert.doesNotMatch(screen, /The price for the work/);
   assert.match(screen, /M212 702Q512 736 812 702/);
   const mark = screen.slice(screen.indexOf("function Mark("), screen.indexOf("function FirstRun("));
   const neatlyAt = mark.indexOf('className="mark-neatly"');
@@ -85,10 +89,15 @@ test("the wordmark copies the marketing inline lockup's type, weight, color, and
   assert.match(app, /\.mark-line \{[\s\S]*?color: var\(--bark\)/);
   assert.match(app, /\.gate-headline \{[\s\S]*?font-size: 36px/);
   assert.doesNotMatch(app, /\.gate-choices \.primary, \.gate-choices \.secondary \{ width: 100%/);
-  assert.match(app, /\.gate-screen \.primary[\s\S]*?background: var\(--bark\)/);
-  assert.match(app, /\.gate-screen \.secondary \{[\s\S]*?background: var\(--cream\)/);
+  assert.match(app, /\.gate-home \.primary[\s\S]*?background: var\(--bark\)/);
+  assert.match(app, /\.gate-home \.secondary,\s*\.gate-screen \.secondary \{[\s\S]*?background: transparent/);
+  assert.match(app, /\.gate-hero \{[\s\S]*?background: var\(--melon\)/);
+  assert.match(app, /\.gate-bar \{[\s\S]*?background: var\(--cream\)/);
+  assert.match(app, /\.gate-foot \{[\s\S]*?background: var\(--cream\)/);
   assert.match(app, /\.gate-screen input \{[\s\S]*?background: var\(--cream\)/);
   assert.match(app, /\.gate-screen input \{[\s\S]*?border: 1px solid var\(--tan\)/);
+  const migrate = readFileSync(new URL("../../scripts/migrate.mjs", import.meta.url), "utf8");
+  assert.match(migrate, /could not connect; site build continues/);
   assert.equal(app.includes(".mark-rule"), false);
   assert.equal(app.includes("width: 42%"), false);
   assert.match(app, /\.tabs \{[\s\S]*?padding: 8px 8px calc\(8px \+ env\(safe-area-inset-bottom\)\)/);
@@ -145,8 +154,10 @@ test("a desktop pin uses the home screen icon", () => {
   assert.deepEqual(size(appIcon), { w: 1024, h: 1024 });
   assert.equal(appIcon[25], 2, "app icon is opaque RGB");
 
-  assert.match(worker, /const CACHE = "neatly-os-static-v6"/);
+  assert.match(worker, /const CACHE = "neatly-os-static-v7"/);
   assert.equal(worker.includes("sortlight-static"), false);
+  assert.equal(worker.includes("sortlight-shell"), false);
+  assert.match(worker, /const SHELL = "neatly-os-shell-v1"/);
   assert.equal(worker.includes("favicon.ico"), false);
   assert.match(worker, /pathname === "\/favicon-32\.png"/);
   assert.match(worker, /pathname === "\/neatly-os-icon\.svg"/);

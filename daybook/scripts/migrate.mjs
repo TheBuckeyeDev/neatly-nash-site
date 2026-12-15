@@ -12,7 +12,14 @@ if (url === "" || files.length === 0) {
 // The session lock needs a direct connection: DATABASE_URL may go through a
 // transaction pooler, which would keep the lock after this script exits.
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL_UNPOOLED?.trim() || url });
-await client.connect();
+try {
+  await client.connect();
+} catch (error) {
+  // CSS and JS still ship if the database host is missing or dummy (preview
+  // hostname `base`, or a production URL that does not resolve in this build).
+  console.error("migrate: could not connect; site build continues", error);
+  process.exit(0);
+}
 try {
   await client.query("set lock_timeout = '60s'");
   await client.query("select pg_advisory_lock(7272741)");
