@@ -7,21 +7,21 @@
   <meta name="application-name" content="Neatly OS">
   <meta name="apple-mobile-web-app-title" content="Neatly OS">
   <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="description" content="Every home in order, and a good living for the people who bring it. A quote from your day rate, a deposit that holds the day, and an invoice for what is still due.">
+  <meta name="description" content="Snap a photo, send a quote, collect the deposit. Built for home organizers and cleaners.">
   <link rel="canonical" href="https://neatlyos.com/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Neatly OS: quotes, deposits and invoices for home organizers and cleaners">
-  <meta property="og:description" content="Every home in order, and a good living for the people who bring it. A quote from your day rate, a deposit that holds the day, and an invoice for what is still due.">
+  <meta property="og:description" content="Snap a photo, send a quote, collect the deposit. Built for home organizers and cleaners.">
   <meta property="og:url" content="https://neatlyos.com/">
   <meta property="og:image" content="https://neatlyos.com/assets/og-share-v2.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Neatly OS. You do the work. Neatly OS runs the book.">
+  <meta property="og:image:alt" content="Neatly OS. You do the work. Neatly OS does the paperwork.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Neatly OS: quotes, deposits and invoices for home organizers and cleaners">
-  <meta name="twitter:description" content="Every home in order, and a good living for the people who bring it. A quote from your day rate, a deposit that holds the day, and an invoice for what is still due.">
+  <meta name="twitter:description" content="Snap a photo, send a quote, collect the deposit. Built for home organizers and cleaners.">
   <meta name="twitter:image" content="https://neatlyos.com/assets/og-share-v2.png">
-  <meta name="twitter:image:alt" content="Neatly OS. You do the work. Neatly OS runs the book.">
+  <meta name="twitter:image:alt" content="Neatly OS. You do the work. Neatly OS does the paperwork.">
   <meta name="theme-color" content="#FBF7EE">
   <link rel="icon" href="/neatly-os-icon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
@@ -30,8 +30,7 @@
   <link rel="stylesheet" href="css/marketing.css">
   <script>
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      /* Hero phone only. From a photo stays static (no pe-play). */
-      document.documentElement.classList.add("basket-play", "hero-play");
+      document.documentElement.classList.add("hero-play");
     }
   </script>
   <script type="application/ld+json">
@@ -42,7 +41,7 @@
     "applicationCategory": "BusinessApplication",
     "operatingSystem": "Web",
     "url": "https://neatlyos.com/",
-    "description": "Every home in order, and a good living for the people who bring it. A quote from your day rate, a deposit that holds the day, and an invoice for what is still due.",
+    "description": "Snap a photo, send a quote, collect the deposit. Built for home organizers and cleaners.",
     "softwareHelp": "https://neatlyos.com/support/",
     "termsOfService": "https://neatlyos.com/terms/",
     "privacyPolicy": "https://neatlyos.com/privacy/"
@@ -54,9 +53,8 @@
   <header class="site-header">
     <div class="wrap bar">
       <a class="lockup" href="/" aria-label="neatly os, home">
-        <span class="lockup-stack">
-          <span class="lockup-neatly">neatly</span>
-          <span class="lockup-os">os</span>
+        <span class="lockup-inline">
+          <span class="lockup-word"><span class="lockup-neatly">neatly</span> <span class="lockup-os">os</span></span>
           <svg class="lockup-sign" viewBox="190 684 650 72" aria-hidden="true" focusable="false">
             <path d="M212 702Q512 736 812 702" fill="none" stroke="var(--bark)" stroke-width="34" stroke-linecap="round"/>
           </svg>
@@ -71,7 +69,6 @@
       </nav>
       <div class="header-actions">
         <a class="login-link" href="login/">Log in</a>
-        <!-- [[NICHOLAS: should every Try it free open Create account directly?]] -->
         <a class="button header-cta" href="https://app.neatlyos.com" rel="noopener">Try it free</a>
       </div>
     </div>
@@ -79,161 +76,93 @@
   <main id="main">
     <section class="hero">
       <div class="wrap">
-      <div class="hero-grid">
-        <div class="hero-copy">
-          <h1><span class="h1-line">You do the work.</span><span class="h1-line">Neatly OS runs the book.</span></h1>
-          <!-- [[NICHOLAS: one plain line naming photo, quote, deposit and invoice, if he wants it above the fold]] -->
-          <p class="lede">Every home in order, and a good living for the people who bring it.</p>
-          <div class="hero-cta-stack">
-            <a class="button hero-cta" href="https://app.neatlyos.com" rel="noopener">Try it free</a>
-            <p class="hero-free">Free while we build. No card needed.</p>
-            <ul class="hero-does" aria-label="What it does">
-              <li>
-                <a href="/#from-photo">
-                  <svg class="does-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="12" cy="12" r="3.2"/><path d="M4 8.5h3.2l1.2-2h7.2l1.2 2H20"/></svg>
-                  <span>A quote from a photo</span>
-                </a>
-              </li>
-              <li>
-                <a href="/features/#deposit">
-                  <svg class="does-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>
-                  <span>A deposit holds the day</span>
-                </a>
-              </li>
-              <li>
-                <a href="/features/#clients">
-                  <svg class="does-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 19.5c.7-3.4 3.1-5 6.5-5s5.8 1.6 6.5 5"/></svg>
-                  <span>Clients in one list</span>
-                </a>
-              </li>
-              <li>
-                <a href="/features/#texts">
-                  <svg class="does-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H10l-4 3v-3H5A1.5 1.5 0 0 1 3.5 15V8A1.5 1.5 0 0 1 5 6.5z"/></svg>
-                  <span>Texts from your number</span>
-                </a>
-              </li>
-            </ul>
-          </div>
-        </div>
-        <figure class="device hero-device" data-slot="hero-flow" aria-label="From a photo. Pantry, stuffed. About 18 hours, 2¼ of your days. $1,350 from your day rate, plus about $90 supplies.">
-          <div class="device-frame">
-            <div class="device-screen">
-              <div class="device-island" aria-hidden="true"><span></span></div>
-              <div class="hero-stage is-held" data-hero-loop aria-hidden="true">
-                <div class="loop-rail">
-                  <span class="loop-dot loop-anim"></span>
-                  <span class="loop-dot loop-anim"></span>
-                  <span class="loop-dot loop-anim"></span>
-                  <span class="loop-dot loop-anim"></span>
-                </div>
-                <div class="loop-scene loop-photo-result loop-anim">
-                  <p class="loop-kicker">From the photo</p>
-                  <p class="loop-detail">Pantry · Stuffed</p>
-                  <p class="loop-figure loop-amount">$1,350</p>
-                  <p class="loop-muted">+ about $90 supplies</p>
-                  <p class="loop-say">About 18 hours, 2¼ of your days</p>
-                  <p class="loop-say">$1,200 to $1,350</p>
-                  <p class="loop-note">From your day rate. You edit before it goes out.</p>
-                </div>
-                <div class="loop-scene loop-photo-add loop-anim">
-                  <p class="loop-kicker">Photo added</p>
-                  <p class="loop-muted">Add a photo. The dollars wait on your day rate.</p>
-                  <span class="photo-file">Photo or video</span>
-                  <figure class="photo-shot photo-shot-wide">
-                    <img src="img/pantry-hires.jpg" width="1152" height="864" alt="">
-                  </figure>
-                  <p class="loop-note">The Reset is one space put back in order.</p>
-                </div>
-                <div class="loop-scene loop-photo-read loop-anim">
-                  <p class="loop-kicker">From the photo</p>
-                  <p class="loop-muted">Reading the room on your device.</p>
-                  <span class="photo-file">Photo or video</span>
-                  <figure class="photo-shot photo-shot-wide">
-                    <img src="img/pantry-hires.jpg" width="1152" height="864" alt="">
-                  </figure>
-                  <p class="loop-say">Pantry. Stuffed, so the day runs long.</p>
-                </div>
-                <div class="loop-scene loop-photo-sent loop-anim">
-                  <p class="loop-kicker">Estimate edited</p>
-                  <p class="loop-name">Maya Ellis</p>
-                  <p class="loop-detail">Pantry · Franklin</p>
-                  <p class="loop-figure loop-amount">$1,350</p>
-                  <p class="loop-muted">+ about $90 supplies</p>
-                  <span class="loop-primary">Send the estimate</span>
-                  <p class="loop-note">You edit the number before it goes out.</p>
-                </div>
-              </div>
-              <button type="button" class="loop-pause" data-hero-pause aria-pressed="false" aria-label="Pause">
-                <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M9 6v12M15 6v12"/>
-                </svg>
-                <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M9 6.5v11l9-5.5z"/>
-                </svg>
-              </button>
-              <div class="device-home" aria-hidden="true"></div>
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <h1><span class="h1-line">You do the work.</span><span class="h1-line">Neatly OS does the paperwork.</span></h1>
+            <p class="lede">Snap a photo, send a quote, collect the deposit. Built for home organizers and cleaners.</p>
+            <div class="hero-cta-stack">
+              <a class="button hero-cta" href="https://app.neatlyos.com" rel="noopener">Try it free</a>
+              <p class="hero-free">Free while we build. No card needed.</p>
             </div>
           </div>
-        </figure>
-      </div>
+          <figure class="device hero-device" aria-label="A pantry photo becomes a quote: $1,350, about 18 hours, plus about $90 supplies.">
+            <div class="device-frame" aria-hidden="true">
+              <div class="device-screen">
+                <div class="device-island"><span></span></div>
+                <div class="hero-stage" data-hero-once>
+                  <div class="loop-scene loop-photo-add hero-once-photo">
+                    <p class="loop-kicker">From the photo <span class="tag tag-on-cream">Beta</span></p>
+                    <p class="loop-detail">Pantry · Stuffed</p>
+                    <figure class="photo-shot photo-shot-wide">
+                      <img src="img/pantry-hires.jpg" width="1152" height="864" alt="">
+                    </figure>
+                    <p class="loop-say">Pantry. Stuffed, so the day runs long.</p>
+                  </div>
+                  <div class="loop-scene loop-photo-result hero-once-quote">
+                    <p class="loop-kicker">Quote <span class="tag tag-on-cream">Beta</span></p>
+                    <p class="loop-detail">Pantry · Stuffed</p>
+                    <p class="loop-figure loop-amount">$1,350</p>
+                    <p class="loop-muted">+ about $90 supplies</p>
+                    <p class="loop-say">About 18 hours, 2¼ of your days</p>
+                    <p class="loop-note">From your day rate. You edit before it goes out.</p>
+                  </div>
+                </div>
+                <div class="device-home"></div>
+              </div>
+            </div>
+          </figure>
+        </div>
       </div>
     </section>
 
-    <!-- [[NICHOLAS: final section name]] -->
-    <!-- [[NICHOLAS: which is the headline figure for a stuffed pantry, $1,350 or $1,275? The app has the same mismatch, so its wording may need to change too]] -->
-    <!-- [[NICHOLAS: a real pantry photo you own or may use, at least 1,128 x 840 px, and whether a client consent line is needed. Interim img/pantry-hires.jpg is generated stand-in.]] -->
-    <!-- [[NICHOLAS: approved step labels]] -->
-    <!-- [[NICHOLAS: OK to show the sample day rate on the public site?]] -->
-    <!-- [[NICHOLAS: can Look around open on Price a room? If yes, give the URL; if not, link to Look around]] -->
-    <!-- [[NICHOLAS: do supplies stay about $90 at every level?]] -->
-    <section class="band band-melon" id="from-photo" data-photo-estimate data-reveal>
-      <div class="wrap photo-estimate">
-        <header class="photo-estimate-head">
-          <h2>From a photo <span class="tag">Beta</span></h2>
-          <p class="how-lead">Add a photo. How full the room looks is read on your device. The dollars come from your day rate. You edit the price before it goes out.</p>
+    <section class="band band-cream" id="how" data-reveal>
+      <div class="wrap">
+        <header class="section-head">
+          <h2>One job, start to finish</h2>
+          <p class="how-lead">Maya Ellis. One pantry. One price that stays the same from quote to paid.</p>
         </header>
-        <div class="photo-pair" data-pe-pair>
-          <div class="photo-col" data-pe-photo>
-            <div class="photo-step" data-pe-step="1">
-              <p class="photo-step-label"><span class="photo-step-num">1</span> Add a photo</p>
-              <p class="photo-step-words">Photo or video</p>
-            </div>
-            <figure class="photo-before" aria-label="Before photo of a pantry">
-              <img src="img/pantry-hires.jpg" width="1152" height="864" alt="Pantry before" decoding="async">
-              <span class="photo-scan" aria-hidden="true"></span>
-              <span class="photo-file">Photo or video</span>
+        <ol class="job-story" aria-label="Maya Ellis pantry job">
+          <li>
+            <p class="job-story-label">Photo</p>
+            <figure class="job-story-shot">
+              <img src="img/pantry-hires.jpg" width="1152" height="864" alt="Messy pantry before the job" decoding="async">
             </figure>
-          </div>
-          <div class="photo-bridge" data-pe-arrow aria-hidden="true">
-            <span class="photo-arrow"></span>
-          </div>
-          <div class="photo-result-col" data-pe-card>
-            <div class="photo-step" data-pe-step="2">
-              <p class="photo-step-label"><span class="photo-step-num">2</span> Estimate</p>
-              <p class="photo-step-words">From the photo</p>
-            </div>
-            <article class="result-card" data-pe-result aria-label="Pantry, stuffed. About 18 hours, 2¼ of your days. $1,350 from your day rate, plus about $90 supplies.">
-              <p class="result-room" data-pe-room>Pantry · Stuffed</p>
-              <p class="result-price" data-pe-price>$1,350</p>
-              <!-- [[NICHOLAS: supplies and range for Pretty neat, Normal and Messy, or keep them hidden]] -->
-              <p class="result-supplies" data-pe-supplies>+ about $90 supplies</p>
-              <ul class="result-facts">
-                <li data-pe-hours>About 18 hours, 2¼ of your days</li>
-                <li data-pe-rate>Your day rate, $600</li>
-                <li data-pe-range>$1,200 to $1,350</li>
-              </ul>
-              <p class="result-callout" data-pe-callout>From your day rate. You edit before it goes out.</p>
-            </article>
-            <div class="photo-step" data-pe-step="3">
-              <p class="photo-step-label"><span class="photo-step-num">3</span> Send</p>
-              <p class="photo-step-words">Send the estimate</p>
-            </div>
-            <a class="button result-send" data-pe-send href="https://app.neatlyos.com" rel="noopener">Send the estimate</a>
-          </div>
+            <p class="job-story-meta">Pantry · Stuffed</p>
+          </li>
+          <li>
+            <p class="job-story-label">Quote</p>
+            <p class="job-story-figure" aria-hidden="true">$1,350</p>
+            <p class="job-story-meta">About 18 hours · + about $90 supplies</p>
+          </li>
+          <li>
+            <p class="job-story-label">Deposit</p>
+            <p class="job-story-figure" aria-hidden="true">$675</p>
+            <p class="job-story-meta">Half holds the day</p>
+          </li>
+          <li>
+            <p class="job-story-label">Paid in full</p>
+            <p class="job-story-figure" aria-hidden="true">$1,350</p>
+            <p class="job-story-meta">Invoice SL-1001</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="band band-melon" id="from-photo" data-photo-estimate data-reveal>
+      <div class="wrap photo-estimate fullness-block">
+        <header class="photo-estimate-head section-head">
+          <h2>Price by how full it is <span class="tag">Beta</span></h2>
+          <p class="how-lead">How full the room looks is read on your device. The dollars come from your day rate. You edit the price before it goes out.</p>
+          <p class="photo-ladder-note">Sample with a $600 day rate</p>
+        </header>
+        <div class="fullness-stage">
+          <p class="fullness-price" data-pe-price aria-live="polite">$1,350</p>
+          <p class="fullness-hours" data-pe-hours>About 18 hours, 2¼ of your days</p>
+          <p class="fullness-room" data-pe-room>Pantry · Stuffed</p>
+          <p class="result-supplies" data-pe-supplies hidden>+ about $90 supplies</p>
+          <p class="result-rate" data-pe-range hidden>$1,200 to $1,350</p>
         </div>
         <div class="photo-ladder-block" data-pe-ladder>
-          <h3 class="photo-ladder-title">How full it looks changes the price</h3>
-          <p class="photo-ladder-note">Sample with a $600 day rate.</p>
           <ol class="photo-ladder" role="radiogroup" aria-label="How full it looks">
             <li role="radio" aria-checked="false" tabindex="-1" data-level="pretty-neat" style="--ladder:600">
               <span class="ladder-label">Pretty neat</span>
@@ -260,152 +189,94 @@
               <span class="ladder-meta">About 18 hours, 2¼ days</span>
             </li>
           </ol>
-          <!-- [[NICHOLAS: wording for a "tap a level" hint, or none]] -->
+        </div>
+        <div class="photo-pair" data-pe-pair hidden aria-hidden="true">
+          <div data-pe-photo></div>
+          <div data-pe-card></div>
         </div>
         <p class="photo-try">
           <a class="button" href="https://app.neatlyos.com" rel="noopener">Try it free</a>
-          <a class="see-all" href="/features/#quote">See the draft</a>
         </p>
       </div>
     </section>
 
-    <section class="band band-cream" id="how" data-reveal>
-      <div class="wrap split">
-        <div>
-          <h2>How it works</h2>
-          <p class="how-lead">Add a photo, or pick the room and how full it looks. The quote starts from your day rate on your device. You edit that price before it goes out. A deposit holds the day, and the invoice lists what is still due.</p>
-          <ol class="steps">
-            <li>Photo or room.</li>
-            <li>Edit the price.</li>
-            <li>Deposit holds the day.</li>
-          </ol>
+    <!-- Before/after: hidden until a real after photo is added. Shoot the same pantry, same angle and light, after the reset: clear shelves, labeled bins, doors open to match the before. At least 1128×840. -->
+    <section class="band band-cream before-after is-waiting" id="before-after" hidden data-reveal>
+      <div class="wrap">
+        <header class="section-head">
+          <h2>Before and after</h2>
+          <p class="how-lead">The same pantry, before the visit and after.</p>
+        </header>
+        <div class="ba-slider" data-ba-slider>
+          <img class="ba-before" src="img/pantry-hires.jpg" width="1152" height="864" alt="Pantry before" decoding="async">
+          <img class="ba-after" src="img/pantry-hires.jpg" width="1152" height="864" alt="Pantry after. Replace with a real after photo." decoding="async">
+          <label class="ba-range">
+            <span class="sr">Compare before and after</span>
+            <input type="range" min="0" max="100" value="50" aria-label="Compare before and after">
+          </label>
         </div>
-        <figure class="device device-center" data-slot="how-1">
-          <div class="device-frame">
-            <div class="device-screen">
-              <div class="device-island" aria-hidden="true"><span></span></div>
-              <!-- [[NICHOLAS: new full-screen app capture at 1170 x 2532 (or any 390:844 ratio, at least 768 px wide) for Price a room / from a photo (How it works)]] -->
-              <img src="img/how-quote-clean.png" width="700" height="980" alt="A pantry draft: $750 to $1,200, most likely $750, plus about $90 in supplies." decoding="async">
-              <div class="device-home" aria-hidden="true"></div>
-            </div>
-          </div>
-          <figcaption class="phone-callout">$750 to $1,200, most likely $750</figcaption>
-        </figure>
       </div>
     </section>
 
     <section class="band band-sage" id="does" data-reveal>
       <div class="wrap">
-        <h2>What it does</h2>
-        <ul class="does">
+        <header class="section-head">
+          <h2>Everything else</h2>
+          <p class="how-lead">The rest of the book, kept short.</p>
+        </header>
+        <ul class="else-list">
           <li>
-            <a href="/#from-photo">
-              <svg class="does-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="12" cy="12" r="3.2"/><path d="M4 8.5h3.2l1.2-2h7.2l1.2 2H20"/></svg>
-              <span>A quote from a photo</span>
-            </a>
-            <span class="tag">Beta</span>
+            <strong>Clients</strong>
+            <span>One list for every visit and quote.</span>
           </li>
           <li>
-            <a href="/features/#deposit">
-              <svg class="does-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>
-              <span>A deposit holds the day</span>
-            </a>
+            <strong>Texts from your number</strong>
+            <span>Send and reply without leaving the book.</span>
           </li>
           <li>
-            <a href="/features/#clients">
-              <svg class="does-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 19.5c.7-3.4 3.1-5 6.5-5s5.8 1.6 6.5 5"/></svg>
-              <span>Clients in one list</span>
-            </a>
+            <strong>Repeat visits</strong>
+            <span>Book the next one from a finished job.</span>
           </li>
           <li>
-            <a href="/features/#texts">
-              <svg class="does-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H10l-4 3v-3H5A1.5 1.5 0 0 1 3.5 15V8A1.5 1.5 0 0 1 5 6.5z"/></svg>
-              <span>Texts from your number</span>
-            </a>
+            <strong>A helper</strong>
+            <span>They see the visit. They do not see your prices.</span>
+          </li>
+          <li>
+            <strong>Invoices</strong>
+            <span>Real numbers like SL-1001. What is still due, in one place.</span>
+          </li>
+          <li>
+            <strong>Tax export</strong>
+            <span>Income, expenses, and mileage when you need them.</span>
           </li>
         </ul>
-        <div class="does-phones">
-          <figure class="device device-static" aria-label="Deposit. Maya Ellis. Half holds the day. Mark deposit paid. Good for 14 days.">
-            <div class="device-frame">
-              <div class="device-screen">
-                <div class="device-island" aria-hidden="true"><span></span></div>
-                <div class="static-scene">
-                  <p class="loop-kicker">Deposit</p>
-                  <p class="loop-name">Maya Ellis</p>
-                  <p class="loop-detail">The Reset · Franklin</p>
-                  <p class="loop-figure loop-amount">$300</p>
-                  <p class="loop-say">Half holds the day for Maya Ellis.</p>
-                  <span class="loop-primary">Mark deposit paid</span>
-                  <p class="loop-note">Good for 14 days.</p>
-                </div>
-                <div class="device-home" aria-hidden="true"></div>
-              </div>
-            </div>
-            <figcaption class="phone-callout">Half holds the day for Maya Ellis.</figcaption>
-          </figure>
-          <figure class="device device-static" aria-label="Booked. Maya Ellis. Dec 13. $600, deposit $300 in.">
-            <div class="device-frame">
-              <div class="device-screen">
-                <div class="device-island" aria-hidden="true"><span></span></div>
-                <div class="static-scene">
-                  <p class="loop-kicker">Booked</p>
-                  <p class="loop-name">Maya Ellis</p>
-                  <p class="loop-detail">The Reset · Franklin</p>
-                  <p class="loop-figure">Dec 13</p>
-                  <p class="loop-money">$600<small>deposit $300 in</small></p>
-                  <p class="loop-status">Booked</p>
-                  <span class="loop-primary">Put it on the calendar</span>
-                  <p class="loop-note">$1,800 booked · $3,750 waiting.</p>
-                </div>
-                <div class="device-home" aria-hidden="true"></div>
-              </div>
-            </div>
-            <figcaption class="phone-callout">$1,800 booked · $3,750 waiting.</figcaption>
-          </figure>
-        </div>
       </div>
     </section>
 
     <section class="band band-cream" id="paid" data-reveal>
-      <div class="wrap paid-layout">
+      <div class="wrap paid-layout paid-tight">
         <div>
-          <h2>How you get paid</h2>
-          <p>Pay links work today.</p>
+          <h2>Get paid</h2>
+          <p class="how-lead">Pay links work today.</p>
         </div>
-        <div class="paid-row">
-          <ul class="chips" aria-label="Pay apps">
-            <li>Venmo</li>
-            <li>Cash App</li>
-            <li>Stripe</li>
-            <li>Square</li>
-            <li>Chime</li>
-          </ul>
-          <figure class="device" data-slot="pay-chips">
-            <div class="device-frame">
-              <div class="device-screen">
-                <div class="device-island" aria-hidden="true"><span></span></div>
-                <div class="pay-panel" aria-hidden="true">
-                  <p class="pay-title">Invoices</p>
-                  <div class="pay-item">
-                    <div>
-                      <p class="pay-name">Maya Ellis</p>
-                      <p class="pay-meta">SL-1001 · <span class="pay-pill">Due</span> Dec 15</p>
-                    </div>
-                    <p class="pay-amt">$300</p>
-                  </div>
-                  <div class="pay-item">
-                    <div>
-                      <p class="pay-name">Avery Quinn</p>
-                      <p class="pay-meta">SL-new · <span class="pay-pill pay-pill-paid">Paid</span> Nov 25</p>
-                    </div>
-                    <p class="pay-amt">$600</p>
-                  </div>
-                </div>
-                <div class="device-home" aria-hidden="true"></div>
-              </div>
-            </div>
-          </figure>
-        </div>
+        <ul class="chips" aria-label="Pay apps">
+          <li>Venmo</li>
+          <li>Cash App</li>
+          <li>Stripe</li>
+          <li>Square</li>
+          <li>Chime</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band band-cream" id="data" data-reveal>
+      <div class="wrap measure">
+        <header class="section-head">
+          <h2>Your data</h2>
+        </header>
+        <p>Your book stays on your phone or in your browser. There is no cloud backup in this version.</p>
+        <p>Keep a copy from Business when you can. If you lose the device, that copy is how you bring the book back.</p>
+        <p><a class="see-all" href="/faq/">Read the FAQ</a></p>
       </div>
     </section>
 
@@ -417,8 +288,8 @@
           <p>Yes. Add a photo on the quote. How full the room looks is read on your device. The dollars come from your day rate. There is no cloud photo reader in this version.</p>
         </details>
         <details>
-          <summary>Do I need to be technical?</summary>
-          <p>No. You add a client, a price, and a date.</p>
+          <summary>Where does my data live?</summary>
+          <p>On your phone or in your browser. Keep a copy from Business. If you lose the device, restore from that copy. <a href="/faq/">More in the FAQ</a>.</p>
         </details>
         <details>
           <summary>Can I use it on a computer?</summary>
@@ -442,33 +313,32 @@
   <footer class="site-footer">
     <div class="wrap">
       <a class="lockup" href="/" aria-label="neatly os, home">
-        <span class="lockup-stack">
-          <span class="lockup-neatly">neatly</span>
-          <span class="lockup-os">os</span>
+        <span class="lockup-inline">
+          <span class="lockup-word"><span class="lockup-neatly">neatly</span> <span class="lockup-os">os</span></span>
           <svg class="lockup-sign" viewBox="190 684 650 72" aria-hidden="true" focusable="false">
             <path d="M212 702Q512 736 812 702" fill="none" stroke="var(--bark)" stroke-width="34" stroke-linecap="round"/>
           </svg>
         </span>
       </a>
       <div class="iphone-lockup" id="notify">
-          <div class="iphone-lockup-row">
-            <img class="iphone-lockup-icon" src="icon-192.png" width="48" height="48" alt="">
-            <div class="iphone-lockup-copy">
-              <p class="iphone-lockup-name">Neatly OS for iPhone</p>
-              <span class="tag">Coming soon</span>
-            </div>
+        <div class="iphone-lockup-row">
+          <img class="iphone-lockup-icon" src="icon-192.png" width="48" height="48" alt="">
+          <div class="iphone-lockup-copy">
+            <p class="iphone-lockup-name">Neatly OS for iPhone</p>
+            <span class="tag">Coming soon</span>
           </div>
-          <button type="button" class="notify-open" data-notify-open aria-expanded="false" aria-controls="notify-form-footer">Notify me</button>
-          <form class="stack notify-form" id="notify-form-footer" name="notify" method="POST" action="/api/notify" data-netlify="true" netlify-honeypot="bot-field" data-notify-form data-success="We'll email you when it's on the App Store.">
-            <input type="hidden" name="form-name" value="notify">
-            <p class="hp"><label>Leave this empty<input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
-            <label>Email
-              <input type="email" name="email" autocomplete="email" required>
-            </label>
-            <button class="button" type="submit">Notify me</button>
-            <p class="form-note" data-form-status role="status"></p>
-          </form>
         </div>
+        <button type="button" class="notify-open" data-notify-open aria-expanded="false" aria-controls="notify-form-footer">Notify me</button>
+        <form class="stack notify-form" id="notify-form-footer" name="notify" method="POST" action="/api/notify" data-netlify="true" netlify-honeypot="bot-field" data-notify-form data-success="We'll email you when it's on the App Store.">
+          <input type="hidden" name="form-name" value="notify">
+          <p class="hp"><label>Leave this empty<input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+          <label>Email
+            <input type="email" name="email" autocomplete="email" required>
+          </label>
+          <button class="button" type="submit">Notify me</button>
+          <p class="form-note" data-form-status role="status"></p>
+        </form>
+      </div>
       <nav class="footer-links" aria-label="More">
         <a href="/for-organizers/">For organizers</a>
         <a href="/for-cleaners/">For cleaners</a>
@@ -483,9 +353,8 @@
   </footer>
   <script>
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      document.documentElement.classList.add("has-reveal", "step-play");
+      document.documentElement.classList.add("has-reveal");
       var reveal = document.querySelectorAll("[data-reveal]");
-      var steps = document.querySelector("#how .steps");
       if ("IntersectionObserver" in window) {
         var watcher = new IntersectionObserver(function (entries) {
           entries.forEach(function (entry) {
@@ -493,51 +362,11 @@
             entry.target.classList.add("in");
             watcher.unobserve(entry.target);
           });
-        }, { threshold: 0.2 });
+        }, { threshold: 0.15 });
         reveal.forEach(function (el) { watcher.observe(el); });
-        if (steps) {
-          var stepWatcher = new IntersectionObserver(function (entries) {
-            entries.forEach(function (entry) {
-              if (!entry.isIntersecting) return;
-              entry.target.classList.add("is-in");
-              stepWatcher.unobserve(entry.target);
-            });
-          }, { threshold: 0.2 });
-          stepWatcher.observe(steps);
-        }
       } else {
         reveal.forEach(function (el) { el.classList.add("in"); });
-        if (steps) steps.classList.add("is-in");
       }
-    }
-    function bindLoop(stage, pauseBtn) {
-      if (!stage) return;
-      var userPaused = false;
-      var off = true;
-      function holdLoop() {
-        stage.classList.toggle("is-held", userPaused || off);
-      }
-      if (pauseBtn) {
-        pauseBtn.addEventListener("click", function () {
-          userPaused = !userPaused;
-          pauseBtn.setAttribute("aria-pressed", userPaused ? "true" : "false");
-          pauseBtn.setAttribute("aria-label", userPaused ? "Play" : "Pause");
-          holdLoop();
-        });
-      }
-      if ("IntersectionObserver" in window) {
-        var loopWatcher = new IntersectionObserver(function (entries) {
-          off = !entries[0].isIntersecting;
-          holdLoop();
-        });
-        loopWatcher.observe(stage);
-      } else {
-        off = false;
-        holdLoop();
-      }
-    }
-    if (document.documentElement.classList.contains("hero-play")) {
-      bindLoop(document.querySelector("[data-hero-loop]"), document.querySelector("[data-hero-pause]"));
     }
   </script>
   <script src="config.js"></script>
