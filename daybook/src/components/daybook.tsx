@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type Ref, type SetStateAction } from "react";
 import { Tabs, type Section } from "./tabs";
 import {
   clearSessionBook,
@@ -58,7 +58,15 @@ import { LATER_SECTIONS, LEAD_SECTIONS, connectBanner } from "../lib/tools";
 import { bookingTerms, depositCents, nudgeText, withNudges } from "../lib/estimate";
 import { threadComplianceLine } from "../lib/sms";
 import { ProductRunPanel } from "./run";
-import { hashPassword, memberHasLogin, passwordProblem, sealPassword, usernameProblem } from "../lib/auth";
+import {
+  DEMO_ORGANIZER,
+  hashPassword,
+  isDemoLogin,
+  memberHasLogin,
+  passwordProblem,
+  sealPassword,
+  usernameProblem,
+} from "../lib/auth";
 import { serverSessionOn } from "../lib/session-flag";
 import { recordSignInTry, signInLimited } from "../lib/signin-limit";
 import { EMPTY } from "../lib/empty";
@@ -763,7 +771,7 @@ function DaybookScreens({
   }
 
   function openOwnBook(
-    fields: { businessName: string; dayRateCents: number; username: string; passwordSalt: string; passwordHash: string },
+    fields: { businessName?: string; dayRateCents?: number; username: string; passwordSalt: string; passwordHash: string },
     fresh: boolean,
   ): { field: "name" | "rate" | "username" | "password"; message: string } | null {
     openBook().leaveLookAround();
@@ -1724,6 +1732,26 @@ function DaybookScreens({
                 setFace("today");
                 setTool(null);
               };
+              if (isDemoLogin(username, password)) {
+                openBook().leaveLookAround();
+                setBookMemory(undefined);
+                setPeek(false);
+                const localHash = await hashPassword(password, openBook().saltFor(username));
+                const already = openBook().signInWith(username, localHash);
+                if (!("error" in already)) {
+                  recordSignInTry(true);
+                  enter();
+                  return null;
+                }
+                const seeded = openBook().openSeededDemo(utcToday());
+                if ("error" in seeded) {
+                  recordSignInTry(false);
+                  return seeded.error;
+                }
+                recordSignInTry(true);
+                enter();
+                return null;
+              }
               const hash = await hashPassword(password, openBook().saltFor(username));
               const signed = openBook().signInWith(username, hash);
               if ("error" in signed) {
@@ -3038,6 +3066,72 @@ function BasketMark() {
   );
 }
 
+function EyeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
+function EyeOffIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M3 3l18 18" />
+      <path d="M9.9 5.2A10.6 10.6 0 0 1 12 5c6 0 9.5 7 9.5 7a16.6 16.6 0 0 1-3.2 3.9" />
+      <path d="M6.1 6.6A16.4 16.4 0 0 0 2.5 12s3.5 7 9.5 7a10.4 10.4 0 0 0 4.2-.9" />
+      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+    </svg>
+  );
+}
+
+function PasswordField({
+  value,
+  onChange,
+  name,
+  autoComplete,
+  enterKeyHint,
+  invalid,
+  describedBy,
+  inputRef,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  name: string;
+  autoComplete: string;
+  enterKeyHint?: "go" | "next" | "done";
+  invalid?: boolean;
+  describedBy?: string;
+  inputRef?: Ref<HTMLInputElement>;
+}) {
+  const [shown, setShown] = useState(false);
+  return (
+    <span className="password-wrap">
+      <input
+        ref={inputRef}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        name={name}
+        type={shown ? "text" : "password"}
+        autoComplete={autoComplete}
+        enterKeyHint={enterKeyHint}
+        aria-invalid={invalid ? true : undefined}
+        aria-describedby={describedBy}
+      />
+      <button
+        className="password-toggle"
+        type="button"
+        aria-label={shown ? "Hide password" : "Show password"}
+        aria-pressed={shown}
+        onClick={() => setShown((open) => !open)}
+      >
+        {shown ? <EyeOffIcon /> : <EyeIcon />}
+      </button>
+    </span>
+  );
+}
+
 function FirstRun({
   askBusiness,
   onOpen,
@@ -3048,7 +3142,7 @@ function FirstRun({
 }: {
   askBusiness: boolean;
   onOpen: (
-    fields: { businessName: string; dayRateCents: number; username: string; passwordSalt: string; passwordHash: string },
+    fields: { username: string; passwordSalt: string; passwordHash: string },
     fresh: boolean,
   ) => { field: "name" | "rate" | "username" | "password"; message: string } | null;
   onJoin: (code: string) => Promise<string | null>;
@@ -3056,33 +3150,16 @@ function FirstRun({
   onBack?: () => void;
   onLookAround: () => void;
 }) {
-  const [name, setName] = useState("");
-  const [rate, setRate] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState<{ field: "name" | "rate" | "username" | "password"; message: string } | null>(null);
   const [joining, setJoining] = useState(false);
   const [code, setCode] = useState("");
   const [joinError, setJoinError] = useState("");
-  const nameField = useRef<HTMLInputElement>(null);
-  const rateField = useRef<HTMLInputElement>(null);
   const userField = useRef<HTMLInputElement>(null);
   const passwordField = useRef<HTMLInputElement>(null);
 
   async function submit() {
-    if (askBusiness && name.trim() === "") {
-      setProblem({ field: "name", message: "Add your business name. Clients see it on estimates." });
-      nameField.current?.focus();
-      return;
-    }
-    if (askBusiness) {
-      const cents = Math.round(Number(rate.replace(/[^\d.]/g, "") || 0) * 100);
-      if (!Number.isFinite(cents) || cents < 5000 || cents > 1000000) {
-        setProblem({ field: "rate", message: "Add a day rate between $50 and $10,000." });
-        rateField.current?.focus();
-        return;
-      }
-    }
     const user = usernameProblem(username);
     const pass = passwordProblem(password);
     if (user) {
@@ -3102,18 +3179,10 @@ function FirstRun({
       return;
     }
     const sealed = await sealPassword(password);
-    const found = onOpen(
-      {
-        businessName: name,
-        dayRateCents: Math.round(Number(rate.replace(/[^\d.]/g, "") || 0) * 100),
-        username,
-        ...sealed,
-      },
-      askBusiness,
-    );
+    const found = onOpen({ username, ...sealed }, askBusiness);
     setProblem(found);
-    if (found?.field === "name") nameField.current?.focus();
-    if (found?.field === "rate") rateField.current?.focus();
+    if (found?.field === "username") userField.current?.focus();
+    if (found?.field === "password") passwordField.current?.focus();
   }
 
   return (
@@ -3136,48 +3205,11 @@ function FirstRun({
       <h2>{askBusiness ? "Create account" : "Add a sign-in"}</h2>
       <p className="say">
         {askBusiness
-          ? "Your business name and day rate, once, then a username and password. The same sign-in works on another phone."
-          : "A username and password, once. The jobs already on this phone stay."}
+          ? "A username or email and a password. The same sign-in works on another phone."
+          : "A username or email and a password, once. The jobs already on this phone stay."}
       </p>
-      {askBusiness ? (
-        <>
-          <label className={problem?.field === "name" ? "field bad" : "field"}>
-            Your business name
-            <input
-              ref={nameField}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="Clients see it on estimates"
-              autoComplete="organization"
-              aria-invalid={problem?.field === "name"}
-              aria-describedby={problem?.field === "name" ? "create-name-error" : undefined}
-            />
-            {problem?.field === "name" ? (
-              <span id="create-name-error" className="field-error" role="alert">
-                {problem.message}
-              </span>
-            ) : null}
-          </label>
-          <label className={problem?.field === "rate" ? "field bad" : "field"}>
-            Your day rate, $
-            <input
-              ref={rateField}
-              value={rate}
-              onChange={(event) => setRate(event.target.value)}
-              inputMode="decimal"
-              aria-invalid={problem?.field === "rate"}
-              aria-describedby={problem?.field === "rate" ? "create-rate-error" : undefined}
-            />
-            {problem?.field === "rate" ? (
-              <span id="create-rate-error" className="field-error" role="alert">
-                {problem.message}
-              </span>
-            ) : null}
-          </label>
-        </>
-      ) : null}
       <label className={problem?.field === "username" ? "field bad" : "field"}>
-        Username
+        Username or email
         <input
           ref={userField}
           value={username}
@@ -3196,15 +3228,14 @@ function FirstRun({
       </label>
       <label className={problem?.field === "password" ? "field bad" : "field"}>
         Password
-        <input
-          ref={passwordField}
+        <PasswordField
+          inputRef={passwordField}
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          onChange={setPassword}
           name="password"
-          type="password"
           autoComplete="new-password"
-          aria-invalid={problem?.field === "password"}
-          aria-describedby={problem?.field === "password" ? "create-pass-error" : undefined}
+          invalid={problem?.field === "password"}
+          describedBy={problem?.field === "password" ? "create-pass-error" : undefined}
         />
         {problem?.field === "password" ? (
           <span id="create-pass-error" className="field-error" role="alert">
@@ -3266,6 +3297,19 @@ function SignIn({
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState("");
   const [signingIn, setSigningIn] = useState(initialUsername !== "");
+  const [filling, setFilling] = useState(false);
+
+  async function runDemo() {
+    if (filling) return;
+    setFilling(true);
+    setSigningIn(true);
+    setUsername(DEMO_ORGANIZER.username);
+    setPassword(DEMO_ORGANIZER.password);
+    setProblem("");
+    const error = await onSubmit(DEMO_ORGANIZER.username, DEMO_ORGANIZER.password);
+    setProblem(error ?? "");
+    setFilling(false);
+  }
 
   if (!signingIn) {
     return (
@@ -3278,6 +3322,9 @@ function SignIn({
           </button>
           <button className="secondary" type="button" onClick={onLookAround}>
             Look around
+          </button>
+          <button className="secondary" type="button" disabled={filling} onClick={() => void runDemo()}>
+            Try the demo
           </button>
           <button className="text-btn gate-signin" type="button" onClick={() => setSigningIn(true)}>
             Have an account? Log in
@@ -3306,7 +3353,7 @@ function SignIn({
       <p className="value-line">{VALUE_LINE}</p>
       <h2>Log in</h2>
       <label className={problem ? "field bad" : "field"}>
-        Username
+        Username or email
         <input
           value={username}
           onChange={(event) => setUsername(event.target.value)}
@@ -3320,15 +3367,14 @@ function SignIn({
       </label>
       <label className={problem ? "field bad" : "field"}>
         Password
-        <input
+        <PasswordField
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          onChange={setPassword}
           name="password"
-          type="password"
           autoComplete="current-password"
           enterKeyHint="go"
-          aria-invalid={problem ? true : undefined}
-          aria-describedby={problem ? "login-error" : undefined}
+          invalid={Boolean(problem)}
+          describedBy={problem ? "login-error" : undefined}
         />
         {problem ? (
           <span id="login-error" className="field-error" role="alert">
@@ -3344,6 +3390,18 @@ function SignIn({
           Forgot password
         </button>
       </div>
+      <aside className="demo-sign">
+        <p className="demo-kicker">Demo organizer</p>
+        <p>
+          Username <strong>{DEMO_ORGANIZER.username}</strong>
+        </p>
+        <p>
+          Password <strong>{DEMO_ORGANIZER.password}</strong>
+        </p>
+        <button className="secondary" type="button" disabled={filling} onClick={() => void runDemo()}>
+          Fill and sign in
+        </button>
+      </aside>
       <p className="gate-note">This sign-in works on another phone. The book stays on this phone until you share it.</p>
       <SiteLink />
       <LegalLinks onPick={onLegal} />
@@ -3386,16 +3444,18 @@ function ForgotPassword({
       <p className="say">This sets a new lock on this phone. You don't need the old password.</p>
       <label className={problem ? "field bad" : "field"}>
         New password
-        <input value={password} onChange={(event) => setPassword(event.target.value)} name="new-password" type="password" autoComplete="new-password" />
+        <PasswordField value={password} onChange={setPassword} name="new-password" autoComplete="new-password" invalid={Boolean(problem)} />
       </label>
       <label className="field">
         Again
-        <input value={again} onChange={(event) => setAgain(event.target.value)} name="confirm-password" type="password" autoComplete="new-password" />
+        <PasswordField value={again} onChange={setAgain} name="confirm-password" autoComplete="new-password" />
         {problem ? <span className="field-error">{problem}</span> : null}
       </label>
-      <button className="primary" type="submit">
-        Save and log in
-      </button>
+      <div className="gate-choices">
+        <button className="primary" type="submit">
+          Save and log in
+        </button>
+      </div>
       <SiteLink />
       <LegalLinks onPick={onLegal} />
     </form>

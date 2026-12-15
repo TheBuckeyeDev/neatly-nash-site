@@ -29,7 +29,16 @@ import { addTransition, canMove, cleanTransitions, stateFromLegacy, stateName, s
 import { cleanClock, clocksInOrder } from "./when";
 import { cleanDraft, cleanRequests, newRequest, type DraftRange, type Request, type RequestStatus } from "./capture";
 import { FIRST_INVOICE, issueInvoiceNumber, numberInvoices } from "./invoice";
-import { cleanUsername, looksLikeHash, looksLikeSalt, memberHasLogin, nameFromUsername, usernameProblem, DECOY_SALT } from "./auth";
+import {
+  cleanUsername,
+  looksLikeHash,
+  looksLikeSalt,
+  memberHasLogin,
+  nameFromUsername,
+  usernameProblem,
+  DECOY_SALT,
+  DEMO_ORGANIZER,
+} from "./auth";
 import { PRODUCT_NAME } from "./product";
 import { cleanChecklist, type SpaceCheck } from "./install";
 import { cleanPlan, type SpacePlan } from "./plan";
@@ -297,7 +306,53 @@ export function openBook(memory: Memory = bookMemory()) {
       if (planted) write(memory, shelf);
       return read(memory);
     },
-    /** Clears the sample and opens her own empty book, with her business name, day rate, and sign-in. */
+    /** Opens a writable sample signed in as the public demo organizer. Empty phones and leftover samples get the seed. A real account stays. */
+    openSeededDemo(today: string): Shelf | { error: string } {
+      const existing = memory.getItem(STORAGE_KEY) ? read(memory) : null;
+      const owner = existing?.crew.find((member) => member.role === "owner");
+      if (existing && owner && memberHasLogin(owner) && !existing.sample) {
+        if (
+          owner.username === DEMO_ORGANIZER.username &&
+          owner.passwordSalt === DEMO_ORGANIZER.passwordSalt &&
+          owner.passwordHash === DEMO_ORGANIZER.passwordHash
+        ) {
+          existing.signedIn = owner.id;
+          write(memory, existing);
+          return read(memory);
+        }
+        return { error: "This phone already has an account. Log in with it." };
+      }
+      if (
+        existing &&
+        owner &&
+        memberHasLogin(owner) &&
+        owner.username === DEMO_ORGANIZER.username &&
+        owner.passwordSalt === DEMO_ORGANIZER.passwordSalt &&
+        owner.passwordHash === DEMO_ORGANIZER.passwordHash
+      ) {
+        existing.signedIn = owner.id;
+        write(memory, existing);
+        return read(memory);
+      }
+      write(
+        memory,
+        {
+          ...demoShelf(today),
+          feed: [],
+          messages: demoMessages(),
+          waiting: demoWaiting(),
+          posted: [],
+          crew: crewWithDemoLogin(),
+          expenses: demoExpenses(today),
+          requests: [],
+          signedIn: CREW_OWNER,
+          sample: true,
+        },
+        true,
+      );
+      return read(memory);
+    },
+    /** Clears the sample and opens her own empty book. Business name and day rate default until she sets them. */
     startOwn(value: {
       businessName?: unknown;
       dayRateCents?: unknown;
@@ -307,11 +362,9 @@ export function openBook(memory: Memory = bookMemory()) {
       code?: unknown;
     }): Shelf | { error: "name" | "rate" | "username" | "password" | "code"; message: string } {
       const businessName = cleanPerson(value.businessName, 80);
-      if (businessName === "") return { error: "name", message: "Add your business name. Clients see it on estimates." };
       const rate = Number(value.dayRateCents);
-      if (!Number.isInteger(rate) || rate < 5000 || rate > 1000000) {
-        return { error: "rate", message: "Add a day rate between $50 and $10,000." };
-      }
+      const dayRateCents =
+        Number.isInteger(rate) && rate >= 5000 && rate <= 1000000 ? rate : DEFAULT_SETTINGS.dayRateCents;
       const login = readLogin(value);
       if ("error" in login) return login;
       const code = typeof value.code === "string" ? value.code.trim() : "";
@@ -319,7 +372,7 @@ export function openBook(memory: Memory = bookMemory()) {
       const fresh = emptyShelf();
       write(memory, {
         ...fresh,
-        settings: { ...fresh.settings, businessName, dayRateCents: rate },
+        settings: { ...fresh.settings, businessName, dayRateCents },
         crew: [
           {
             id: CREW_OWNER,
@@ -1198,6 +1251,20 @@ function read(memory: Memory): Shelf {
   } catch {
     return emptyShelf();
   }
+}
+
+function crewWithDemoLogin(): CrewMember[] {
+  return demoCrew().map((member) =>
+    member.role === "owner"
+      ? {
+          ...member,
+          name: nameFromUsername(DEMO_ORGANIZER.username),
+          username: DEMO_ORGANIZER.username,
+          passwordSalt: DEMO_ORGANIZER.passwordSalt,
+          passwordHash: DEMO_ORGANIZER.passwordHash,
+        }
+      : member,
+  );
 }
 
 function emptyShelf(): Shelf {

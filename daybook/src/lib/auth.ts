@@ -1,17 +1,38 @@
 // The password is stored as a hash on this phone, and the same hash can live on the server
-// so another browser can sign in. Testers open a sample with Look around. No shared demo password ships in this app.
+// so another browser can sign in. Look around is a read-only sample. The public demo login
+// plants a writable sample on this phone. That password is a published sample, not a person.
 
 export const DECOY_SALT = "00000000000000000000000000000000";
 
+export const USERNAME_MAX = 80;
+
+/** Public sample sign-in. Hash is SHA-256 of salt:password. Not a real person's password. */
+export const DEMO_ORGANIZER = {
+  username: "organizer",
+  password: "neatly-os",
+  passwordSalt: "d4e0a000000000000000000000000001",
+  passwordHash: "0e871810f64eb4921708348fcf6a18b81ff27c3da5cd1001436546d3065c9abd",
+} as const;
+
 export function cleanUsername(value: unknown): string {
   if (typeof value !== "string") return "";
-  return value.trim().toLowerCase().slice(0, 40);
+  return value.trim().toLowerCase().slice(0, USERNAME_MAX);
+}
+
+function looksLikeEmail(name: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(name);
 }
 
 export function usernameProblem(value: string): string | null {
   const name = cleanUsername(value);
   if (name.length < 3) return "Use at least 3 letters or numbers.";
-  if (!/^[a-z][a-z0-9._-]{2,39}$/.test(name)) return "Start with a letter, then letters, numbers, dots, or dashes.";
+  if (name.includes("@")) {
+    if (!looksLikeEmail(name)) return "Use a real email, or a username with letters, numbers, dots, or dashes.";
+    return null;
+  }
+  if (!/^[a-z][a-z0-9._-]{2,79}$/.test(name)) {
+    return "Start with a letter, then letters, numbers, dots, or dashes. An email also works.";
+  }
   return null;
 }
 
@@ -24,7 +45,13 @@ export function passwordProblem(value: string): string | null {
 export function nameFromUsername(username: string): string {
   const name = cleanUsername(username);
   if (name === "") return "";
-  return name.charAt(0).toUpperCase() + name.slice(1);
+  const local = name.includes("@") ? name.slice(0, name.indexOf("@")) : name;
+  if (local === "") return "";
+  return local.charAt(0).toUpperCase() + local.slice(1);
+}
+
+export function isDemoLogin(username: string, password: string): boolean {
+  return cleanUsername(username) === DEMO_ORGANIZER.username && password === DEMO_ORGANIZER.password;
 }
 
 export function looksLikeSalt(value: unknown): value is string {

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sealPassword } from "./auth.ts";
+import { DEMO_ORGANIZER, hashPassword, sealPassword } from "./auth.ts";
 import { openBook } from "./book.ts";
 import { planDay } from "./day.ts";
+import { DEFAULT_SETTINGS } from "./pricing.ts";
 import { DEMO_MAYA_JOB, demoShelf } from "./sample.ts";
 
 function memory() {
@@ -80,11 +81,7 @@ test("the first sample day picks up the rest of the business", () => {
 test("the sample says it's a sample, and Start my own opens her empty book with her name and day rate", async () => {
   const book = openBook(memory());
   assert.equal(book.plantDemo("2026-12-07").sample, true);
-  assert.deepEqual(book.startOwn({ businessName: " ", dayRateCents: 60000 }), {
-    error: "name",
-    message: "Add your business name. Clients see it on estimates.",
-  });
-  assert.equal("error" in book.startOwn({ businessName: "Tidy Nest", dayRateCents: 0 }), true);
+  assert.equal("error" in book.startOwn({ businessName: " ", dayRateCents: 60000 }), true);
   const own = book.startOwn({ businessName: "Tidy Nest", dayRateCents: 72000, username: "tidy", ...(await sealPassword("tidy-nest-book")) });
   assert.ok(!("error" in own));
   assert.equal(own.sample, false);
@@ -99,4 +96,43 @@ test("the sample says it's a sample, and Start my own opens her empty book with 
   const reopened = book.plantDemo("2026-12-07");
   assert.equal(reopened.sample, false);
   assert.equal(reopened.jobs.length, 0);
+});
+
+test("create account can default the business name and day rate, and an email username is stored", async () => {
+  const book = openBook(memory());
+  const own = book.startOwn({ username: "sarah@example.com", ...(await sealPassword("tidy-nest-book")) });
+  assert.ok(!("error" in own));
+  assert.equal(own.settings.businessName, "");
+  assert.equal(own.settings.dayRateCents, DEFAULT_SETTINGS.dayRateCents);
+  assert.equal(own.crew[0]?.username, "sarah@example.com");
+  assert.equal(own.sample, false);
+});
+
+test("an empty phone can open the public demo login without a prior seed", async () => {
+  const book = openBook(memory());
+  const opened = book.openSeededDemo("2026-12-07");
+  assert.ok(!("error" in opened));
+  assert.equal(opened.sample, true);
+  assert.equal(opened.peek === true, false);
+  assert.equal(opened.jobs.length, 10);
+  assert.equal(opened.signedIn, opened.crew.find((member) => member.role === "owner")?.id);
+  assert.equal(opened.crew.find((member) => member.role === "owner")?.username, DEMO_ORGANIZER.username);
+  assert.equal(JSON.stringify(opened).includes(DEMO_ORGANIZER.password), false);
+  const hash = await hashPassword(DEMO_ORGANIZER.password, book.saltFor(DEMO_ORGANIZER.username));
+  const signed = book.signInWith(DEMO_ORGANIZER.username, hash);
+  assert.ok(!("error" in signed));
+  const again = book.openSeededDemo("2026-12-08");
+  assert.ok(!("error" in again));
+  assert.equal(again.jobs.length, opened.jobs.length);
+});
+
+test("the demo login does not replace a real account", async () => {
+  const book = openBook(memory());
+  const own = book.startOwn({ username: "krista", ...(await sealPassword("tidy-nest-book")) });
+  assert.ok(!("error" in own));
+  const blocked = book.openSeededDemo("2026-12-07");
+  assert.deepEqual(blocked, { error: "This phone already has an account. Log in with it." });
+  assert.equal(book.load().crew[0]?.username, "krista");
+  assert.equal(book.load().sample, false);
+  assert.equal(book.load().jobs.length, 0);
 });

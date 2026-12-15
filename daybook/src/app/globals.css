@@ -1377,6 +1377,35 @@ label.file-btn.primary { background: var(--bark); border-color: var(--bark); col
 .gate-screen .field { margin-top: 16px; }
 .field-error { display: block; margin-top: 4px; color: var(--danger); }
 .field.bad input { border-color: var(--danger); }
+.password-wrap {
+  position: relative;
+  display: block;
+}
+.password-wrap input { padding-right: 3.25rem; }
+.password-toggle {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--bark);
+  display: grid;
+  place-items: center;
+}
+.password-toggle svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
 .photo-start {
   display: flex;

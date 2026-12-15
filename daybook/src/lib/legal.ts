@@ -13,6 +13,7 @@ export const PRIVACY: LegalPage = {
     "Before any photo could be posted with your marketing, you choose whether names stay off, names stay on, or you want to be tagged. That choice is saved with a time stamp.",
     "Your sign-in works on another phone with the same username and password. The password is saved as a hash on this phone and on the Neatly OS server. Neatly OS does not sell your information.",
     "Look around opens a read-only sample in this tab only. It cannot text, email, share, or take a payment.",
+    "A public demo login opens a sample book on this phone. Those credentials are printed on the sign-in screen. It is not a real business account.",
     "Texts to clients open your phone. You are responsible for consent, opt-out, and carrier rules for business texting. Neatly OS does not send texts from a server in this version.",
     "If you make a share code, a copy of the book is stored so another phone can open that code. If you connect a pay account, that account's key stays on the Neatly OS server so a job can get a pay link. The password for the pay account stays on that company's site.",
     "A helper you add sees only the visits you pass, not your prices and not the rest of the book.",
