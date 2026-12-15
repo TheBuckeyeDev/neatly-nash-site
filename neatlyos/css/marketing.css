@@ -2132,6 +2132,7 @@ html.pe-play .photo-estimate:not(.pe-done) .photo-step-label::after {
   transform: scaleX(0);
 }
 html.pe-play .photo-estimate:not(.pe-done) [data-pe-arrow],
+html.pe-play .photo-estimate:not(.pe-done) [data-pe-arrow-2],
 html.pe-play .photo-estimate:not(.pe-done) [data-pe-result],
 html.pe-play .photo-estimate:not(.pe-done) [data-pe-supplies],
 html.pe-play .photo-estimate:not(.pe-done) [data-pe-hours],
@@ -2139,6 +2140,7 @@ html.pe-play .photo-estimate:not(.pe-done) [data-pe-rate],
 html.pe-play .photo-estimate:not(.pe-done) [data-pe-range],
 html.pe-play .photo-estimate:not(.pe-done) [data-pe-callout],
 html.pe-play .photo-estimate:not(.pe-done) [data-pe-send],
+html.pe-play .photo-estimate:not(.pe-done) [data-pe-step="3"] .photo-step-words,
 html.pe-play .photo-estimate:not(.pe-done) .photo-ladder li {
   opacity: 0;
 }
@@ -2168,6 +2170,12 @@ html.pe-play .photo-estimate.pe-run [data-pe-step="1"] .photo-step-label::after 
 }
 html.pe-play .photo-estimate.pe-run [data-pe-arrow] {
   animation: pe-fade 300ms var(--ease-out) 900ms forwards;
+}
+html.pe-play .photo-estimate.pe-run [data-pe-arrow-2] {
+  animation: pe-fade 300ms var(--ease-out) 2600ms forwards;
+}
+html.pe-play .photo-estimate.pe-run [data-pe-step="3"] .photo-step-words {
+  animation: pe-rise 240ms var(--ease-out) 2700ms forwards;
 }
 html.pe-play .photo-estimate.pe-run [data-pe-result] {
   animation: pe-rise 320ms var(--ease-out) 1000ms forwards;
@@ -2970,29 +2978,7 @@ html.pe-play .photo-estimate.pe-run [data-pe-send].pe-press {
   align-items: center;
 }
 
-/* Home fullness two-column */
-@media (min-width: 800px) {
-  .fullness-block {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    column-gap: clamp(32px, 5vw, 64px);
-    row-gap: var(--space-24);
-    align-items: start;
-  }
-  .fullness-block .photo-estimate-head {
-    grid-column: 1 / -1;
-  }
-  .fullness-block .fullness-stage {
-    grid-column: 1;
-  }
-  .fullness-block .photo-ladder-block {
-    grid-column: 2;
-    margin-top: 0;
-  }
-  .fullness-block .photo-try {
-    grid-column: 1 / -1;
-  }
-}
+/* Home photo-estimate sequence uses shared .photo-flow */
 
 /* Home deposit: text + phones */
 .deposit-layout {
