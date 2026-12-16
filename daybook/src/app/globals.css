@@ -1217,7 +1217,7 @@ body:has(.app.gate)::before { display: none; }
 }
 .gate-headline {
   margin: 0;
-  max-width: 18rem;
+  max-width: 26rem;
   font-family: var(--font-display);
   font-style: normal;
   font-weight: 500;
@@ -1226,7 +1226,22 @@ body:has(.app.gate)::before { display: none; }
   letter-spacing: -0.01em;
   color: var(--bark);
 }
+@media (max-width: 404px) {
+  .gate-headline {
+    font-size: clamp(27px, 8.2vw, 32px);
+    line-height: 1.18;
+  }
+}
 .gate-headline .h1-line { display: block; }
+.gate-subhead {
+  margin: 16px 0 0;
+  max-width: 22rem;
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: 19px;
+  line-height: 1.45;
+  color: var(--bark);
+}
 .gate-home .primary,
 .gate-screen .primary,
 .gate-home a.primary,

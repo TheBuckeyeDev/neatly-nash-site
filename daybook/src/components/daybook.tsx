@@ -14,7 +14,7 @@ import {
   type FeedKind,
   type Visit,
 } from "../lib/book";
-import { OPEN_WAIT_MS, PRODUCT_NAME, VALUE_HEADLINES } from "../lib/product";
+import { OPEN_WAIT_MS, PRODUCT_NAME, VALUE_HEADLINES, VALUE_SUBHEAD } from "../lib/product";
 import { LEAD_SOURCES, accounts, sourceLabel, type Person } from "../lib/clients";
 import {
   BIN_AMAZON,
@@ -3112,13 +3112,16 @@ function Mark({ large = false }: { large?: boolean }) {
 
 function ValueHeadline() {
   return (
-    <h2 className="gate-headline">
-      {VALUE_HEADLINES.map((line) => (
-        <span className="h1-line" key={line}>
-          {line}
-        </span>
-      ))}
-    </h2>
+    <>
+      <h2 className="gate-headline">
+        {VALUE_HEADLINES.map((line) => (
+          <span className="h1-line" key={line}>
+            {line}
+          </span>
+        ))}
+      </h2>
+      <p className="gate-subhead">{VALUE_SUBHEAD}</p>
+    </>
   );
 }
 

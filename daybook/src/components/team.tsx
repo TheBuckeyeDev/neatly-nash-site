@@ -109,7 +109,7 @@ export function TeamScreen({
           <article key={person.id}>
             <h3>{person.name}</h3>
             <p>
-              {person.role === "owner" ? "Runs the book" : "On the visits"} · {person.open} open
+              {person.role === "owner" ? "The owner" : "On the visits"} · {person.open} open
             </p>
             <strong>{formatMoney(person.cents)}</strong>
             {person.role === "helper" ? (
