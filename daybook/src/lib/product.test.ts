@@ -171,11 +171,11 @@ test("the marketing page hands a username to the app and keeps each shot distinc
   const css = readFileSync(new URL("../../../neatlyos/css/marketing.css", import.meta.url), "utf8");
   const page = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
   assert.match(home, /class="lockup-stack"/);
-  assert.match(home, /<h1>AI-native for home organizers\.<\/h1>/);
+  assert.match(home, /AI-native operating system/);
+  assert.match(home, /for home organizers\./);
   assert.match(home, /Removing the clutter from running your business\./);
-  assert.match(home, /og:title" content="Neatly OS: AI-native for home organizers\."/);
+  assert.match(home, /og:title" content="Neatly OS: AI-native operating system for home organizers\."/);
   assert.match(home, /og:description" content="Removing the clutter from running your business\."/);
-  assert.doesNotMatch(home, /operating system/);
   assert.doesNotMatch(home, /We take the busywork/);
   assert.doesNotMatch(home, /Software for home/);
   assert.doesNotMatch(home, /is software/);
