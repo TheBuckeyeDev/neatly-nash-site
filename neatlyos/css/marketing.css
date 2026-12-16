@@ -320,7 +320,8 @@ h2 {
   gap: var(--space-16);
   min-height: 0;
 }
-.hero h1 { margin-bottom: var(--space-16); }
+.hero h1 { margin-bottom: var(--space-16); text-wrap: balance; }
+.hero .h1-line { text-wrap: balance; }
 .lede {
   margin: 0;
   max-width: var(--measure);
