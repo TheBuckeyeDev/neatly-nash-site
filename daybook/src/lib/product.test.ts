@@ -170,10 +170,12 @@ test("the marketing page hands a username to the app and keeps each shot distinc
   const login = readFileSync(new URL("../../../neatlyos/login/index.html", import.meta.url), "utf8");
   const css = readFileSync(new URL("../../../neatlyos/css/marketing.css", import.meta.url), "utf8");
   const page = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
-  assert.match(home, /Software for home organizers\./);
+  assert.match(home, /For home organizers\./);
   assert.match(home, /We take the busywork\./);
-  assert.match(home, /og:title" content="Neatly OS is software for home organizers. We take the busywork."/);
-  assert.match(home, /og:description" content="Neatly OS is software that takes the busywork off home organizers/);
+  assert.match(home, /og:title" content="Neatly OS is for home organizers. We take the busywork."/);
+  assert.match(home, /og:description" content="Neatly OS takes the busywork off home organizers/);
+  assert.doesNotMatch(home, /Software for home/);
+  assert.doesNotMatch(home, /is software/);
   assert.doesNotMatch(home, /runs the book/);
   assert.doesNotMatch(home, /run the book/);
   assert.doesNotMatch(home, /reads the room/);
