@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { Install } from "../components/install";
-import { PRODUCT_NAME, THEME_COLOR, VALUE_LINE } from "../lib/product";
+import { PRODUCT_NAME, THEME_COLOR, VALUE_LINE, VALUE_SUBHEAD } from "../lib/product";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: PRODUCT_NAME,
-  description: VALUE_LINE,
+  description: `${VALUE_LINE} ${VALUE_SUBHEAD}`,
   applicationName: PRODUCT_NAME,
   robots: { index: false, follow: false },
   appleWebApp: {

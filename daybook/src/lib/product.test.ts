@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { isProductName, PAGE_COLOR, PRODUCT_NAME, THEME_COLOR, VALUE_HEADLINES, VALUE_LINE } from "./product.ts";
+import { isProductName, PAGE_COLOR, PRODUCT_NAME, THEME_COLOR, VALUE_HEADLINES, VALUE_LINE, VALUE_SUBHEAD } from "./product.ts";
 
 test("the product name is Neatly OS, and older names still stay off a client's page", () => {
   assert.equal(PRODUCT_NAME, "Neatly OS");
@@ -12,11 +12,16 @@ test("the product name is Neatly OS, and older names still stay off a client's p
   assert.equal(isProductName("Neatly Nash"), false);
   assert.equal(isProductName(""), false);
   assert.equal(isProductName(undefined), false);
-  assert.equal(VALUE_LINE, "It reads the room. It runs the book.");
-  assert.deepEqual([...VALUE_HEADLINES], ["It reads the room.", "It runs the book."]);
+  assert.equal(VALUE_LINE, "AI-native operating system for home organizers.");
+  assert.deepEqual([...VALUE_HEADLINES], ["AI-native operating system", "for home organizers."]);
+  assert.equal(VALUE_SUBHEAD, "Removing the clutter from running your business.");
   assert.equal(THEME_COLOR, "#F2C9A0");
   assert.equal(PAGE_COLOR, "#FBF7EE");
   assert.doesNotMatch(VALUE_LINE, /\u2014/);
+  assert.doesNotMatch(VALUE_LINE, /runs the book/i);
+  assert.doesNotMatch(VALUE_LINE, /reads the room/i);
+  assert.doesNotMatch(VALUE_SUBHEAD, /runs the book/i);
+  assert.doesNotMatch(VALUE_SUBHEAD, /reads the room/i);
 });
 
 test("the installed app and the phone page are named Neatly OS", () => {
@@ -182,6 +187,11 @@ test("the marketing page hands a username to the app and keeps each shot distinc
   assert.doesNotMatch(home, /runs the book/);
   assert.doesNotMatch(home, /run the book/);
   assert.doesNotMatch(home, /reads the room/);
+  const organizers = readFileSync(new URL("../../../neatlyos/for-organizers/index.html", import.meta.url), "utf8");
+  assert.match(organizers, /Removing the clutter from running your business\./);
+  assert.doesNotMatch(organizers, /runs the book/);
+  assert.doesNotMatch(organizers, /run the book/);
+  assert.doesNotMatch(organizers, /reads the room/);
   assert.match(home, /class="hero-sheet"/);
   assert.doesNotMatch(home, /You edit before it goes out/);
   assert.match(home, /Try it free/);

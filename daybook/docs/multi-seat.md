@@ -16,7 +16,7 @@ The crew screen, the ledger, bookings, connections, rates, and Keep a copy still
 
 ## Roles
 
-Two roles, and one owner. The owner is the organizer who runs the book and whose Apple ID will hold the subscription. Everyone else is a helper. A helper is not a second organizer and does not buy Daybook.
+Two roles, and one owner. The owner is the organizer whose Apple ID will hold the subscription. Everyone else is a helper. A helper is not a second organizer and does not buy Daybook.
 
 The owner sees every client, every job, every estimate, and every connection. She also sees rates, the ledger, bookings, the crew, and the backup. Home for her is the whole book, including the open dollars and the visits assigned to helpers. That is a wider Home than the one she has today.
 
