@@ -134,10 +134,41 @@
       border-radius: 999px;
       background: var(--bark);
     }
-    .device-screen img {
-      display: block;
-      width: 100%;
-      height: auto;
+    .og-scene {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 8px;
+      min-height: 420px;
+      padding: 20px 22px 24px;
+      background: var(--cream);
+      color: var(--bark);
+      font-family: "Jost", "Avenir Next", "Segoe UI", sans-serif;
+    }
+    .og-scene p { margin: 0; }
+    .og-kicker {
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .og-detail { font-size: 16px; }
+    .og-amount {
+      font-family: "Cormorant Garamond", Palatino, serif;
+      font-size: 64px;
+      line-height: 1;
+      margin-top: 4px;
+    }
+    .og-muted { font-size: 15px; }
+    .og-say { font-size: 18px; margin-top: 8px; }
+    .og-primary {
+      align-self: flex-start;
+      margin-top: 12px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: var(--bark);
+      color: var(--cream);
+      font-size: 16px;
     }
     .device-home {
       flex: none;
@@ -166,14 +197,21 @@
             <path d="M212 702Q512 736 812 702" fill="none" stroke="var(--bark)" stroke-width="34" stroke-linecap="round"/>
           </svg>
         </div>
-        <h1><span class="h1-line">AI-native operating system</span><span class="h1-line">for home organizers.</span></h1>
-        <p class="lede">Removing the clutter from running your business.</p>
+        <h1><span class="h1-line">Price a room from a photo.</span><span class="h1-line">A deposit holds the day.</span></h1>
+        <p class="lede">For home organizers.</p>
       </div>
       <figure class="device">
         <div class="device-frame">
           <div class="device-screen">
             <div class="device-island" aria-hidden="true"><span></span></div>
-            <img src="../img/from-photo.png" width="700" height="933" alt="">
+            <div class="og-scene">
+              <p class="og-kicker">Sample · From the photo</p>
+              <p class="og-detail">Pantry · Stuffed</p>
+              <p class="og-amount">$1,350</p>
+              <p class="og-muted">+ about $90 supplies</p>
+              <p class="og-say">The day runs long.</p>
+              <p class="og-primary">Send the quote</p>
+            </div>
             <div class="device-home" aria-hidden="true"></div>
           </div>
         </div>

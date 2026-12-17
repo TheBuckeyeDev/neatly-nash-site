@@ -731,18 +731,6 @@
     img.addEventListener("error", fromImage, { once: true });
   }
 
-  function bindBeforeAfter() {
-    document.querySelectorAll("[data-ba-slider]").forEach(function (slider) {
-      var input = slider.querySelector("input[type=range]");
-      if (!input) return;
-      function paint() {
-        slider.style.setProperty("--ba", input.value + "%");
-      }
-      input.addEventListener("input", paint);
-      paint();
-    });
-  }
-
   function bindPhoneSwipe() {
     document.querySelectorAll("[data-phone-swipe]").forEach(function (scroller) {
       var phones = Array.prototype.slice.call(scroller.querySelectorAll(".device"));
@@ -770,7 +758,8 @@
         var i = indexOf();
         if (pager) pager.textContent = (i + 1) + " of " + phones.length;
         dotBtns.forEach(function (btn, di) {
-          btn.setAttribute("aria-current", di === i ? "true" : "false");
+          if (di === i) btn.setAttribute("aria-current", "true");
+          else btn.removeAttribute("aria-current");
         });
       }
 
@@ -785,6 +774,7 @@
       });
 
       if (!scroller.hasAttribute("tabindex")) scroller.setAttribute("tabindex", "0");
+      if (!scroller.getAttribute("role")) scroller.setAttribute("role", "region");
       if (!scroller.getAttribute("aria-label")) {
         scroller.setAttribute("aria-label", "Sample phones. Arrow keys move between them.");
       }
@@ -816,6 +806,5 @@
     bindNotify();
     bindDelete();
     bindPhoneSwipe();
-    bindBeforeAfter();
   });
 })();
