@@ -6,8 +6,8 @@ window.NEATLYOS = {
   /* The app that is live today. */
   appUrl: "https://app.neatlyos.com",
   currentAppUrl: "https://app.neatlyos.com",
-  /* Public support address. Same address the app and neatlynash.com use. */
-  supportEmail: "hello@neatlynash.com",
+  /* Public support address on the product domain. */
+  supportEmail: "hello@neatlyos.com",
   /* Unused. The notify form posts to /api/notify. */
   notifyEndpoint: "",
   pricing: {

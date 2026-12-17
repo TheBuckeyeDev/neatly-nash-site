@@ -1,15 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://neatlyos.com/</loc></url>
-  <url><loc>https://neatlyos.com/features/</loc></url>
-  <url><loc>https://neatlyos.com/pricing/</loc></url>
-  <url><loc>https://neatlyos.com/faq/</loc></url>
-  <url><loc>https://neatlyos.com/about/</loc></url>
-  <url><loc>https://neatlyos.com/for-organizers/</loc></url>
-  <url><loc>https://neatlyos.com/commercial-cleaning/</loc></url>
-  <url><loc>https://neatlyos.com/privacy/</loc></url>
-  <url><loc>https://neatlyos.com/terms/</loc></url>
-  <url><loc>https://neatlyos.com/support/</loc></url>
-  <url><loc>https://neatlyos.com/delete/</loc></url>
-  <url><loc>https://neatlyos.com/login/</loc></url>
+  <url><loc>https://neatlyos.com/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://neatlyos.com/features/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://neatlyos.com/pricing/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://neatlyos.com/faq/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://neatlyos.com/about/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://neatlyos.com/for-organizers/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://neatlyos.com/commercial-cleaning/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://neatlyos.com/privacy/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://neatlyos.com/terms/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://neatlyos.com/support/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://neatlyos.com/delete/</loc><lastmod>2026-12-16</lastmod></url>
 </urlset>

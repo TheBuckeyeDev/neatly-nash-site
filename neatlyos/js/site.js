@@ -101,7 +101,7 @@
       form.reset();
       status.textContent = form.getAttribute("data-success");
     }).catch(function () {
-      status.textContent = "That did not save. Email hello@neatlynash.com.";
+      status.textContent = "That did not save. Email hello@neatlyos.com.";
     });
   }
 
@@ -731,6 +731,18 @@
     img.addEventListener("error", fromImage, { once: true });
   }
 
+  function bindBeforeAfter() {
+    document.querySelectorAll("[data-ba-slider]").forEach(function (slider) {
+      var input = slider.querySelector("input[type=range]");
+      if (!input) return;
+      function paint() {
+        slider.style.setProperty("--ba", input.value + "%");
+      }
+      input.addEventListener("input", paint);
+      paint();
+    });
+  }
+
   function bindPhoneSwipe() {
     document.querySelectorAll("[data-phone-swipe]").forEach(function (scroller) {
       var phones = Array.prototype.slice.call(scroller.querySelectorAll(".device"));
@@ -772,6 +784,20 @@
         });
       });
 
+      if (!scroller.hasAttribute("tabindex")) scroller.setAttribute("tabindex", "0");
+      if (!scroller.getAttribute("aria-label")) {
+        scroller.setAttribute("aria-label", "Sample phones. Arrow keys move between them.");
+      }
+      scroller.addEventListener("keydown", function (event) {
+        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+        if (scroller.scrollWidth <= scroller.clientWidth + 4) return;
+        var i = indexOf();
+        var next = event.key === "ArrowRight" ? Math.min(phones.length - 1, i + 1) : Math.max(0, i - 1);
+        if (next === i) return;
+        event.preventDefault();
+        phones[next].scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
+      });
+
       sync();
     });
   }
@@ -790,5 +816,6 @@
     bindNotify();
     bindDelete();
     bindPhoneSwipe();
+    bindBeforeAfter();
   });
 })();

@@ -188,7 +188,10 @@ test("the marketing page hands a username to the app and keeps each shot distinc
   assert.doesNotMatch(home, /run the book/);
   assert.doesNotMatch(home, /reads the room/);
   const organizers = readFileSync(new URL("../../../neatlyos/for-organizers/index.html", import.meta.url), "utf8");
-  assert.match(organizers, /Removing the clutter from running your business\./);
+  assert.match(organizers, /For home organizers/);
+  assert.match(organizers, /Keep a copy/);
+  assert.match(organizers, /Bring a copy back/);
+  assert.doesNotMatch(organizers, /Removing the clutter from running your business\./);
   assert.doesNotMatch(organizers, /runs the book/);
   assert.doesNotMatch(organizers, /run the book/);
   assert.doesNotMatch(organizers, /reads the room/);

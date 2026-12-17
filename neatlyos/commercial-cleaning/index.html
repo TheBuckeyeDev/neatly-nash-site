@@ -25,6 +25,56 @@
   <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="../css/marketing.css">
+<script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://neatlyos.com/#organization",
+        "name": "Neatly OS",
+        "url": "https://neatlyos.com/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://neatlyos.com/icon-192.png"
+        },
+        "email": "hello@neatlyos.com",
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "email": "hello@neatlyos.com",
+          "contactType": "customer support",
+          "url": "https://neatlyos.com/support/"
+        }
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://neatlyos.com/#website",
+        "name": "Neatly OS",
+        "url": "https://neatlyos.com/",
+        "publisher": {
+          "@id": "https://neatlyos.com/#organization"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Home",
+            "item": "https://neatlyos.com/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Commercial cleaning",
+            "item": "https://neatlyos.com/commercial-cleaning/"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -63,7 +113,7 @@
     </section>
     <section class="band band-sage">
       <div class="wrap">
-        <div class="commercial-roadmap" aria-labelledby="commercial-roadmap-title">
+        <section class="commercial-roadmap" role="region" aria-labelledby="commercial-roadmap-title">
           <h2 id="commercial-roadmap-title" class="subhead">Commercial cleaning waitlist</h2>
           <p>Neatly OS is built for home organizers today. Commercial cleaning is on our roadmap, with no date. Leave your email and we will write to you only about commercial cleaning support. No account, no trial.</p>
           <form
@@ -87,7 +137,7 @@
             <p class="form-consent">We'll only email you about commercial cleaning support. See <a href="/privacy/">Privacy</a>.</p>
             <p class="form-note" data-form-status role="status"></p>
           </form>
-        </div>
+        </section>
       </div>
     </section>
   </main>
