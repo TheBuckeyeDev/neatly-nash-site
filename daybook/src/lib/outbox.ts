@@ -1,5 +1,5 @@
 // Network calls wait here when the phone has no signal, and go out when it does.
-// The queue is stored on the phone, so a cloud photo read still sends after a reload.
+// The queue is stored on the phone, so a waiting call still sends after a reload.
 
 const KEY = "neatly-nash-daybook-outbox";
 

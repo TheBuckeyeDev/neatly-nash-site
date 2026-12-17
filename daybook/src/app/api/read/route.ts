@@ -27,27 +27,20 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     note?: unknown;
     photos?: unknown;
-    fromVideo?: unknown;
     towns?: unknown;
   } | null;
   const note = typeof body?.note === "string" ? body.note.trim().slice(0, 4000) : "";
-  const fromVideo = body?.fromVideo === true;
   const photos = parsePhotos(body?.photos);
   if ("error" in photos) return json({ error: photos.error }, 400);
-  if (note === "" && photos.images.length === 0) return json({ error: "Add a photo, a video, or a note first." }, 400);
-  if (photos.images.length > 0 && !modelConfigured()) {
-    const which = fromVideo ? "A video" : "A photo";
-    return json({ error: `I can't read a ${fromVideo ? "video" : "photo"} yet. Type what you saw, or tap the room.` }, 400);
+  if (photos.images.length > 0) {
+    return json({ error: "A photo is priced on this phone. This version does not send it to a cloud reader." }, 400);
   }
+  if (note === "") return json({ error: "Add a note first." }, 400);
 
   const settings = await readSettings(ownerKey(viewer));
   const towns = phoneTowns(body?.towns, settings.serviceTowns);
   const local = readNote(note, towns);
-  const model = await readWithModel(note, photos.images, towns, local, fromVideo);
-  if (photos.images.length > 0 && !model) {
-    const which = fromVideo ? "video" : "photo";
-    return json({ error: `The ${which} didn't read. Try again, or tap the room.` }, 502);
-  }
+  const model = await readWithModel(note, [], towns, local);
   const fill = model ?? local;
   return json({ fill, source: model ? "model" : "note" });
 }

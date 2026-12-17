@@ -21,7 +21,7 @@ The phone shelf is the book she actually runs. `openBook()` in `daybook/src/lib/
 
 **Visit.** `Visit` on the job: `service`, `spaceIds`, `rooms`, `condition`. That is the structured "what room, how full" the estimate already prices through `priceQuote`.
 
-**Note into a quote.** `NoteFill` in `note.ts` is the shape a messy note becomes: client, town, phone, email, service, rooms, condition, date, materials, and one `understood` sentence. `readNote` does this on the device with the phrases Neatly Nash already uses. `POST /api/read` runs that first, then `readWithModel` in `model.ts` when `DAYBOOK_AI_KEY` and an https model URL are set. A bad model answer is dropped. The model is told not to invent a client, a town, a date, or a dollar price. Photos are at most four JPEG, PNG, or WebP data URLs. A video is four frames of one room. On the phone, `readSight` still scores how full the room looks and refuses to name a room unless it sees shelves or hanging clothes.
+**Note into a quote.** `NoteFill` in `note.ts` is the shape a messy note becomes: client, town, phone, email, service, rooms, condition, date, materials, and one `understood` sentence. `readNote` does this on the device with the phrases the note reader already uses. `POST /api/read` can run `readWithModel` in `model.ts` for a written note when `DAYBOOK_AI_KEY` and an https model URL are set. A bad model answer is dropped. The model is told not to invent a client, a town, a date, or a dollar price. A room photo is not part of that call. On the phone, `readSight` prices the photo from how full the room looks and refuses to name a room unless it sees shelves or hanging clothes.
 
 **Voice.** The estimate already has "Say it," using the browser speech listener. The transcript is written into the note box and then through the same `NoteFill` path.
 
@@ -112,7 +112,7 @@ Status rules, so the two statuses do not fight:
 
 A person can hold several requests and several jobs. The pipeline keeps using the latest job for the board. Home's next card prefers an open request on that job when one exists.
 
-Photos stay on the phone, shrunk, capped at four, JPEG PNG or WebP, which `parsePhotos` already enforces. The image goes to the model only when the key is set. Otherwise `readSight` fills the condition and leaves the room blank.
+Photos stay on the phone, shrunk, capped at four, JPEG PNG or WebP. A photo is priced on the device with `readSight`. This version does not send it to a cloud reader.
 
 Leave the SQL `jobs` table as it is until the shelf and that table are one book. Capture does not depend on it.
 
@@ -120,7 +120,7 @@ Leave the SQL `jobs` table as it is until the shelf and that table are one book.
 
 The model is already a quote reader with a hard fence: it may not invent a person, a town, a date, or a price, and a bad answer is thrown away. Keep that fence. The first work is to aim the same call at the open book.
 
-1. **Propose the tie.** Extend the `/api/read` response, or add `/api/capture` beside it. Send the note, the photos, and the open people and jobs (id, name, phone, town, status, rooms). Return the `NoteFill` it returns today, plus `proposedClientId`, `proposedJobId`, and `confidence`, chosen only from those ids. No id in the list means `unsure` and a null proposal. `readNote` remains the fallback when the key is absent, matching on phone and on the normalized name `personKey` already uses.
+1. **Propose the tie.** Extend the `/api/read` response, or add `/api/capture` beside it. Send the note and the open people and jobs (id, name, phone, town, status, rooms). Do not send room photos. A photo stays on the phone and is priced there. Return the `NoteFill` it returns today, plus `proposedClientId`, `proposedJobId`, and `confidence`, chosen only from those ids. No id in the list means `unsure` and a null proposal. `readNote` remains the fallback when the key is absent, matching on phone and on the normalized name `personKey` already uses.
 
 2. **Write the Home line from that request.** Keep `planDay` as the chooser of the verb. Add a short step in `commandCenter` that, when the winning card has an open request, sets `line` and `why` from `understood` and the transcript. The button stays `call`, `price`, `book`, `calendar`, `text`, `mail`, `done`, or `pay`. The model may phrase the sentence. It may not add a verb.
 

@@ -1,6 +1,6 @@
 // Camera metadata never leaves the phone. Location, the camera model, the time it was taken,
-// and any comments are dropped from a JPEG, PNG, or WebP before it is uploaded. The server drops them again
-// before a photo goes to the model, in case a phone sent one that wasn't cleaned.
+// and any comments are dropped from a JPEG, PNG, or WebP before the photo is kept.
+// This version does not send that photo to a model.
 
 const JPEG_SOI = 0xd8;
 const JPEG_SOS = 0xda;

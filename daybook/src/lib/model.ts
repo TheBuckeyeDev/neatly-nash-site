@@ -1,11 +1,11 @@
-// Optional model. Neatly OS only calls out when both the address and the key are set,
-// and only over https to a public host. A bad answer is dropped. The note reader still runs.
+// Optional model for a written note. Neatly OS only calls out when both the address and the key are set,
+// and only over https to a public host. A room photo is priced on the device and is not sent.
+// A bad answer is dropped. The note reader still runs.
 
 import { stripMetadata } from "./metadata";
 import { mergeNote, sanitizeModelFill, type NoteFill } from "./note";
 
 const TIMEOUT_MS = 12_000;
-const PHOTO_TIMEOUT_MS = 25_000;
 const MAX_PHOTOS = 4;
 const MAX_PHOTO_CHARS = 1_500_000;
 
@@ -31,35 +31,22 @@ export function parsePhotos(value: unknown): { images: string[] } | { error: str
   return { images };
 }
 
-/** What the model is told a picture is. A video is four moments of one room, not four rooms. */
-export function pictureCue(fromVideo: boolean): string {
-  return fromVideo
-    ? "These photos are four moments from one video of a single space. Name that one room and how full it is. Do not treat each moment as a different room."
-    : "The photos are the space. Name the room and how full it is from what you can see.";
-}
-
 export async function readWithModel(
   note: string,
   images: readonly string[],
   towns: readonly string[],
   local: NoteFill,
-  fromVideo = false,
 ): Promise<NoteFill | null> {
+  // A room photo is priced on the device. Do not send it, even when a key is set.
+  if (images.length > 0) return null;
   const url = modelUrl();
   const key = process.env.DAYBOOK_AI_KEY;
   if (!url || !key) return null;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), images.length > 0 ? PHOTO_TIMEOUT_MS : TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   const text =
     `Towns she already serves: ${towns.join(", ") || "none listed"}.\n\n` +
-    (note.trim() ? `Note:\n${note.slice(0, 4000)}` : "No written note. Use the photos.");
-  const content =
-    images.length === 0
-      ? text
-      : [
-          { type: "text", text: `${text}\n\n${pictureCue(fromVideo)}` },
-          ...images.map((image) => ({ type: "image_url", image_url: { url: image } })),
-        ];
+    (note.trim() ? `Note:\n${note.slice(0, 4000)}` : "No written note.");
   try {
     const response = await fetch(url, {
       method: "POST",
@@ -76,7 +63,7 @@ export async function readWithModel(
             role: "system",
             content: SYSTEM_PROMPT,
           },
-          { role: "user", content },
+          { role: "user", content: text },
         ],
       }),
     });
@@ -85,7 +72,7 @@ export async function readWithModel(
     const answer = payload.choices?.[0]?.message?.content;
     if (!answer) return null;
     const parsed = JSON.parse(stripFence(answer)) as unknown;
-    return fillFromModel(local, parsed, images.length > 0);
+    return fillFromModel(local, parsed, false);
   } catch {
     return null;
   } finally {
@@ -95,7 +82,7 @@ export async function readWithModel(
 
 /** What the model is told. Her rate, her clients, and street addresses are never in it. */
 export const SYSTEM_PROMPT =
-  "You turn a home-organizing walkthrough into JSON. Use only the note and the photos. Do not invent a client, a town, a date, or a dollar price. " +
+  "You turn a home-organizing walkthrough into JSON. Use only the note. Do not invent a client, a town, a date, or a dollar price. " +
   "Do not invent a room you cannot see; leave spaceIds empty when unsure. " +
   'Reply with JSON only: {"clientName":"","town":"","phone":"","email":"","service":"","spaceIds":[],"rooms":0,"condition":"","scheduledOn":"","ownedCreditCents":0,"skipMaterials":false,"materialQty":{},"tasks":[],"understood":""}. ' +
   "service is reset, weekday-fix, whole-home, move-in, dorm, or tune-up. " +

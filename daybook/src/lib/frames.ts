@@ -1,6 +1,6 @@
-// A photo is shrunk on the phone before it leaves. A video never leaves:
-// four moments are taken from it and sent as photos of one room.
-// Either way it is redrawn and stripped, so no location or camera details go with it.
+// A photo is shrunk on the phone and stays there. A video stays too:
+// four moments are taken from it and kept as photos of one room.
+// Either way it is redrawn and stripped, so no location or camera details are kept.
 
 import { stripMetadata } from "./metadata";
 

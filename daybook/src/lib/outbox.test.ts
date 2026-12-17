@@ -18,7 +18,7 @@ test("a send waits while offline and goes when the signal is back", async () => 
   assert.deepEqual(sent, ["{\"note\":\"pantry\"}"]);
 });
 
-test("a waiting photo read is still there after the phone is opened again", async () => {
+test("a waiting call is still there after the phone is opened again", async () => {
   const saved = new Map<string, string>();
   const memory = {
     getItem: (key: string) => saved.get(key) ?? null,
@@ -27,7 +27,7 @@ test("a waiting photo read is still there after the phone is opened again", asyn
     },
   };
   const first = createOutbox(async () => ({ ok: false }), memory);
-  void first.send("/api/read", "{\"note\":\"pantry\",\"photos\":[\"data:image/jpeg;base64,aaa\"]}", false);
+  void first.send("/api/read", "{\"note\":\"pantry Thursday\"}", false);
   assert.equal(first.pending(), 1);
   const sent: string[] = [];
   const reopened = createOutbox(async (_url, body) => {
@@ -37,6 +37,6 @@ test("a waiting photo read is still there after the phone is opened again", asyn
   assert.equal(reopened.pending(), 1);
   assert.equal(await reopened.flush(), 1);
   assert.equal(reopened.pending(), 0);
-  assert.match(sent[0] ?? "", /pantry/);
-  assert.match(sent[0] ?? "", /aaa/);
+  assert.match(sent[0] ?? "", /pantry Thursday/);
+  assert.doesNotMatch(sent[0] ?? "", /photos/);
 });
