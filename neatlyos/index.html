@@ -27,25 +27,60 @@
   <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="preload" as="image" href="/img/pantry-hires.jpg" fetchpriority="high">
+  <link rel="preload" as="image" href="/img/pantry-hires.jpg" imagesrcset="/img/pantry-576.avif 576w, /img/pantry-768.avif 768w, /img/pantry-1152.avif 1152w" imagesizes="(min-width: 900px) 300px, 72vw" type="image/avif" fetchpriority="high">
   <link rel="stylesheet" href="css/marketing.css">
-  <script>
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      document.documentElement.classList.add("hero-play", "pe-play");
-    }
-  </script>
+  <script src="js/motion.js" data-motion="hero"></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "Neatly OS",
-    "applicationCategory": "BusinessApplication",
-    "operatingSystem": "Web",
-    "url": "https://neatlyos.com/",
-    "description": "Neatly OS: AI-native operating system for home organizers. Removing the clutter from running your business. Free while we're building it. No card.",
-    "softwareHelp": "https://neatlyos.com/support/",
-    "termsOfService": "https://neatlyos.com/terms/",
-    "privacyPolicy": "https://neatlyos.com/privacy/"
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://neatlyos.com/#organization",
+        "name": "Neatly OS",
+        "url": "https://neatlyos.com/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://neatlyos.com/icon-192.png"
+        },
+        "email": "hello@neatlyos.com",
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "email": "hello@neatlyos.com",
+          "contactType": "customer support",
+          "url": "https://neatlyos.com/support/"
+        }
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://neatlyos.com/#website",
+        "name": "Neatly OS",
+        "url": "https://neatlyos.com/",
+        "publisher": {
+          "@id": "https://neatlyos.com/#organization"
+        }
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://neatlyos.com/#app",
+        "name": "Neatly OS",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web",
+        "url": "https://app.neatlyos.com/",
+        "description": "Neatly OS: AI-native operating system for home organizers. Removing the clutter from running your business. Free while we're building it. No card.",
+        "softwareHelp": "https://neatlyos.com/support/",
+        "termsOfService": "https://neatlyos.com/terms/",
+        "privacyPolicy": "https://neatlyos.com/privacy/",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "publisher": {
+          "@id": "https://neatlyos.com/#organization"
+        }
+      }
+    ]
   }
   </script>
 </head>
@@ -83,23 +118,28 @@
           <div class="hero-copy">
             <h1><span class="h1-line">AI-native operating system</span><span class="h1-line">for home organizers.</span></h1>
             <p class="lede">Removing the clutter from running your business.</p>
+            <p class="hero-hook">Price a room from a photo. A deposit holds the day.</p>
             <div class="hero-cta-stack">
               <a class="button hero-cta" href="https://app.neatlyos.com/?start=create" rel="noopener">Try it free</a>
               <p class="hero-free">Free while we're building it. No card.</p>
             </div>
           </div>
-          <figure class="device hero-device" aria-label="Maya sends a pantry photo. Neatly OS reads it as stuffed, prices the job at $1,350 from her day rate, and the next step is to send the quote. A deposit holds the day.">
+          <figure class="device hero-device" aria-label="Sample. Maya sends a pantry photo. Neatly OS reads it as stuffed, prices the job at $1,350 from her day rate, and the next step is to send the quote. A deposit holds the day.">
             <div class="device-frame" aria-hidden="true">
               <div class="device-screen">
                 <div class="device-island"><span></span></div>
                 <div class="hero-stage" data-hero-once>
                   <div class="hero-read">
-                    <p class="loop-kicker">From Maya</p>
+                    <p class="loop-kicker">Sample · From Maya</p>
                     <figure class="photo-shot photo-shot-wide hero-read-photo">
-                      <img src="img/pantry-hires.jpg" width="1152" height="864" alt="" fetchpriority="high">
+                      <picture>
+              <source type="image/avif" srcset="img/pantry-576.avif 576w, img/pantry-768.avif 768w, img/pantry-1152.avif 1152w" sizes="(min-width: 900px) 300px, 72vw">
+              <source type="image/webp" srcset="img/pantry-576.webp 576w, img/pantry-768.webp 768w, img/pantry-1152.webp 1152w" sizes="(min-width: 900px) 300px, 72vw">
+              <img src="img/pantry-hires.jpg" srcset="img/pantry-576.jpg 576w, img/pantry-768.jpg 768w, img/pantry-hires.jpg 1152w" sizes="(min-width: 900px) 300px, 72vw" width="1152" height="864" alt="" fetchpriority="high">
+            </picture>
                     </figure>
                     <div class="hero-sheet">
-                      <p class="loop-kicker">Next</p>
+                      <p class="loop-kicker">Sample · Next</p>
                       <p class="loop-name">Maya Ellis</p>
                       <p class="loop-detail">Pantry · Stuffed</p>
                       <p class="loop-figure loop-amount">$1,350</p>
@@ -129,7 +169,11 @@
             <p class="photo-step-label"><span class="photo-step-num">1</span> Add a photo</p>
             <p class="photo-step-words">Photo or video</p>
             <figure class="photo-before" aria-label="Before photo of a pantry">
-              <img src="img/pantry-hires.jpg" width="1152" height="864" alt="Pantry before" decoding="async">
+              <picture>
+              <source type="image/avif" srcset="img/pantry-576.avif 576w, img/pantry-768.avif 768w, img/pantry-1152.avif 1152w" sizes="(min-width: 900px) 420px, 92vw">
+              <source type="image/webp" srcset="img/pantry-576.webp 576w, img/pantry-768.webp 768w, img/pantry-1152.webp 1152w" sizes="(min-width: 900px) 420px, 92vw">
+              <img src="img/pantry-hires.jpg" srcset="img/pantry-576.jpg 576w, img/pantry-768.jpg 768w, img/pantry-hires.jpg 1152w" sizes="(min-width: 900px) 420px, 92vw" width="1152" height="864" alt="Sample stand-in pantry photo" decoding="async">
+            </picture>
               <span class="photo-scan" aria-hidden="true"></span>
               <span class="photo-file">Photo or video</span>
             </figure>
@@ -147,7 +191,7 @@
                 <li data-pe-rate>Your day rate, $600</li>
                 <li data-pe-range>$1,200 to $1,350</li>
               </ul>
-              <p class="result-callout" data-pe-callout>From your day rate. You edit before it goes out.</p>
+              <p class="result-callout" data-pe-callout>From your day rate. Change it before it goes out.</p>
             </article>
           </div>
           <div class="photo-flow-arrow" data-pe-arrow-2 aria-hidden="true"></div>
@@ -160,25 +204,25 @@
         <div class="photo-ladder-block" data-pe-ladder>
           <h3 class="photo-ladder-title">How full it looks changes the price</h3>
           <ol class="photo-ladder" role="radiogroup" aria-label="How full it looks">
-            <li role="radio" aria-checked="false" tabindex="-1" data-level="pretty-neat" style="--ladder:600">
+            <li role="radio" aria-checked="false" tabindex="-1" data-level="pretty-neat">
               <span class="ladder-label">Pretty neat</span>
               <span class="ladder-price">$600</span>
               <span class="ladder-bar" aria-hidden="true"></span>
               <span class="ladder-meta">About 8 hours, 1 day</span>
             </li>
-            <li role="radio" aria-checked="false" tabindex="-1" data-level="normal" style="--ladder:750">
+            <li role="radio" aria-checked="false" tabindex="-1" data-level="normal">
               <span class="ladder-label">Normal</span>
               <span class="ladder-price">$750</span>
               <span class="ladder-bar" aria-hidden="true"></span>
               <span class="ladder-meta">About 10 hours, 1¼ days</span>
             </li>
-            <li role="radio" aria-checked="false" tabindex="-1" data-level="messy" style="--ladder:1200">
+            <li role="radio" aria-checked="false" tabindex="-1" data-level="messy">
               <span class="ladder-label">Messy</span>
               <span class="ladder-price">$1,200</span>
               <span class="ladder-bar" aria-hidden="true"></span>
               <span class="ladder-meta">About 16 hours, 2 days</span>
             </li>
-            <li role="radio" aria-checked="true" tabindex="0" data-level="stuffed" class="is-selected" style="--ladder:1350">
+            <li role="radio" aria-checked="true" tabindex="0" data-level="stuffed" class="is-selected">
               <span class="ladder-label">Stuffed</span>
               <span class="ladder-price">$1,350</span>
               <span class="ladder-bar" aria-hidden="true"></span>
@@ -193,16 +237,23 @@
       </div>
     </section>
 
-    <!-- Before/after: hidden until a real after photo is added. Shoot the same pantry, same angle and light, after the reset: clear shelves, labeled bins, doors open to match the before. At least 1128×840. -->
-    <section class="band band-cream before-after is-waiting" id="before-after" hidden data-reveal>
+    <section class="band band-cream before-after" id="before-after" data-reveal>
       <div class="wrap">
         <header class="section-head">
           <h2>Before and after</h2>
-          <p class="how-lead">The same pantry, before the visit and after.</p>
+          <p class="how-lead">Sample slider. Both sides use the same stand-in pantry photo until a real after photo is added.</p>
         </header>
         <div class="ba-slider" data-ba-slider>
-          <img class="ba-before" src="img/pantry-hires.jpg" width="1152" height="864" alt="Pantry before" decoding="async">
-          <img class="ba-after" src="img/pantry-hires.jpg" width="1152" height="864" alt="Pantry after. Replace with a real after photo." decoding="async">
+          <picture class="ba-before">
+              <source type="image/avif" srcset="img/pantry-576.avif 576w, img/pantry-768.avif 768w, img/pantry-1152.avif 1152w" sizes="(min-width: 900px) 720px, 92vw">
+              <source type="image/webp" srcset="img/pantry-576.webp 576w, img/pantry-768.webp 768w, img/pantry-1152.webp 1152w" sizes="(min-width: 900px) 720px, 92vw">
+              <img src="img/pantry-hires.jpg" srcset="img/pantry-576.jpg 576w, img/pantry-768.jpg 768w, img/pantry-hires.jpg 1152w" sizes="(min-width: 900px) 720px, 92vw" width="1152" height="864" alt="Sample stand-in pantry photo, shown as the before." decoding="async">
+            </picture>
+          <picture class="ba-after">
+              <source type="image/avif" srcset="img/pantry-576.avif 576w, img/pantry-768.avif 768w, img/pantry-1152.avif 1152w" sizes="(min-width: 900px) 720px, 92vw">
+              <source type="image/webp" srcset="img/pantry-576.webp 576w, img/pantry-768.webp 768w, img/pantry-1152.webp 1152w" sizes="(min-width: 900px) 720px, 92vw">
+              <img src="img/pantry-hires.jpg" srcset="img/pantry-576.jpg 576w, img/pantry-768.jpg 768w, img/pantry-hires.jpg 1152w" sizes="(min-width: 900px) 720px, 92vw" width="1152" height="864" alt="Sample stand-in. The same pantry photo stands in for the after." decoding="async">
+            </picture>
           <label class="ba-range">
             <span class="sr">Compare before and after</span>
             <input type="range" min="0" max="100" value="50" aria-label="Compare before and after">
@@ -218,7 +269,7 @@
           <p class="how-lead">The quote names the amount that holds the day. You send a pay link. You mark it paid when the money is in.</p>
         </header>
         <div class="deposit-phones">
-          <div class="does-phones" id="does-phones" data-phone-swipe>
+          <div class="does-phones" id="does-phones" data-phone-swipe tabindex="0" aria-label="Deposit and booked samples. Arrow keys move between phones.">
             <figure class="device device-static" aria-label="Deposit. Maya Ellis. Half holds the day. Mark deposit paid. Good for 14 days.">
               <div class="device-frame">
                 <div class="device-screen">
@@ -298,10 +349,19 @@
           <article class="home-promise-card" id="data">
             <svg class="promise-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10 18h4"/></svg>
             <h2>The book stays on this device</h2>
-            <p class="how-lead">There is no cloud backup. Keep a copy if you want a file.</p>
-            <p><a class="see-all" href="/faq/">Read the FAQ</a></p>
+            <p class="how-lead">No cloud backup and no email password reset. Keep a copy saves a file. Bring a copy back loads it.</p>
+            <p><a class="see-all" href="#kept">How your data is kept</a></p>
           </article>
         </div>
+      </div>
+    </section>
+
+    <section class="band band-melon" id="kept" data-reveal>
+      <div class="wrap prose">
+        <h2>How your data is kept</h2>
+        <p>The book stays on the phone or browser you opened. Photos stay there too. A price is figured on that device from how full the room looks and your day rate. This version does not send the photo to a cloud reader.</p>
+        <p>There is no cloud backup, and there is no email password reset. Keep a copy saves a file of the book. Bring a copy back loads that file. A share code can open the book on another device. Photos are not in the share file.</p>
+        <p>Neatly OS does not sell your information. <a href="/privacy/">Privacy</a></p>
       </div>
     </section>
 
@@ -314,7 +374,7 @@
         </details>
         <details>
           <summary>Where does my data live?</summary>
-          <p>On your phone or in your browser. Keep a copy from Business. If you lose the device, restore from that copy. <a href="/faq/">More in the FAQ</a>.</p>
+          <p>On your phone or in your browser. There is no cloud backup and no email password reset. Keep a copy saves a file of the book. Bring a copy back loads it. <a href="/faq/">More in the FAQ</a>.</p>
         </details>
         <details>
           <summary>Can I use it on a computer?</summary>

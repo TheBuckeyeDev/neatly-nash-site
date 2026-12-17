@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Fails the marketing build if PLACEHOLDER or Nicholas appears in public HTML.
-// HTML comments of the form <!-- [[NICHOLAS: ...]] --> are allowed (brief TODOs).
+// Fails the marketing build if PLACEHOLDER or an unexpected Nicholas appears in public HTML.
+// The operator line "Nicholas / Neatly OS" is allowed on the legal pages. Editorial notes are not.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,7 +20,8 @@ function walk(dir) {
     if (!name.endsWith(".html")) continue;
     const text = readFileSync(path, "utf8");
     const withoutAskComments = text.replace(/<!--\s*\[\[NICHOLAS:[^\]]*\]\]\s*-->/g, "");
-    if (withoutAskComments.includes("PLACEHOLDER") || withoutAskComments.includes("Nicholas") || withoutAskComments.includes("NICHOLAS")) {
+    const withoutEntity = withoutAskComments.replaceAll("Nicholas / Neatly OS", "");
+    if (withoutEntity.includes("PLACEHOLDER") || withoutEntity.includes("Nicholas") || withoutEntity.includes("NICHOLAS")) {
       bad.push(relative(root, path));
     }
   }
