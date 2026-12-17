@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
-import { SYSTEM_PROMPT, fillFromModel, modelConfigured, parsePhotos, pictureCue, readWithModel } from "./model.ts";
+import { SYSTEM_PROMPT, fillFromModel, modelConfigured, parsePhotos, readWithModel } from "./model.ts";
 import { readNote } from "./note.ts";
 
 const jpeg = `data:image/jpeg;base64,${"A".repeat(40)}`;
@@ -20,11 +21,6 @@ test("a photo that is not an image is refused", () => {
 test("more than four photos is refused", () => {
   const parsed = parsePhotos([jpeg, jpeg, jpeg, jpeg, jpeg]);
   assert.equal("error" in parsed, true);
-});
-
-test("a video is one room seen four times, and a photo is the room itself", () => {
-  assert.match(pictureCue(true), /one video of a single space/);
-  assert.match(pictureCue(false), /The photos are the space/);
 });
 
 test("no photos is an empty list", () => {
@@ -47,6 +43,43 @@ test("an unsure photo waits for her tap, and a note alone keeps her rooms", () =
   assert.deepEqual(sure.spaceIds, ["pantry"]);
   assert.deepEqual(sure.tasks, ["contain"]);
   assert.equal(fillFromModel(empty, "not json", true).spaceIds, undefined);
+});
+
+test("the read route refuses a photo instead of sending it", () => {
+  const route = readFileSync(new URL("../app/api/read/route.ts", import.meta.url), "utf8");
+  assert.match(route, /A photo is priced on this phone\. This version does not send it to a cloud reader\./);
+  assert.match(route, /readWithModel\(note, \[\], towns, local\)/);
+  assert.doesNotMatch(route, /photos\.images,/);
+});
+
+test("a photo is not sent even when a key is set", async () => {
+  const saved = {
+    url: process.env.DAYBOOK_AI_BASE_URL,
+    key: process.env.DAYBOOK_AI_KEY,
+    model: process.env.DAYBOOK_AI_MODEL,
+  };
+  const realFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = (async () => {
+    called = true;
+    throw new Error("no network in tests");
+  }) as typeof fetch;
+  try {
+    process.env.DAYBOOK_AI_BASE_URL = "https://api.example.com/v1";
+    process.env.DAYBOOK_AI_KEY = "test-key";
+    process.env.DAYBOOK_AI_MODEL = "test-model";
+    assert.equal(modelConfigured(), true);
+    assert.equal(await readWithModel("Packed pantry.", [jpeg], [], readNote("Packed pantry.", [])), null);
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = realFetch;
+    if (saved.url === undefined) delete process.env.DAYBOOK_AI_BASE_URL;
+    else process.env.DAYBOOK_AI_BASE_URL = saved.url;
+    if (saved.key === undefined) delete process.env.DAYBOOK_AI_KEY;
+    else process.env.DAYBOOK_AI_KEY = saved.key;
+    if (saved.model === undefined) delete process.env.DAYBOOK_AI_MODEL;
+    else process.env.DAYBOOK_AI_MODEL = saved.model;
+  }
 });
 
 test("the cloud stays off without a key, and nothing is sent", async () => {
