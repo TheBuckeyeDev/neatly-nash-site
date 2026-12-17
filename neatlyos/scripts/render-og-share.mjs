@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Build-only. Renders scripts/og-share.html to assets/og-share-v3.png (1200×630).
+// Build-only. Renders scripts/og-share.html to assets/og-share-v4.png (1200×630).
 // Also copies to v2, assets/og-share.png, and og.png for stale scrapers.
 // Not run on Netlify. Needs system Chrome and ffmpeg.
 import { spawn } from "node:child_process";
@@ -11,7 +11,8 @@ import { fileURLToPath } from "node:url";
 
 const root = join(fileURLToPath(new URL("..", import.meta.url)));
 const htmlPath = "/scripts/og-share.html";
-const outShare = join(root, "assets", "og-share-v3.png");
+const outShare = join(root, "assets", "og-share-v4.png");
+const outV3 = join(root, "assets", "og-share-v3.png");
 const outV2 = join(root, "assets", "og-share-v2.png");
 const outPrior = join(root, "assets", "og-share.png");
 const outLegacy = join(root, "og.png");
@@ -169,6 +170,7 @@ try {
     ff.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg ${code}`))));
   });
   unlinkSync(tmp2x);
+  copyFileSync(outShare, outV3);
   copyFileSync(outShare, outV2);
   copyFileSync(outShare, outPrior);
   copyFileSync(outShare, outLegacy);
