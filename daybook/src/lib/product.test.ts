@@ -176,11 +176,11 @@ test("the marketing page hands a username to the app and keeps each shot distinc
   const css = readFileSync(new URL("../../../neatlyos/css/marketing.css", import.meta.url), "utf8");
   const page = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
   assert.match(home, /class="lockup-stack"/);
-  assert.match(home, /AI-native operating system/);
-  assert.match(home, /for home organizers\./);
-  assert.match(home, /Removing the clutter from running your business\./);
+  assert.match(home, /<h1><span class="h1-line">AI-native operating system<\/span><span class="h1-line">for home organizers\.<\/span><\/h1>/);
+  assert.match(home, /<p class="lede">Price a room from a photo\. A deposit holds the day\.<\/p>/);
   assert.match(home, /og:title" content="Neatly OS: AI-native operating system for home organizers\."/);
-  assert.match(home, /og:description" content="Removing the clutter from running your business\."/);
+  assert.match(home, /og:description" content="For home organizers\. Neatly OS drafts a price from a photo on your device, and a deposit holds the day\. Free while we're building it\. No card\."/);
+  assert.match(home, /og:image" content="https:\/\/neatlyos\.com\/assets\/og-share-v4\.png"/);
   assert.doesNotMatch(home, /We take the busywork/);
   assert.doesNotMatch(home, /Software for home/);
   assert.doesNotMatch(home, /is software/);
@@ -190,7 +190,7 @@ test("the marketing page hands a username to the app and keeps each shot distinc
   const organizers = readFileSync(new URL("../../../neatlyos/for-organizers/index.html", import.meta.url), "utf8");
   assert.match(organizers, /For home organizers/);
   assert.match(organizers, /Keep a copy/);
-  assert.match(organizers, /Bring a copy back/);
+  assert.match(organizers, /saved a Keep a copy file/);
   assert.doesNotMatch(organizers, /Removing the clutter from running your business\./);
   assert.doesNotMatch(organizers, /runs the book/);
   assert.doesNotMatch(organizers, /run the book/);
