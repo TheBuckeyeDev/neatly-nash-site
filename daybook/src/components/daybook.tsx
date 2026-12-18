@@ -2252,6 +2252,13 @@ function DaybookScreens({
             if (kind === "call") callClient(person.id);
             else textClient(person.id, `Hi ${person.name.split(" ")[0]}, I can help with that. What day works?`);
           }}
+          onOpen={(id) => {
+            setTool(null);
+            setOpenPerson(id);
+            setAddingClient(false);
+            setTab("people");
+            setFace("today");
+          }}
         />
       ) : null}
       {tool === null && face === "quote" ? (
@@ -2497,91 +2504,87 @@ function RepeatVisit({
   );
 }
 
+function WorkRow({
+  name,
+  meta,
+  money,
+  action,
+  onOpen,
+}: {
+  name: string;
+  meta: string;
+  money: string;
+  action?: ReactNode;
+  onOpen?: () => void;
+}) {
+  return (
+    <article className="work-row">
+      <button className="work-main" type="button" onClick={onOpen}>
+        <span>
+          <strong>{name}</strong>
+          <em>{meta}</em>
+        </span>
+        {money ? <b>{money}</b> : null}
+      </button>
+      {action ? <div className="work-act">{action}</div> : null}
+    </article>
+  );
+}
+
 function TodayGlance({
   jobs,
   today,
   onStep,
   inbox = [],
   onInboxReply,
+  onOpen,
 }: {
   jobs: Job[];
   today: string;
   onStep: RunStep;
   inbox?: { id: string; name: string; kind: "text" | "call"; line: string; reply: string; clientId: string }[];
   onInboxReply?: (row: { id: string; name: string; kind: "text" | "call"; line: string; reply: string; clientId: string }) => void;
+  onOpen?: (clientId: string) => void;
 }) {
   const booked = todayStops(jobs, today);
-  const unpaid = jobs.filter((job) => stateOf(job) === "done" && !job.paidOn);
-  const followUps = jobs.filter((job) => job.nudge);
   const reviews = jobs.filter((job) => reviewIsDue(job, today));
+  const bookedLine =
+    booked.length === 0
+      ? "Nothing booked today."
+      : booked.length === 1
+        ? `${booked[0].clientName} is booked today.`
+        : `${booked.map((stop) => stop.clientName).join(", ")} are booked today.`;
   return (
     <div className="band glance" aria-label="Today at a glance">
-      <h3>Booked today</h3>
-      {booked.length === 0 ? (
-        <p className="note-line">Nothing booked today.</p>
-      ) : (
-        booked.map((stop) => {
-          const job = jobs.find((item) => item.id === stop.id);
-          const who = job?.helperName?.trim() || "You";
-          return (
-            <p key={stop.id}>
-              {stop.clientName}. {who} is going.
-            </p>
-          );
-        })
-      )}
-      <h3>Unpaid</h3>
-      {unpaid.length === 0 ? (
-        <p className="note-line">Nothing unpaid.</p>
-      ) : (
-        unpaid.map((job) => (
-          <p key={job.id}>
-            {job.clientName}. {formatMoney(owedCents(job))}{" "}
-            <button className="text-btn" type="button" onClick={() => onStep(job, "pay")}>
-              Mark paid
-            </button>
-          </p>
-        ))
-      )}
-      <h3>Needs a reply</h3>
-      {inbox.length === 0 ? (
-        <p className="note-line">Nobody is waiting on a reply.</p>
-      ) : (
-        inbox.map((row) => (
-          <p key={row.id}>
-            {row.name}. {row.line}{" "}
+      <p className="note-line">{bookedLine}</p>
+      {inbox.map((row) => (
+        <WorkRow
+          key={row.id}
+          name={row.name}
+          meta={row.line}
+          money=""
+          onOpen={row.clientId ? () => onOpen?.(row.clientId) : undefined}
+          action={
             <button className="text-btn" type="button" onClick={() => onInboxReply?.(row)}>
               {row.kind === "call" ? "Call" : "Reply"}
             </button>
-          </p>
-        ))
-      )}
-      <h3>Follow up</h3>
-      {followUps.length === 0 ? (
-        <p className="note-line">No open quotes need a follow up.</p>
-      ) : (
-        followUps.map((job) => (
-          <p key={job.id}>
-            {job.clientName}{" "}
-            <button className="text-btn" type="button" onClick={() => onStep(job, "nudge")}>
-              Follow up
-            </button>
-          </p>
-        ))
-      )}
-      <h3>Ask for a review</h3>
-      {reviews.length === 0 ? (
-        <p className="note-line">No review is due. A request shows the day after a job is marked paid.</p>
-      ) : (
-        reviews.map((job) => (
-          <p key={job.id}>
-            {job.clientName}{" "}
+          }
+        />
+      ))}
+      {reviews.map((job) => (
+        <WorkRow
+          key={job.id}
+          name={job.clientName}
+          meta={[job.town, "Ask for a review"].filter(Boolean).join(" · ")}
+          money=""
+          onOpen={job.clientId ? () => onOpen?.(job.clientId ?? "") : undefined}
+          action={
             <button className="text-btn" type="button" onClick={() => onStep(job, "review")}>
               Ask
             </button>
-          </p>
-        ))
-      )}
+          }
+        />
+      ))}
     </div>
   );
 }
@@ -2599,6 +2602,7 @@ function Today({
   onRemember,
   onJobFinished,
   onReachPerson,
+  onOpen,
   inbox = [],
   onInboxReply,
 }: {
@@ -2614,12 +2618,12 @@ function Today({
   onRemember: (kind: FeedKind, name: string, line: string, clientId?: string, jobId?: string) => void;
   onJobFinished: (job: Job) => void;
   onReachPerson: (person: Person, kind: "text" | "call") => void;
+  onOpen: (clientId: string) => void;
   inbox?: { id: string; name: string; kind: "text" | "call"; line: string; reply: string; clientId: string }[];
   onInboxReply?: (row: { id: string; name: string; kind: "text" | "call"; line: string; reply: string; clientId: string }) => void;
 }) {
   const today = localToday();
   const visitDay = todayStops(jobs, today, baseTown).length > 0;
-  const [dates, setDates] = useState<Record<string, string>>({});
   const [line, setLine] = useState("");
   const [writing, setWriting] = useState(jobs.length === 0 && clients.length === 0);
   const leads = useMemo(
@@ -2627,95 +2631,93 @@ function Today({
     [clients],
   );
   const plan = useMemo(() => planDay(jobs, today, leads), [jobs, today, leads]);
-  const nextJob = plan.next?.kind === "job" ? jobs.find((job) => job.id === plan.next?.id) ?? null : null;
-  const glance = !plan.next
-    ? jobs.length === 0 && clients.length === 0
-      ? EMPTY.today
-      : "Nothing waiting."
-    : plan.next.action === "pay" && nextJob
-      ? owedLine(nextJob)
-      : lineFor(plan.next.action ?? "text", plan.next.clientName, nextJob ? stateOf(nextJob) === "lead" : false, plan.next.label);
+  const weekIds = new Set(jobs.filter((job) => isVisit(job) && inThisWeek(job, today) && job.id !== plan.next?.id).map((job) => job.id));
+  const also = plan.waiting.filter((card) => card.id !== plan.next?.id && !weekIds.has(card.id));
 
-  function act(job: Job, action: DayAction) {
-    onStep(job, action, dates[job.id]);
+  function personFor(card: DayCard): Person | undefined {
+    if (card.kind === "lead") return clients.find((item) => item.id === card.id);
+    const job = jobs.find((item) => item.id === card.id);
+    return clients.find((item) => item.id === job?.clientId || item.name === card.clientName);
   }
 
-  function savePhone(job: Job, phone: string) {
-    const trimmed = phone.trim();
-    if (trimmed === "") {
-      onResult("Add a phone number first.");
-      return;
-    }
-    const saved = openBook().updateJob(job.id, { phone: trimmed });
-    if (!saved || "error" in saved) {
-      onResult(!saved ? "That job isn't in the book." : saved.error);
-      return;
-    }
-    const person = clients.find((item) => item.id === saved.job.clientId || item.name === saved.job.clientName);
-    if (!person) {
-      onResult("Add them as a client first.");
-      return;
-    }
-    onReachPerson(person, "text");
+  function openCard(card: DayCard) {
+    const person = personFor(card);
+    if (person) onOpen(person.id);
   }
 
-  function reach(person: Person, kind: "text" | "call") {
-    onReachPerson(person, kind);
+  function moneyFor(card: DayCard): string {
+    if (card.kind === "lead" || card.cents <= 0) return "";
+    const job = jobs.find((item) => item.id === card.id);
+    if (!job) return formatMoney(card.cents);
+    const cents = card.action === "pay" ? owedCents(job) : workCents(job);
+    return cents > 0 ? formatMoney(cents) : "";
   }
 
-  function saveLeadPhone(person: Person, phone: string) {
-    const trimmed = phone.trim();
-    if (trimmed === "") {
-      onResult("Add a phone number first.");
-      return;
-    }
-    const saved = openBook().saveClient({
-      id: person.id,
-      name: person.name,
-      phone: trimmed,
-      email: person.email,
-      town: person.town,
-      notes: person.notes,
-      source: person.source,
-    });
-    if ("error" in saved) {
-      onResult(saved.error);
-      return;
-    }
-    onRefresh();
-    onResult(`Saved. Call ${person.name}.`);
+  function metaFor(card: DayCard): string {
+    const job = card.kind === "job" ? jobs.find((item) => item.id === card.id) : null;
+    const town = job?.town || personFor(card)?.town || "";
+    return [town, card.status, card.when === "No date" ? "" : card.when].filter(Boolean).join(" · ");
   }
 
-  function row(card: DayCard, featured: boolean) {
+  function actionFor(card: DayCard): ReactNode {
+    const job = jobs.find((item) => item.id === card.id) ?? null;
+    const person = personFor(card);
     if (card.kind === "lead") {
-      const person = clients.find((item) => item.id === card.id);
-      if (!person) return null;
+      if (card.action === "price" && person) {
+        return (
+          <button className="text-btn" type="button" onClick={() => onQuote(person)}>
+            {card.label}
+          </button>
+        );
+      }
+      if (card.action === "call" && person && person.phone.trim() !== "") {
+        return (
+          <button className="text-btn" type="button" onClick={() => onReachPerson(person, "call")}>
+            {card.label}
+          </button>
+        );
+      }
       return (
-        <LeadRow
-          key={card.id}
-          card={card}
-          person={person}
-          featured={featured}
-          onReach={reach}
-          onQuote={onQuote}
-          onPhone={saveLeadPhone}
-        />
+        <button className="text-btn" type="button" onClick={() => openCard(card)}>
+          {card.label}
+        </button>
       );
     }
-    const job = jobs.find((item) => item.id === card.id) ?? null;
+    if (!job) return null;
+    if (card.action === "schedule" || (!card.action && job.phone.trim() === "" && isVisit(job))) {
+      return (
+        <button className="text-btn" type="button" onClick={() => openCard(card)}>
+          {card.action === "schedule" ? card.label : "Add a phone"}
+        </button>
+      );
+    }
+    if (card.action === "calendar") {
+      const href = googleCalendarUrl(handoffOf(job));
+      if (href) {
+        return (
+          <a className="text-btn" href={href} target="_blank" rel="noopener noreferrer" onClick={() => onStep(job, "calendar")}>
+            {card.label}
+          </a>
+        );
+      }
+    }
+    if (!card.action) return null;
     return (
-      <DayRow
+      <button className="text-btn" type="button" onClick={() => onStep(job, card.action as DayAction)}>
+        {card.label}
+      </button>
+    );
+  }
+
+  function row(card: DayCard) {
+    return (
+      <WorkRow
         key={card.id}
-        card={card}
-        job={job}
-        connections={connections}
-        date={dates[card.id] ?? job?.scheduledOn ?? dayAfter(today)}
-        onDate={(value) => setDates((current) => ({ ...current, [card.id]: value }))}
-        onAct={act}
-        onPhone={savePhone}
-        onRefresh={onRefresh}
-        onResult={onResult}
-        lead={featured}
+        name={card.clientName}
+        meta={metaFor(card)}
+        money={moneyFor(card)}
+        action={actionFor(card)}
+        onOpen={() => openCard(card)}
       />
     );
   }
@@ -2723,7 +2725,7 @@ function Today({
   return (
     <section className="today banded page-frame">
       <h2>Today</h2>
-      <TodayGlance jobs={jobs} today={today} onStep={onStep} inbox={inbox} onInboxReply={onInboxReply} />
+      <TodayGlance jobs={jobs} today={today} onStep={onStep} inbox={inbox} onInboxReply={onInboxReply} onOpen={onOpen} />
       {visitDay ? (
         <div className="band" aria-label="Job-day mode, Finish visit">
           <VisitDayMode
@@ -2753,11 +2755,8 @@ function Today({
               : [],
           ),
         )}
-        <p className="say">{glance}</p>
-        <p className="say say-next">{bookTotals(jobs).line}.</p>
-        <p className="note-line">{bookTotals(jobs).bookedLabel}</p>
-        <p className="note-line">{bookTotals(jobs).waitingLabel}</p>
-        {plan.next ? row(plan.next, true) : null}
+        <p className="note-line">{bookTotals(jobs).line}.</p>
+        {plan.next ? row(plan.next) : also.length === 0 && weekIds.size === 0 ? <p className="note-line">{jobs.length === 0 && clients.length === 0 ? EMPTY.today : "Nothing waiting."}</p> : null}
       </div>
       )}
       {!visitDay && jobs.some((job) => isVisit(job) && inThisWeek(job, today) && job.id !== plan.next?.id) ? (
@@ -2778,15 +2777,15 @@ function Today({
                   label: jobFace(job, today).nextAction,
                   status: jobFace(job, today).statusText,
                 };
-                return row(card, false);
+                return row(card);
               })}
           </div>
         </div>
       ) : null}
-      {!visitDay && plan.waiting.length > 0 ? (
+      {!visitDay && also.length > 0 ? (
         <div className="band">
           <h3 className="today-wait">Also</h3>
-          <div className="band-rows">{plan.waiting.map((card) => row(card, false))}</div>
+          <div className="band-rows">{also.map((card) => row(card))}</div>
         </div>
       ) : null}
       {!visitDay ? (
@@ -4460,6 +4459,29 @@ function QuotePanel({
 }
 
 
+function ClientPhone({ person, onSave }: { person: Person; onSave: (phone: string) => void }) {
+  const [phone, setPhone] = useState("");
+  return (
+    <form
+      className="intake"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const trimmed = phone.trim();
+        if (trimmed === "") return;
+        onSave(trimmed);
+      }}
+    >
+      <label>
+        Phone
+        <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" autoComplete="tel" aria-label={`Phone for ${person.name}`} />
+      </label>
+      <button className="secondary" type="submit">
+        Save
+      </button>
+    </form>
+  );
+}
+
 function Clients({
   onStep,
   clients,
@@ -4598,6 +4620,29 @@ function Clients({
             Their photos
           </button>
         </div>
+        {open.person.phone.trim() === "" && !(lead && card && !card.action && lead.phone.trim() === "" && isVisit(lead)) ? (
+          <ClientPhone
+            key={open.person.id}
+            person={open.person}
+            onSave={(phone) => {
+              const saved = openBook().saveClient({
+                id: open.person.id,
+                name: open.person.name,
+                phone,
+                email: open.person.email,
+                town: open.person.town,
+                notes: open.person.notes,
+                source: open.person.source,
+              });
+              if ("error" in saved) {
+                onResult(saved.error);
+                return;
+              }
+              onRefresh();
+              onResult(`Saved. Call ${open.person.name}.`);
+            }}
+          />
+        ) : null}
         </div>
         {openDrafts.length > 0 ? (
           <div className="band">
