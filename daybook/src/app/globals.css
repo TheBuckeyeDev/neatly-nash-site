@@ -1832,6 +1832,46 @@ form.rates {
 }
 .rates-save .primary { flex: 0 0 auto; width: auto; }
 
+.work-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.band > .work-row:first-of-type,
+.band-rows > .work-row:first-child { border-top: 0; }
+.work-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 2px;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.work-main span { min-width: 0; }
+.work-main strong, .work-main em { display: block; font-style: normal; }
+.work-main strong { font-weight: 500; }
+.work-main em { margin-top: 2px; color: var(--muted); font-size: 0.8rem; }
+.work-main b {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-variant-numeric: lining-nums;
+  white-space: nowrap;
+}
+.work-act { justify-self: end; }
+.work-act .text-btn { min-height: 44px; white-space: nowrap; }
+
 .demo-sign {
   padding: 0;
   border: 0;
