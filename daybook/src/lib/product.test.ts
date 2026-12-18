@@ -12,9 +12,9 @@ test("the product name is Neatly OS, and older names still stay off a client's p
   assert.equal(isProductName("Neatly Nash"), false);
   assert.equal(isProductName(""), false);
   assert.equal(isProductName(undefined), false);
-  assert.equal(VALUE_LINE, "AI-native operating system for home organizers.");
-  assert.deepEqual([...VALUE_HEADLINES], ["AI-native operating system", "for home organizers."]);
-  assert.equal(VALUE_SUBHEAD, "Removing the clutter from running your business.");
+  assert.equal(VALUE_LINE, "Run your organizing business from your phone.");
+  assert.deepEqual([...VALUE_HEADLINES], ["Run your organizing business", "from your phone."]);
+  assert.equal(VALUE_SUBHEAD, "Snap a photo of the room, get a price, collect a deposit, and the date is yours.");
   assert.equal(THEME_COLOR, "#F2C9A0");
   assert.equal(PAGE_COLOR, "#FBF7EE");
   assert.doesNotMatch(VALUE_LINE, /\u2014/);
@@ -176,10 +176,10 @@ test("the marketing page hands a username to the app and keeps each shot distinc
   const css = readFileSync(new URL("../../../neatlyos/css/marketing.css", import.meta.url), "utf8");
   const page = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
   assert.match(home, /class="lockup-stack"/);
-  assert.match(home, /<h1><span class="h1-line">AI-native operating system<\/span><span class="h1-line">for home organizers\.<\/span><\/h1>/);
-  assert.match(home, /<p class="lede">Price a room from a photo\. A deposit holds the day\.<\/p>/);
-  assert.match(home, /og:title" content="Neatly OS: AI-native operating system for home organizers\."/);
-  assert.match(home, /og:description" content="For home organizers\. Neatly OS drafts a price from a photo on your device, and a deposit holds the day\. Free while we're building it\. No card\."/);
+  assert.match(home, /<h1><span class="h1-line">Run your organizing business<\/span><span class="h1-line">from your phone\.<\/span><\/h1>/);
+  assert.match(home, /<p class="lede">Snap a photo of the room, get a price, collect a deposit, and the date is yours\.<\/p>/);
+  assert.match(home, /og:title" content="Neatly OS: Run your organizing business from your phone\."/);
+  assert.match(home, /og:description" content="Snap a photo of the room, get a price, collect a deposit, and the date is yours\. Free while we build it\. No credit card needed\."/);
   assert.match(home, /og:image" content="https:\/\/neatlyos\.com\/assets\/og-share-v4\.png"/);
   assert.doesNotMatch(home, /We take the busywork/);
   assert.doesNotMatch(home, /Software for home/);
