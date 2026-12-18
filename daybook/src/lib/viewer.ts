@@ -1,4 +1,5 @@
 import { requireIdentity } from "../../cursor/identity.js";
+import { isBookUnavailable } from "./book-error";
 import { PRODUCT_NAME } from "./product";
 import { organizerViewer } from "./session";
 
@@ -64,8 +65,11 @@ export function bookFailureDetail(error: unknown): string {
   return code ? `${code} ${clean}` : clean;
 }
 
+export const BOOK_UNAVAILABLE = "The book server isn't available. Try again.";
+
 /** Catch book/db failures so Netlify never returns an empty 500 body. */
 export function bookFailed(error: unknown): Response {
   console.error("book api failed:", bookFailureDetail(error));
+  if (isBookUnavailable(error)) return json({ error: BOOK_UNAVAILABLE }, 503);
   return json({ error: "The book server failed. Try again." }, 500);
 }

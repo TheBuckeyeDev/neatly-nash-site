@@ -1,7 +1,8 @@
 import { passwordProblem, usernameProblem } from "../../../lib/auth";
+import { isBookUnavailable } from "../../../lib/book-error";
 import { callerKey, endpointLimited } from "../../../lib/ratelimit";
-import { closeSession, openSession, sessionHeaders } from "../../../lib/session";
-import { bookFailed, json } from "../../../lib/viewer";
+import { SESSION_MISMATCH, closeSession, openSession, sessionHeaders } from "../../../lib/session";
+import { BOOK_UNAVAILABLE, bookFailed, bookFailureDetail, json } from "../../../lib/viewer";
 
 export const dynamic = "force-dynamic";
 
@@ -18,11 +19,12 @@ function withCookies(body: unknown, cookies: string[], status = 200): Response {
 }
 
 export async function POST(request: Request) {
+  let enroll = false;
   try {
     const body = (await request.json().catch(() => null)) as { username?: unknown; password?: unknown; enroll?: unknown } | null;
     const username = typeof body?.username === "string" ? body.username : "";
     const password = typeof body?.password === "string" ? body.password : "";
-    const enroll = body?.enroll === true;
+    enroll = body?.enroll === true;
     // Validate before any database work so a missing schema cannot turn a bad
     // password into a 500 before the password is checked.
     const problem = usernameProblem(username) ?? passwordProblem(password);
@@ -32,6 +34,14 @@ export async function POST(request: Request) {
     if ("error" in opened) return json({ error: opened.error }, opened.status);
     return withCookies({ ok: true, username: opened.username }, sessionHeaders(opened.token, secureRequest(request)));
   } catch (error) {
+    if (isBookUnavailable(error)) {
+      // Schema setup threw before the password was compared. Do not leave an
+      // unhandled 500. A login still reads as a mismatch; creating an account
+      // cannot succeed until the book database is configured.
+      console.error("book api failed:", bookFailureDetail(error));
+      if (!enroll) return json({ error: SESSION_MISMATCH }, 401);
+      return json({ error: BOOK_UNAVAILABLE }, 503);
+    }
     return bookFailed(error);
   }
 }
