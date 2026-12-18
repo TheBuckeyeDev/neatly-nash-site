@@ -44,16 +44,48 @@
   [headers.values]
     Content-Type = "application/manifest+json"
 
-# Former house-cleaner audience page → commercial growth waitlist.
+# Retired URLs. 404. Do not restore these paths.
 [[redirects]]
   from = "/for-cleaners"
-  to = "/commercial-cleaning/"
-  status = 301
+  to = "/404.html"
+  status = 404
+  force = true
 
 [[redirects]]
   from = "/for-cleaners/"
-  to = "/commercial-cleaning/"
-  status = 301
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/commercial-cleaning"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/commercial-cleaning/"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/guides"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/guides/"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/guides/*"
+  to = "/404.html"
+  status = 404
+  force = true
 
 # Build-only paths. force=true so Netlify does not serve the real files.
 [[redirects]]

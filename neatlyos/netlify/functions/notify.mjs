@@ -2,10 +2,6 @@ import { getStore } from "@netlify/blobs";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LISTS = {
-  commercial: {
-    store: "commercial-notify",
-    source: "neatlyos.com/commercial-waitlist"
-  },
   iphone: {
     store: "iphone-notify",
     source: "neatlyos.com/notify"
@@ -21,7 +17,8 @@ function bad(status, message) {
 
 function normalizeList(value) {
   const list = String(value || "").trim().toLowerCase();
-  return list === "commercial" ? "commercial" : "iphone";
+  if (list === "commercial") return null;
+  return "iphone";
 }
 
 export default async (request) => {
@@ -59,6 +56,7 @@ export default async (request) => {
   }
 
   if (!EMAIL.test(email)) return bad(400, "Need a valid email.");
+  if (!list) return bad(404, "Not found.");
 
   const route = LISTS[list];
   const store = getStore(route.store);
