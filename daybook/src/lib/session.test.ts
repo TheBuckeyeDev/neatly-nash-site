@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { DELETE, POST } from "../app/api/session/route.ts";
 import { PGlite } from "@electric-sql/pglite";
 import { sealPassword } from "./auth.ts";
@@ -118,6 +120,59 @@ test("the sign-in tables can be created twice on an empty database", async () =>
   await db.exec(CRITICAL_SCHEMA_SQL);
   const rows = await db.query<{ username: string }>("select username from organizer_logins where username = $1", ["organizer"]);
   assert.equal(rows.rows.length, 0);
+});
+
+const UNAVAILABLE_CHECK = `
+const { POST } = await import("./src/app/api/session/route.ts");
+async function post(enroll) {
+  const response = await POST(new Request("http://127.0.0.1:3000/api/session", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.60" },
+    body: JSON.stringify({ username: enroll ? "casey-new" : "casey-qa", password: "not-the-one", enroll }),
+  }));
+  const payload = await response.json();
+  return { status: response.status, error: payload.error };
+}
+const login = await post(false);
+const created = await post(true);
+process.stdout.write(JSON.stringify({
+  login: login.status,
+  loginError: login.error,
+  created: created.status,
+  createdError: created.error,
+}));
+`;
+
+test("a published host with no database does not return 500", async () => {
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  const child = spawn(
+    process.execPath,
+    ["--experimental-strip-types", "--import", "./scripts/resolve-ts.mjs", "--input-type=module", "--eval", UNAVAILABLE_CHECK],
+    {
+      cwd: root,
+      env: { ...process.env, NETLIFY: "true", DATABASE_URL: "", DATABASE_URL_UNPOOLED: "" },
+    },
+  );
+  let out = "";
+  let err = "";
+  child.stdout.on("data", (chunk: Buffer) => {
+    out += chunk.toString();
+  });
+  child.stderr.on("data", (chunk: Buffer) => {
+    err += chunk.toString();
+  });
+  const code = await new Promise<number>((resolve, reject) => {
+    child.on("error", reject);
+    child.on("close", resolve);
+  });
+  assert.equal(code, 0, err);
+  const body = JSON.parse(out) as { login: number; loginError: string; created: number; createdError: string };
+  assert.equal(body.login, 401);
+  assert.match(body.loginError, /username or password doesn't match/i);
+  assert.equal(body.created, 503);
+  assert.match(body.createdError, /isn't available/i);
+  assert.equal(out.includes("DATABASE_URL"), false);
+  assert.match(err, /DATABASE_URL is not set/);
 });
 
 test("a short password is rejected before the book rate limit runs", async () => {

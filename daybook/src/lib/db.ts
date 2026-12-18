@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
+import { BookUnavailableError } from "./book-error";
 
 const MIGRATION_LOCK = 7272741;
 
@@ -161,6 +162,12 @@ async function localDb(): Promise<PGlite> {
   return globalForDb.daybookLocal;
 }
 
+function unavailable(error: unknown): BookUnavailableError {
+  if (error instanceof BookUnavailableError) return error;
+  const message = error instanceof Error ? error.message : "The book database is not available.";
+  return new BookUnavailableError(message);
+}
+
 /** Create the sign-in tables, then any migration the build step skipped. */
 export async function ensureBookSchema(): Promise<void> {
   if (building()) return;
@@ -169,11 +176,15 @@ export async function ensureBookSchema(): Promise<void> {
     const direct = bookDirectUrl();
     let client: pg.Client;
     try {
-      client = await connectBookClient(direct);
+      try {
+        client = await connectBookClient(direct);
+      } catch (error) {
+        if (direct === databaseUrl) throw unavailable(error);
+        console.error("book schema: direct URL failed, trying DATABASE_URL");
+        client = await connectBookClient(databaseUrl);
+      }
     } catch (error) {
-      if (direct === databaseUrl) throw error;
-      console.error("book schema: direct URL failed, trying DATABASE_URL");
-      client = await connectBookClient(databaseUrl);
+      throw unavailable(error);
     }
     try {
       await client.query(CRITICAL_SCHEMA_SQL);
@@ -184,12 +195,14 @@ export async function ensureBookSchema(): Promise<void> {
         // keep every /api/session call returning 500 before the password check.
         console.error("book migrate: deferred", pgCode(error), error instanceof Error ? error.message : "unknown");
       }
+    } catch (error) {
+      throw unavailable(error);
     } finally {
       await client.end();
     }
     return;
   }
-  if (publishedHost()) throw new Error("DATABASE_URL is not set on this host.");
+  if (publishedHost()) throw new BookUnavailableError("DATABASE_URL is not set on this host.");
   const db = await localDb();
   await db.exec(CRITICAL_SCHEMA_SQL);
 }
@@ -210,7 +223,7 @@ export async function sql<T = Record<string, unknown>>(text: string, params: unk
   // Deployed hosts (Netlify included) must use Postgres. PGlite needs a writable
   // disk and would otherwise crash the function with an empty 500 body.
   if (publishedHost() && !building()) {
-    throw new Error("DATABASE_URL is not set on this host.");
+    throw new BookUnavailableError("DATABASE_URL is not set on this host.");
   }
   return (await (await localDb()).query<T>(text, params)).rows;
 }

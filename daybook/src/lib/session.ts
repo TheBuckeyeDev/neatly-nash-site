@@ -9,7 +9,8 @@ import { clearFlagCookie, flagCookie } from "./session-flag";
 export const SESSION_COOKIE = "neatly_session";
 
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
-const MISMATCH = "That username or password doesn't match.";
+export const SESSION_MISMATCH = "That username or password doesn't match.";
+const MISMATCH = SESSION_MISMATCH;
 
 export type OpenedSession = { token: string; username: string };
 export type SessionError = { error: string; status: number };
