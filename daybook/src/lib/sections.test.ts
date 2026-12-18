@@ -108,7 +108,7 @@ function ownBands(source: string, markers: string[]) {
 test("Today, Clients, and Business use the same section break", () => {
   const screen = readFileSync(new URL("../components/daybook.tsx", import.meta.url), "utf8");
   const today = between(screen, "function Today(", "function DayRow");
-  assert.match(today, /className="today banded"/);
+  assert.match(today, /className="today banded page-frame"/);
   ownBands(today, ["Also", "Price a room"]);
   assert.match(today, /Finish visit/);
   const price = today.indexOf("Price a room", today.indexOf("Also"));
@@ -116,8 +116,8 @@ test("Today, Clients, and Business use the same section break", () => {
   assert.equal(today.lastIndexOf('className="band"', price), today.lastIndexOf('className="band"', someone));
 
   const clients = between(screen, 'const stages = book.stages.filter', "function ClientForm");
-  ownBands(clients, ["in the book", 'aria-label="Find a client"', "Add a client"]);
-  assert.match(clients, /className="today banded"/);
+  ownBands(clients, ["clients", 'aria-label="Find a client"', "Add a client"]);
+  assert.match(clients, /className="today banded page-frame"/);
 
   const business = between(screen, "function BusinessHub", "function JobsPanel");
   assert.match(business, /className="today banded"/);

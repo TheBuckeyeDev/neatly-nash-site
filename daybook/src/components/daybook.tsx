@@ -1863,7 +1863,7 @@ function DaybookScreens({
       </header>
       {peek && !ribbonHidden ? (
         <p className="sample-ribbon">
-          Sample book. Look around only.{" "}
+          Sample data. Look around only.{" "}
           <button className="text-btn" type="button" onClick={leaveLookAround}>
             Leave
           </button>
@@ -1873,7 +1873,7 @@ function DaybookScreens({
         </p>
       ) : sample && !ribbonHidden ? (
         <p className="sample-ribbon">
-          Sample book.{" "}
+          Sample data.{" "}
           <button className="text-btn" type="button" onClick={startMyOwn}>
             Start my own
           </button>
@@ -2550,7 +2550,7 @@ function TodayGlance({
         inbox.map((row) => (
           <p key={row.id}>
             {row.name}. {row.line}{" "}
-            <button className="secondary" type="button" onClick={() => onInboxReply?.(row)}>
+            <button className="text-btn" type="button" onClick={() => onInboxReply?.(row)}>
               {row.kind === "call" ? "Call" : "Reply"}
             </button>
           </p>
@@ -2563,7 +2563,7 @@ function TodayGlance({
         followUps.map((job) => (
           <p key={job.id}>
             {job.clientName}{" "}
-            <button className="secondary" type="button" onClick={() => onStep(job, "nudge")}>
+            <button className="text-btn" type="button" onClick={() => onStep(job, "nudge")}>
               Follow up
             </button>
           </p>
@@ -2576,7 +2576,7 @@ function TodayGlance({
         reviews.map((job) => (
           <p key={job.id}>
             {job.clientName}{" "}
-            <button className="secondary" type="button" onClick={() => onStep(job, "review")}>
+            <button className="text-btn" type="button" onClick={() => onStep(job, "review")}>
               Ask
             </button>
           </p>
@@ -2721,7 +2721,7 @@ function Today({
   }
 
   return (
-    <section className="today banded">
+    <section className="today banded page-frame">
       <h2>Today</h2>
       <TodayGlance jobs={jobs} today={today} onStep={onStep} inbox={inbox} onInboxReply={onInboxReply} />
       {visitDay ? (
@@ -3442,7 +3442,7 @@ function SignIn({
   if (!signingIn) {
     return (
       <GateShell
-        hero
+        hero={false}
         footer={
           <>
             <SiteLink />
@@ -3455,10 +3455,10 @@ function SignIn({
           <button className="primary" type="button" onClick={onCreate}>
             Create account
           </button>
-          <button className="secondary" type="button" onClick={onLookAround}>
+          <button className="text-btn" type="button" onClick={onLookAround}>
             Look around
           </button>
-          <button className="secondary" type="button" disabled={filling} onClick={() => void runDemo()}>
+          <button className="text-btn" type="button" disabled={filling} onClick={() => void runDemo()}>
             Try the demo
           </button>
           <button className="text-btn gate-signin" type="button" onClick={() => setSigningIn(true)}>
@@ -4702,11 +4702,11 @@ function Clients({
 
   const stages = book.stages.filter((item) => item.count > 0 || stage === item.id);
   return (
-    <section className="today banded">
+    <section className="today banded page-frame">
       <h2>Clients</h2>
       <div className="band">
         <p className="say">
-          {book.count === 0 ? EMPTY.clients : `${book.count} in the book. ${bookTotals(jobs).line}.`}
+          {book.count === 0 ? EMPTY.clients : `${book.count === 1 ? "1 client" : `${book.count} clients`}. ${bookTotals(jobs).line}.`}
         </p>
       </div>
       <div className="band">
@@ -4902,7 +4902,7 @@ function BusinessHub({
 }) {
   return (
     <section className="today banded">
-      <h2>The business</h2>
+      <h2>Business</h2>
       <div className="band">
         <h3 className="band-label">Visits</h3>
         <button className="book-row" type="button" onClick={onBookings}>
@@ -4928,8 +4928,8 @@ function BusinessHub({
         </button>
         <button className="book-row" type="button" onClick={() => onOpen("ledger")}>
           <span>
-            <strong>Books</strong>
-            <em>Money in and out</em>
+            <strong>Income and expenses</strong>
+            <em>Paid visits and supply receipts</em>
           </span>
         </button>
         <button className="book-row" type="button" onClick={onTax}>
@@ -5798,7 +5798,7 @@ function RatesPanel({
       setSettings(saved);
       setDraft(saved);
       setTowns(saved.serviceTowns.join("\n"));
-      setMessage("Rates saved. New quotes use them. Jobs already in the book keep the price you gave.");
+      setMessage("Rates saved. New quotes use them. Jobs you already priced keep their price.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Rates didn't save.");
     } finally {
