@@ -447,22 +447,8 @@ form.stack.notify-form {
   width: min(100%, 20rem);
   margin-top: 0;
 }
-form.stack.notify-form.is-open,
-form.stack.notify-form.commercial-waitlist-form {
+form.stack.notify-form.is-open {
   display: grid;
-}
-.commercial-roadmap {
-  max-width: var(--measure);
-}
-.commercial-roadmap .commercial-waitlist-form {
-  margin-top: var(--space-16);
-  width: min(100%, 24rem);
-}
-.form-consent {
-  margin: 0;
-  font-size: 15px;
-  line-height: 22px;
-  color: var(--bark);
 }
 .hero .iphone-lockup {
   position: relative;
