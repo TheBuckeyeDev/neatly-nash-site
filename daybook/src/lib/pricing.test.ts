@@ -207,9 +207,13 @@ test("a video session and a written plan are priced from her day rate", () => {
 test("color order adds a quarter day, and two organizers double the days", () => {
   const plain = quote({});
   const color = quote({ colorOrder: true });
+  const one = quote({ organizers: 1 });
   const pair = quote({ organizers: 2 });
   assert.equal(color.laborDays, plain.laborDays + 0.25);
   assert.ok(color.lines.some((line) => line.label === "Color order"));
+  assert.equal(one.laborDays, plain.laborDays);
+  assert.equal(one.laborCents, plain.laborCents);
+  assert.equal(one.lines.some((line) => line.label === "Crew"), false);
   assert.equal(pair.laborDays, plain.laborDays * 2);
   assert.ok(pair.lines.some((line) => line.label === "Crew"));
   const read = parseQuoteInput({ ...input({ colorOrder: true, organizers: 2 }) });
