@@ -161,9 +161,9 @@ export function draftRange(
 }
 
 /**
- * A low-to-high band for each space, from the same pricing as the estimate.
+ * A low-to-high band for each space, from priceQuote.
  * The low end is this fullness, the high end is one step fuller, because a room hides things.
- * Labor lines add up to the quote total. Supplies stay on the total only (shared bins are not split).
+ * These lines are bands, not a second total. Supplies stay on the quote figure.
  */
 export function spaceRanges(
   visit: { service: string; spaceIds: readonly string[]; rooms: number; condition: string; donate?: boolean; colorOrder?: boolean; organizers?: number },
@@ -183,7 +183,6 @@ export function spaceRanges(
       });
   const [lowCondition, highCondition] = rangeSteps(seen);
   const lines: string[] = [];
-  let laborSum = 0;
   for (const slice of slices) {
     const priceAt = (condition: ConditionId) => {
       const input: QuoteInput = {
@@ -211,7 +210,6 @@ export function spaceRanges(
       spoken = Math.round((bottom + top) / 2);
       if (spoken >= top) spoken = bottom;
     }
-    laborSum += spoken;
     if (bottom === top) {
       lines.push(`${capitalRange(slice.name)}: ${formatMoney(spoken)}.`);
       continue;
@@ -223,28 +221,6 @@ export function spaceRanges(
       continue;
     }
     lines.push(`${capitalRange(slice.name)}: ${formatMoney(bottom)} to ${formatMoney(top)}, most likely ${formatMoney(spoken)}.`);
-  }
-  if (lines.length > 1 && laborSum > 0) {
-    lines.push(`Rooms add up to ${formatMoney(laborSum)} for the work.`);
-  }
-  const together = priceQuote(
-    {
-      service,
-      spaceIds,
-      rooms: visit.rooms,
-      condition: seen,
-      materials: suggestMaterials({ service, spaceIds, rooms: visit.rooms }, settings),
-      ownedCreditCents: 0,
-      town: "",
-      ...(visit.donate ? { donate: true } : {}),
-      ...(visit.colorOrder ? { colorOrder: true } : {}),
-      ...(visit.organizers && visit.organizers > 1 ? { organizers: visit.organizers } : {}),
-    },
-    settings,
-    paceFor({ service, spaceIds, rooms: visit.rooms, condition: seen }, jobs),
-  );
-  if (together.ok && together.quote.materialsCents > 0) {
-    lines.push(`Plus about ${formatMoney(together.quote.materialsCents)} supplies for these rooms.`);
   }
   return lines;
 }
