@@ -39,7 +39,7 @@ import {
 } from "../lib/connections";
 import { dayCard, planDay, reviewIsDue, todayStops, type DayAction, type DayCard } from "../lib/day";
 import { VisitDayMode } from "./visit-day";
-import { commandCenter, lineFor, type HomeNext } from "../lib/home";
+import { commandCenter, lineFor, type HomeDraft, type HomeNext } from "../lib/home";
 import { clientFace, inThisWeek, isBooked, isFinished, isQuote, isVisit, jobFace, movesFrom, stateName, stateOf, type Transition } from "../lib/jobstate";
 import { InvoiceScreen, MonthScreen, PostsScreen, ReviewsScreen, ThreadScreen } from "./desk";
 import { LedgerScreen } from "./ledger";
@@ -80,7 +80,7 @@ import { readQuoteToken } from "../lib/quote-link";
 import { nextOn, type Repeat } from "../lib/repeat";
 import { clientTimeline } from "../lib/timeline";
 import { ClientQuoteView } from "./client-quote";
-import { Answer, HomeScreen } from "./home";
+import { Answer } from "./home";
 import { PriceTour } from "./tour";
 import { invoicesSummaryLine } from "../lib/invoice";
 import { LegalLinks, LegalScreen } from "./legal";
@@ -148,7 +148,7 @@ import { longDate } from "../lib/tuneup";
 import { bookTotals, extrasLine, owedCents, owedLine, priceLine, workCents } from "../lib/money";
 import { joinShareError } from "../lib/share";
 
-export type Tab = "home" | "flat" | "people" | "desk";
+export type Tab = "flat" | "price" | "people" | "money" | "settings";
 type Face = "today" | "quote";
 type Desk = "hub" | "book" | "connections" | "rates";
 type Tool = "calendar" | "thread" | "invoice" | "reviews" | "posts" | "team" | "ledger" | "estimate" | "capture";
@@ -169,8 +169,19 @@ type AfterDone = { jobId: string; tab: Tab; desk: Desk; offer: boolean; naming: 
 function tabHref(tab: Tab): string {
   if (tab === "flat") return "/?tab=today";
   if (tab === "people") return "/?tab=clients";
-  if (tab === "desk") return "/?tab=business";
+  if (tab === "money") return "/?tab=business";
   return "/";
+}
+
+function normalizeTab(tab: unknown, desk: unknown): Tab | null {
+  if (tab === "flat" || tab === "price" || tab === "people" || tab === "money" || tab === "settings") return tab;
+  if (tab === "home") return "flat";
+  if (tab === "desk") {
+    if (desk === "connections" || desk === "rates") return "settings";
+    if (desk === "book") return "flat";
+    return "money";
+  }
+  return null;
 }
 
 function sameTrail(left: NavTrail, right: NavTrail): boolean {
@@ -191,11 +202,12 @@ function readNeatlyTrail(state: unknown): NavTrail | null {
   const trail = (state as { neatly?: unknown }).neatly;
   if (!trail || typeof trail !== "object") return null;
   const row = trail as Partial<NavTrail>;
-  if (row.tab !== "home" && row.tab !== "flat" && row.tab !== "people" && row.tab !== "desk") return null;
+  const tab = normalizeTab(row.tab, row.desk);
+  if (!tab) return null;
   if (row.face !== "today" && row.face !== "quote") return null;
   if (row.desk !== "hub" && row.desk !== "book" && row.desk !== "connections" && row.desk !== "rates") return null;
   return {
-    tab: row.tab,
+    tab,
     face: row.face,
     tool: typeof row.tool === "string" || row.tool === null ? (row.tool as Tool | null) : null,
     desk: row.desk,
@@ -333,7 +345,7 @@ async function postSession(username: string, password: string, enroll: boolean):
 }
 
 export function Daybook({
-  initialTab = "home",
+  initialTab = "flat",
   startOnToday = true,
   initialUsername = "",
   startCreate = false,
@@ -547,7 +559,7 @@ function DaybookScreens({
     if (!back) return;
     navQuiet.current = true;
     setDeskFrom("hub");
-    setTab("desk");
+    setTab("settings");
     setDesk("connections");
     setBanner(back);
   }, []);
@@ -569,7 +581,7 @@ function DaybookScreens({
     navReady.current = true;
     function onPop(event: PopStateEvent) {
       const next = readNeatlyTrail(event.state) ?? {
-        tab: "home" as Tab,
+        tab: "flat" as Tab,
         face: "today" as Face,
         tool: null,
         desk: "hub" as Desk,
@@ -671,22 +683,22 @@ function DaybookScreens({
 
   useEffect(() => {
     if (!afterDone) return;
-    if (tab === afterDone.tab && (tab !== "desk" || desk === afterDone.desk)) return;
-    if (afterDone.naming && tab === "desk" && desk === "rates") return;
+    if (tab === afterDone.tab && ((tab !== "money" && tab !== "settings") || desk === afterDone.desk)) return;
+    if (afterDone.naming && tab === "settings" && desk === "rates") return;
     setAfterDone(null);
     setHowLong(null);
   }, [tab, desk, afterDone]);
 
   function openConnections() {
     setDeskFrom(desk);
-    setTab("desk");
+    if (desk !== "book") setTab("settings");
     setDesk("connections");
   }
 
   function openRates() {
     setTool(null);
     setDeskFrom(desk);
-    setTab("desk");
+    setTab("settings");
     setDesk("rates");
   }
 
@@ -722,7 +734,8 @@ function DaybookScreens({
     setSavedMark("");
     setBanner("");
     setQuoteKey((current) => current + 1);
-    setTab("flat");
+    setDesk("hub");
+    setTab("price");
     setFace("quote");
   }
 
@@ -756,7 +769,7 @@ function DaybookScreens({
     setForgotting(false);
     setCreating(false);
     setBlockedCreate(false);
-    setTab("home");
+    setTab("flat");
     setTool(null);
     setFace("today");
     setBanner("");
@@ -766,7 +779,7 @@ function DaybookScreens({
     openBook().leaveLookAround();
     setBookMemory(undefined);
     refreshBook();
-    setTab("home");
+    setTab("flat");
     setTool(null);
     setBanner("");
   }
@@ -866,7 +879,7 @@ function DaybookScreens({
     refreshBook();
     setTool(null);
     setCaptureFor(null);
-    setTab("home");
+    setTab("flat");
     setBanner(
       person && saved.request.draft
         ? `${person.name.split(" ")[0]} is a new lead. About ${rangeLine(saved.request.draft)}, firm after the walkthrough.`
@@ -980,7 +993,7 @@ function DaybookScreens({
     if (memberId === null) void fetch("/api/session", { method: "DELETE" }).catch(() => undefined);
     const shelf = openBook().signIn(memberId);
     setSignedIn(shelf.signedIn);
-    setTab("home");
+    setTab("flat");
     setTool(null);
     setFace("today");
   }
@@ -993,7 +1006,9 @@ function DaybookScreens({
     refreshBook();
     setOpenPerson(null);
     setAddingClient(false);
+    setDesk("hub");
     setTab("people");
+    setFace("today");
   }
 
   function priceARoom(person?: Person, photos = false) {
@@ -1012,11 +1027,12 @@ function DaybookScreens({
     setBanner("");
     setQuoteKey((current) => current + 1);
     setTool(null);
+    setDesk("hub");
     if (person) {
       setOpenPerson(person.id);
       setTab("people");
     } else {
-      setTab("flat");
+      setTab("price");
     }
     setFace("quote");
   }
@@ -1029,10 +1045,14 @@ function DaybookScreens({
     setTool(null);
     setBanner("");
     setAnswer(null);
-    if (id === "home") showHome();
-    else if (id === "desk") {
-      setTab("desk");
-      setDesk("hub");
+    setDesk("hub");
+    if (id === "price") priceARoom();
+    else if (id === "money") {
+      setTab("money");
+      setFace("today");
+    } else if (id === "settings") {
+      setTab("settings");
+      setFace("today");
     } else if (id === "people") showClients();
     else showToday();
   }
@@ -1042,7 +1062,8 @@ function DaybookScreens({
     setThreadFor(null);
     setInvoiceFor(null);
     setCalling(null);
-    setTab("home");
+    setDesk("hub");
+    setTab("flat");
     setFace("today");
   }
 
@@ -1080,7 +1101,7 @@ function DaybookScreens({
       setAddingClient(false);
       return;
     }
-    if (tab === "desk" && desk !== "hub") {
+    if (desk !== "hub") {
       backDesk();
       return;
     }
@@ -1099,6 +1120,7 @@ function DaybookScreens({
   }
 
   function showToday() {
+    setDesk("hub");
     setTab("flat");
     setFace("today");
   }
@@ -1440,7 +1462,7 @@ function DaybookScreens({
     setThreadFor(person.id);
     setThreadDraft(ask);
     setTool("thread");
-    setTab("desk");
+    setTab("flat");
   }
 
   function postIt(title: string) {
@@ -1647,7 +1669,8 @@ function DaybookScreens({
     setSavedMark("");
     setBanner("");
     setQuoteKey((current) => current + 1);
-    setTab("flat");
+    setDesk("hub");
+    setTab("price");
     setFace("quote");
   }
 
@@ -1862,8 +1885,8 @@ function DaybookScreens({
   return (
     <main className={face === "quote" ? "app quoting" : "app"}>
       <h1 className="sr-only">{PRODUCT_NAME}</h1>
-      <header className={tab === "home" ? "top top-home" : "top"}>
-        <button className="brand" type="button" onClick={showHome} aria-label="neatlyos, home">
+      <header className="top">
+        <button className="brand" type="button" onClick={showHome} aria-label="neatlyos, today">
           <Mark />
           <BasketMark />
         </button>
@@ -1893,7 +1916,7 @@ function DaybookScreens({
 
       {offline ? <p className="offline-note">Offline. This will send when you're back.</p> : null}
       {banner ? <p className="banner">{banner}</p> : null}
-      {answer && !(tool === null && tab === "home") ? <Answer answer={answer} onUndo={undoAnswer} /> : null}
+      {answer ? <Answer answer={answer} onUndo={undoAnswer} /> : null}
       {howLong && afterDone && !afterDone.naming ? (
         <HowLong
           job={howLong.job}
@@ -2200,45 +2223,7 @@ function DaybookScreens({
         />
       ) : null}
 
-      {tool === null && tab === "home" ? (
-        <HomeScreen
-          jobs={dayJobs}
-          clients={visibleClients}
-          today={localToday()}
-          onNext={runNext}
-          onOpen={(place, id) => {
-            if (place === "lead") {
-              openLead(id ?? "");
-              return;
-            }
-            if (place === "estimate") {
-              const job = jobs.find((item) => item.id === id);
-              if (job?.visit) startFrom(job);
-              else priceARoom();
-              return;
-            }
-            openTool(place, id);
-          }}
-          onCheck={checkTexts}
-          feed={feed}
-          messages={messages}
-          waiting={waiting.length}
-          who={who?.name ?? ""}
-          business={rates.businessName}
-          report={(() => {
-            const totals = bookTotals(jobs);
-            return { open: totals.line, lines: [totals.bookedLabel, totals.waitingLabel] };
-          })()}
-          onSwitch={() => signAs(null)}
-          answer={answer}
-          onUndo={undoAnswer}
-          requests={requests}
-          onCapture={() => priceARoom(undefined, true)}
-          onDraft={draftStep}
-        />
-      ) : null}
-
-      {tool === null && tab === "flat" && face === "today" ? (
+      {tool === null && tab === "flat" && face === "today" && desk === "hub" ? (
         <Today
           jobs={dayJobs}
           onStep={runStep}
@@ -2267,6 +2252,11 @@ function DaybookScreens({
             setTab("people");
             setFace("today");
           }}
+          onOpenTool={(place) => openTool(place)}
+          onBookings={() => setDesk("book")}
+          loose={commandCenter(dayJobs, visibleClients, localToday(), [], messages, requests, rates.businessName).drafts.filter((draft) => !draft.clientId)}
+          onDraft={draftStep}
+          onTieDraft={(requestId, clientId) => draftStep(requestId, { tie: clientId })}
         />
       ) : null}
       {tool === null && face === "quote" ? (
@@ -2275,11 +2265,10 @@ function DaybookScreens({
           onToday={() => {
             setFace("today");
             if (tab === "people" && openPerson) return;
-            if (fromPhoto) showHome();
-            else showToday();
+            showToday();
           }}
           onHome={showHome}
-          backLabel={tab === "people" ? "Client" : fromPhoto ? "Home" : "Today"}
+          backLabel={tab === "people" ? "Client" : "Today"}
           modelOn={modelOn}
           draft={draft}
           setDraft={setDraft}
@@ -2336,53 +2325,48 @@ function DaybookScreens({
           onDraft={draftStep}
         />
       ) : null}
-      {tool === null && tab === "desk" ? (
+      {tool === null && tab === "money" && desk === "hub" ? (
+        <MoneyHub
+          dollars={(() => {
+            const totals = bookTotals(jobs);
+            return `${totals.line}. ${totals.bookedLabel} ${totals.waitingLabel}`;
+          })()}
+          invoicesLine={invoicesSummaryLine(jobs)}
+          onInvoices={() => openTool("invoice")}
+          onLedger={() => openTool("ledger")}
+          onTax={() => {
+            const shelf = openBook().load();
+            const csv = taxCsv(shelf.jobs, shelf.expenses);
+            const blob = new Blob([csv], { type: "text/csv" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "tax-time.csv";
+            link.click();
+            URL.revokeObjectURL(url);
+            setBanner("Tax time export downloaded.");
+          }}
+        />
+      ) : null}
+      {tool === null && tab === "settings" && desk === "hub" ? (
+        <SettingsHub
+          crewCount={crew.length}
+          onTeam={() => openTool("team")}
+          onRates={() => setDesk("rates")}
+          onConnections={openConnections}
+          onLegal={setLegal}
+        />
+      ) : null}
+      {tool === null && desk !== "hub" ? (
         <div className="desk">
-          {desk !== "hub" ? (
-            <div className="back-row">
-              <button className="text-btn" type="button" onClick={backDesk}>
-                Back
-              </button>
-              <button className="text-btn" type="button" onClick={showHome}>
-                Home
-              </button>
-            </div>
-          ) : null}
-          {desk === "hub" ? (
-            <BusinessHub
-              bookingsLine={(() => {
-                const totals = bookTotals(jobs);
-                return `${totals.line}. ${totals.bookedLabel} ${totals.waitingLabel}`;
-              })()}
-              invoicesLine={invoicesSummaryLine(jobs)}
-              textsLine={waiting.length === 1 ? "1 to answer" : `${waiting.length} to answer`}
-              reviewsLine={(() => {
-                const asked = jobs.filter((job) => stateOf(job) === "review_asked" || stateOf(job) === "rebook_offered").length;
-                const ready = jobs.filter((job) => stateOf(job) === "done" && job.paidOn).length;
-                return `${asked} asked, ${ready} not asked`;
-              })()}
-              crewCount={crew.length}
-              onOpen={(place) => openTool(place)}
-              onBookings={() => setDesk("book")}
-              onRates={() => setDesk("rates")}
-              onConnections={openConnections}
-              onTax={() => {
-                const shelf = openBook().load();
-                const csv = taxCsv(shelf.jobs, shelf.expenses);
-                const blob = new Blob([csv], { type: "text/csv" });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement("a");
-                link.href = url;
-                link.download = "tax-time.csv";
-                link.click();
-                URL.revokeObjectURL(url);
-                setBanner("Tax time export downloaded.");
-              }}
-              onHome={showHome}
-              onBack={goBack}
-              onLegal={setLegal}
-            />
-          ) : null}
+          <div className="back-row">
+            <button className="text-btn" type="button" onClick={backDesk}>
+              Back
+            </button>
+            <button className="text-btn" type="button" onClick={showHome}>
+              Today
+            </button>
+          </div>
           {desk === "book" ? (
             <JobsPanel
               jobs={nudged}
@@ -2612,6 +2596,11 @@ function Today({
   onJobFinished,
   onReachPerson,
   onOpen,
+  onOpenTool,
+  onBookings,
+  loose = [],
+  onDraft,
+  onTieDraft,
   inbox = [],
   onInboxReply,
 }: {
@@ -2628,6 +2617,11 @@ function Today({
   onJobFinished: (job: Job) => void;
   onReachPerson: (person: Person, kind: "text" | "call") => void;
   onOpen: (clientId: string) => void;
+  onOpenTool: (place: "calendar" | "thread" | "reviews" | "posts") => void;
+  onBookings: () => void;
+  loose?: HomeDraft[];
+  onDraft: (requestId: string, step: "start" | "sign" | "text" | "drop" | { tie: string }) => void;
+  onTieDraft: (requestId: string, clientId: string) => void;
   inbox?: { id: string; name: string; kind: "text" | "call"; line: string; reply: string; clientId: string }[];
   onInboxReply?: (row: { id: string; name: string; kind: "text" | "call"; line: string; reply: string; clientId: string }) => void;
 }) {
@@ -2734,6 +2728,25 @@ function Today({
   return (
     <section className="today banded page-frame">
       <h2>Today</h2>
+      {loose.length > 0 ? (
+        <div className="band">
+          {loose.map((draft) => (
+            <DraftCard
+              key={draft.id}
+              name={draft.name}
+              line={draft.line}
+              range={draft.range}
+              signed={draft.signed}
+              people={clients}
+              onStart={() => onDraft(draft.id, "start")}
+              onSign={() => onDraft(draft.id, "sign")}
+              onText={() => onDraft(draft.id, "text")}
+              onTie={(clientId) => onTieDraft(draft.id, clientId)}
+              onDrop={() => onDraft(draft.id, "drop")}
+            />
+          ))}
+        </div>
+      ) : null}
       <TodayGlance jobs={jobs} today={today} onStep={onStep} inbox={inbox} onInboxReply={onInboxReply} onOpen={onOpen} />
       {visitDay ? (
         <div className="band" aria-label="Job-day mode, Finish visit">
@@ -2797,6 +2810,38 @@ function Today({
           <div className="band-rows">{also.map((card) => row(card))}</div>
         </div>
       ) : null}
+      <div className="band">
+        <button className="book-row" type="button" onClick={onBookings}>
+          <span>
+            <strong>Bookings</strong>
+            <em>Every job</em>
+          </span>
+        </button>
+        <button className="book-row" type="button" onClick={() => onOpenTool("calendar")}>
+          <span>
+            <strong>Calendar</strong>
+            <em>The month</em>
+          </span>
+        </button>
+        <button className="book-row" type="button" onClick={() => onOpenTool("thread")}>
+          <span>
+            <strong>Texts and calls</strong>
+            <em>{inbox.length === 1 ? "1 to answer" : `${inbox.length} to answer`}</em>
+          </span>
+        </button>
+        <button className="book-row" type="button" onClick={() => onOpenTool("posts")}>
+          <span>
+            <strong>Marketing</strong>
+            <em>Draft a post from your bookings</em>
+          </span>
+        </button>
+        <button className="book-row" type="button" onClick={() => onOpenTool("reviews")}>
+          <span>
+            <strong>Reviews</strong>
+            <em>Ask after a visit</em>
+          </span>
+        </button>
+      </div>
       {!visitDay ? (
       <div className="band">
       {writing ? (
@@ -2822,9 +2867,6 @@ function Today({
           Someone new
         </button>
       )}
-      <button className="primary today-new" type="button" onClick={() => onQuote()}>
-        Price a job
-      </button>
       </div>
       ) : null}
     </section>
@@ -4044,9 +4086,9 @@ function QuotePanel({
           <button className="text-btn today-back" type="button" onClick={onToday}>
             Back
           </button>
-          {backLabel === "Home" ? null : (
+          {backLabel === "Today" ? null : (
             <button className="text-btn" type="button" onClick={onHome}>
-              Home
+              Today
             </button>
           )}
         </div>
@@ -4650,7 +4692,7 @@ function Clients({
             Back
           </button>
           <button className="text-btn" type="button" onClick={onHome}>
-            Home
+            Today
           </button>
         </div>
         <h2>{open.person.name}</h2>
@@ -4912,7 +4954,7 @@ function ClientForm({
           Back
         </button>
         <button className="text-btn" type="button" onClick={onHome}>
-          Home
+          Today
         </button>
       </div>
       <h2>Add a client</h2>
@@ -4970,62 +5012,33 @@ function reachPerson(
   onRefresh();
 }
 
-function BusinessHub({
-  bookingsLine,
+function MoneyHub({
+  dollars,
   invoicesLine,
-  reviewsLine,
-  textsLine,
-  crewCount,
-  onOpen,
-  onBookings,
-  onRates,
-  onConnections,
+  onInvoices,
+  onLedger,
   onTax,
-  onHome,
-  onBack,
-  onLegal,
 }: {
-  bookingsLine: string;
+  dollars: string;
   invoicesLine: string;
-  reviewsLine: string;
-  textsLine: string;
-  crewCount: number;
-  onOpen: (place: "calendar" | "thread" | "invoice" | "reviews" | "posts" | "team" | "ledger") => void;
-  onBookings: () => void;
-  onRates: () => void;
-  onConnections: () => void;
+  onInvoices: () => void;
+  onLedger: () => void;
   onTax: () => void;
-  onHome: () => void;
-  onBack: () => void;
-  onLegal: (kind: "privacy" | "terms") => void;
 }) {
   return (
     <section className="today banded">
-      <h2>Business</h2>
+      <h2>Money</h2>
       <div className="band">
-        <h3 className="band-label">Visits</h3>
-        <button className="book-row" type="button" onClick={onBookings}>
-          <span>
-            <strong>Bookings</strong>
-            <em>{bookingsLine}</em>
-          </span>
-        </button>
-        <button className="book-row" type="button" onClick={() => onOpen("calendar")}>
-          <span>
-            <strong>Calendar</strong>
-            <em>The month</em>
-          </span>
-        </button>
+        <p className="say">{dollars}</p>
       </div>
       <div className="band">
-        <h3 className="band-label">Money</h3>
-        <button className="book-row" type="button" onClick={() => onOpen("invoice")}>
+        <button className="book-row" type="button" onClick={onInvoices}>
           <span>
             <strong>Invoices</strong>
             <em>{invoicesLine}</em>
           </span>
         </button>
-        <button className="book-row" type="button" onClick={() => onOpen("ledger")}>
+        <button className="book-row" type="button" onClick={onLedger}>
           <span>
             <strong>Income and expenses</strong>
             <em>Paid visits and supply receipts</em>
@@ -5038,34 +5051,34 @@ function BusinessHub({
           </span>
         </button>
       </div>
+    </section>
+  );
+}
+
+function SettingsHub({
+  crewCount,
+  onTeam,
+  onRates,
+  onConnections,
+  onLegal,
+}: {
+  crewCount: number;
+  onTeam: () => void;
+  onRates: () => void;
+  onConnections: () => void;
+  onLegal: (kind: "privacy" | "terms") => void;
+}) {
+  return (
+    <section className="today banded">
+      <h2>Settings</h2>
       <div className="band">
-        <h3 className="band-label">In touch</h3>
-        <button className="book-row" type="button" onClick={() => onOpen("thread")}>
+        <button className="book-row" type="button" onClick={onRates}>
           <span>
-            <strong>Texts and calls</strong>
-            <em>{textsLine}</em>
+            <strong>Day rate</strong>
+            <em>Your day rate, materials, towns</em>
           </span>
         </button>
-        <button className="book-row" type="button" onClick={() => onOpen("posts")}>
-          <span>
-            <strong>Marketing</strong>
-            <em>Draft a post from your bookings</em>
-          </span>
-        </button>
-        <button className="book-row" type="button" onClick={() => onOpen("reviews")}>
-          <span>
-            <strong>Reviews</strong>
-            <em>{reviewsLine}</em>
-          </span>
-        </button>
-      </div>
-      <div className="band">
-        <h3 className="band-label">Team size</h3>
-        <p className="note-line">{crewCount > 1 ? "More than one organizer" : "One organizer"}</p>
-      </div>
-      <div className="band">
-        <h3 className="band-label">Settings</h3>
-        <button className="book-row" type="button" onClick={() => onOpen("team")}>
+        <button className="book-row" type="button" onClick={onTeam}>
           <span>
             <strong>Team</strong>
             <em>{crewCount > 1 ? "Assign to a helper" : "Add a helper"}</em>
@@ -5075,12 +5088,6 @@ function BusinessHub({
           <span>
             <strong>Connections</strong>
             <em>Payments, phone number, accounting</em>
-          </span>
-        </button>
-        <button className="book-row" type="button" onClick={onRates}>
-          <span>
-            <strong>Rates and settings</strong>
-            <em>Your day rate, materials, towns</em>
           </span>
         </button>
         <LegalLinks onPick={onLegal} />

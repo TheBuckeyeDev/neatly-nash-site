@@ -105,25 +105,32 @@ function ownBands(source: string, markers: string[]) {
   }
 }
 
-test("Today, Clients, and Business use the same section break", () => {
+test("Today, Clients, Money, and Settings use the same section break", () => {
   const screen = readFileSync(new URL("../components/daybook.tsx", import.meta.url), "utf8");
   const today = between(screen, "function Today(", "function DayRow");
   assert.match(today, /className="today banded page-frame"/);
-  ownBands(today, ["Also", "Price a job"]);
+  ownBands(today, ["Also", "Bookings", "Someone new"]);
   assert.match(today, /Finish visit/);
-  const price = today.indexOf("Price a job", today.indexOf("Also"));
-  const someone = today.indexOf("Someone new");
-  assert.equal(today.lastIndexOf('className="band"', price), today.lastIndexOf('className="band"', someone));
+  assert.equal(today.includes("Price a job"), false);
+  assert.match(today, /Calendar/);
+  assert.match(today, /Texts and calls/);
+  assert.match(today, /Marketing/);
+  assert.match(today, /Reviews/);
 
   const clients = between(screen, 'const stages = book.stages.filter', "function ClientForm");
   ownBands(clients, ["clients", 'aria-label="Find a client"', "Add a client"]);
   assert.match(clients, /className="today banded page-frame"/);
 
-  const business = between(screen, "function BusinessHub", "function JobsPanel");
-  assert.match(business, /className="today banded"/);
-  ownBands(business, ["Visits", "Money", "In touch", "Team size", "Settings"]);
-  const howYouWork = business.slice(business.indexOf("Settings"));
-  assert.match(howYouWork, /onClick=\{onConnections\}[\s\S]*<strong>Connections<\/strong>/);
+  const money = between(screen, "function MoneyHub", "function SettingsHub");
+  assert.match(money, /className="today banded"/);
+  assert.match(money, /Invoices/);
+  assert.match(money, /Income and expenses/);
+  assert.match(money, /Tax time export/);
+  const settings = between(screen, "function SettingsHub", "function JobsPanel");
+  assert.match(settings, /className="today banded"/);
+  assert.match(settings, /Day rate/);
+  assert.match(settings, /Team/);
+  assert.match(settings, /onClick=\{onConnections\}[\s\S]*<strong>Connections<\/strong>/);
   assert.match(screen, /onConnections=\{openConnections\}/);
 
   const jobs = between(screen, "function JobsPanel", "function ToolLinks");
@@ -132,12 +139,16 @@ test("Today, Clients, and Business use the same section break", () => {
   assert.match(links, /onClick=\{onOpenConnections\}/);
 });
 
-test("Home keeps Price a job, the money line, and Next apart", () => {
-  const home = between(readFileSync(new URL("../components/home.tsx", import.meta.url), "utf8"), "export function HomeScreen", "function Rows");
-  assert.match(home, /className="home banded"/);
-  ownBands(home, ["Price a job", 'className="book-total"', "Next"]);
-  assert.equal(home.includes("This week"), false);
-  assert.equal(home.includes("Waiting on them"), false);
+test("the tabs are Today, Price a job, Clients, Money, and Settings", () => {
+  const tabs = readFileSync(new URL("../components/tabs.tsx", import.meta.url), "utf8");
+  const page = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
+  assert.match(tabs, /Today[\s\S]*Price a job[\s\S]*Clients[\s\S]*Money[\s\S]*Settings/);
+  assert.equal(tabs.includes('label: "Home"'), false);
+  assert.equal(tabs.includes('label: "Business"'), false);
+  assert.match(page, /raw === "today" \? "flat"/);
+  assert.match(page, /raw === "business" \? "money"/);
+  assert.match(page, /asked \?\? "flat"/);
+  assert.equal(page.includes('"settings"'), false);
 });
 
 test("dollar amounts use Jost, a step heavier; screen headlines stay Cormorant", () => {
