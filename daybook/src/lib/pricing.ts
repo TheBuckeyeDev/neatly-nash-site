@@ -451,6 +451,7 @@ function priceMaterials(
     if (!Number.isInteger(line.qty) || line.qty < 0 || line.qty > 99) {
       return { error: "Material quantities have to be whole numbers from 0 to 99." };
     }
+    if (!Number.isFinite(line.unitCostCents)) return { error: "Enter a dollar amount." };
     if (!Number.isInteger(line.unitCostCents) || line.unitCostCents < 0 || line.unitCostCents > 100000) {
       return { error: "Check the material costs. Each one should be between $0 and $1,000." };
     }
@@ -463,6 +464,7 @@ function priceMaterials(
       detail: `${line.qty}${unit} at ${formatMoney(line.unitCostCents)}`,
     });
   }
+  if (!Number.isFinite(input.ownedCreditCents)) return { error: "Enter a dollar amount." };
   if (!Number.isInteger(input.ownedCreditCents) || input.ownedCreditCents < 0) {
     return { error: "The credit for materials they already own can't be negative." };
   }
@@ -730,13 +732,39 @@ function roundUp(cents: number, step: number): number {
 }
 
 export function formatMoney(cents: number): string {
-  const sign = cents < 0 ? "-" : "";
-  const absolute = Math.abs(cents);
+  if (!Number.isFinite(cents)) return "$0";
+  const rounded = Math.round(cents);
+  if (!Number.isSafeInteger(rounded)) return "$0";
+  const sign = rounded < 0 ? "-" : "";
+  const absolute = Math.abs(rounded);
   const dollars = Math.floor(absolute / 100);
   const remainder = absolute % 100;
   const body = dollars.toLocaleString("en-US");
   if (remainder === 0) return `${sign}$${body}`;
   return `${sign}$${body}.${String(remainder).padStart(2, "0")}`;
+}
+
+export type DollarRead = { ok: true; cents: number } | { ok: false; error: string };
+
+/** A dollar field. A negative is an error, and a bad keystroke is not stored as NaN. */
+export function readDollars(
+  raw: string,
+  bounds: { minCents?: number; maxCents?: number; low?: string; high?: string } = {},
+): DollarRead {
+  const min = bounds.minCents ?? 0;
+  const max = bounds.maxCents ?? Number.MAX_SAFE_INTEGER;
+  const trimmed = raw.replace(/[$,\s]/g, "");
+  if (trimmed === "") {
+    if (min > 0) return { ok: false, error: bounds.low ?? "Enter a dollar amount." };
+    return { ok: true, cents: 0 };
+  }
+  if (trimmed.startsWith("-")) return { ok: false, error: bounds.low ?? "Use 0 or more." };
+  if (!/^\d*\.?\d*$/.test(trimmed) || !/\d/.test(trimmed)) return { ok: false, error: "Enter a dollar amount." };
+  const cents = Math.round(Number(trimmed) * 100);
+  if (!Number.isSafeInteger(cents)) return { ok: false, error: bounds.high ?? "That amount is too large." };
+  if (cents < min) return { ok: false, error: bounds.low ?? "Use 0 or more." };
+  if (cents > max) return { ok: false, error: bounds.high ?? "That amount is too large." };
+  return { ok: true, cents };
 }
 
 const QUARTERS = ["", "¼", "½", "¾"];
