@@ -81,6 +81,7 @@ import { nextOn, type Repeat } from "../lib/repeat";
 import { clientTimeline } from "../lib/timeline";
 import { ClientQuoteView } from "./client-quote";
 import { Answer, HomeScreen } from "./home";
+import { PriceTour } from "./tour";
 import { invoicesSummaryLine } from "../lib/invoice";
 import { LegalLinks, LegalScreen } from "./legal";
 import { TuneUpCard } from "./tuneup";
@@ -4057,6 +4058,7 @@ function QuotePanel({
       <p className="note-line">{told}</p>
       <p className="step-label">{["The room", "How full", "Who is coming", "Name and save"][step]}</p>
       <p className="note-line">{step + 1} of 4</p>
+      <PriceTour step={step} onStep={setStep} />
 
       {step === 0 ? (
       <>

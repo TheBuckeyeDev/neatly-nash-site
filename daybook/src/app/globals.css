@@ -227,6 +227,18 @@ button.brand {
 }
 .quote-pin .back-row { position: static; }
 .step-nav { display: flex; gap: 16px; align-items: center; margin-top: 12px; }
+.price-tour {
+  margin-top: 12px;
+  padding: 16px;
+  background: var(--card);
+  border: 1px solid var(--sage);
+  border-radius: 16px;
+  color: var(--bark);
+}
+.price-tour p { margin: 0; }
+.price-tour .step-label { margin: 0 0 8px; }
+.price-tour .note-line { margin: 8px 0 0; }
+.price-tour .primary { width: auto; padding: 12px 20px; }
 .figure {
   margin: 4px 0 16px;
   font-family: var(--font-body);
