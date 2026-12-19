@@ -100,8 +100,10 @@ import {
   daysLine,
   hourlyCents,
   keepHerTaps,
+  quoteSentence,
   scopeFromSight,
   scopeSentence,
+  serviceLine,
   sightFill,
   startTasks,
   taskMaterials,
@@ -127,6 +129,7 @@ import {
   defaultSpaces,
   formatDays,
   formatMoney,
+  readDollars,
   paceByKind,
   paceFor,
   paceFromJobs,
@@ -3797,6 +3800,8 @@ function QuotePanel({
   const [noteSource, setNoteSource] = useState<"note" | "model" | "">("");
   const [allSpaces, setAllSpaces] = useState(false);
   const [more, setMore] = useState(false);
+  const [moneyText, setMoneyText] = useState<{ key: string; text: string } | null>(null);
+  const [moneyHint, setMoneyHint] = useState("");
   const [canTalk, setCanTalk] = useState(false);
   const [listening, setListening] = useState(false);
   const listener = useRef<{ stop: () => void } | null>(null);
@@ -3804,6 +3809,20 @@ function QuotePanel({
     allSpaces || draft.spaceIds.some((id) => !FIRST_SPACES.includes(id))
       ? SPACES
       : SPACES.filter((space) => FIRST_SPACES.includes(space.id));
+  const liveSentence = scopeSentence(draft);
+  const told = quoteSentence(reading ? "" : understood, draft);
+  const unitCap = { maxCents: 100000, high: "Each one should be $1,000 or less." };
+
+  function editMoney(key: string, raw: string, bounds: Parameters<typeof readDollars>[1], apply: (cents: number) => void) {
+    setMoneyText({ key, text: raw });
+    const read = readDollars(raw, bounds);
+    if (!read.ok) {
+      setMoneyHint(read.error);
+      return;
+    }
+    setMoneyHint("");
+    apply(read.cents);
+  }
 
   function noteForSave(): string {
     if (shots.length === 0) return draft.notes;
@@ -4025,15 +4044,16 @@ function QuotePanel({
       </div>
       <div className="quote-result">
         <p className="figure" aria-live="polite">
-          {priced.ok ? formatMoney(priced.quote.laborCents) : "—"}
+          {priced.ok ? formatMoney(priced.quote.laborCents) : "Set a price"}
         </p>
         {priced.ok && extrasLine(priced.quote) ? <p className="note-line figure-extras">{extrasLine(priced.quote)}</p> : null}
+        <p className="note-line">{told}</p>
         {ranges.map((line) => (
           <p className="note-line" key={line}>
             {line}
           </p>
         ))}
-        <p className="note-line">The Reset is one space put back in order.</p>
+        <p className="note-line">{serviceLine(draft)}</p>
         {priced.ok ? (
           priced.quote.paceNote && !draft.tasks ? (
             <div className="say-block">
@@ -4081,7 +4101,6 @@ function QuotePanel({
         <p className="empty">{fromVideo ? "Estimated from the video." : "Estimated from the photo."} The price still uses your rates.</p>
       ) : null}
       {reading ? <p className="empty">Reading the room.</p> : null}
-      {understood && !reading ? <p className="empty">{understood}</p> : null}
       {draft.tasks ? (
         <section className="quote-group" aria-label={`What ${PRODUCT_NAME} sees`}>
           <p className="step-label">
@@ -4095,7 +4114,7 @@ function QuotePanel({
                     ? "From what you said"
                     : "The work"}
           </p>
-          <p className="say">{scopeSentence(draft)}</p>
+          {told === liveSentence ? null : <p className="say">{liveSentence}</p>}
           <div className="chips" role="group" aria-label="The work" style={{ marginTop: 12 }}>
             {TASKS.map((task) => (
               <button key={task.id} type="button" aria-pressed={tasksOn(draft).includes(task.id)} onClick={() => tapTask(task.id)}>
@@ -4108,24 +4127,28 @@ function QuotePanel({
             <button type="button" aria-pressed={draft.colorOrder === true} onClick={() => setDraft((current) => ({ ...current, colorOrder: !current.colorOrder }))}>
               Color order
             </button>
-            {(draft.organizers ?? 1) > 1 ? (
-              <span className="stepper">
-                <button type="button" aria-label="One fewer organizer" onClick={() => setDraft((current) => ({ ...current, organizers: Math.max(1, (current.organizers ?? 2) - 1) }))}>
-                  −
-                </button>
-                <strong>{draft.organizers} organizers</strong>
-                <button type="button" aria-label="One more organizer" onClick={() => setDraft((current) => ({ ...current, organizers: Math.min(8, (current.organizers ?? 1) + 1) }))}>
-                  +
-                </button>
-              </span>
-            ) : (
-              <button type="button" onClick={() => setDraft((current) => ({ ...current, organizers: 2 }))}>
-                Price by headcount
+            <span className="stepper">
+              <button
+                type="button"
+                aria-label="One fewer organizer"
+                onClick={() => setDraft((current) => ({ ...current, organizers: Math.max(1, (current.organizers ?? 1) - 1) }))}
+              >
+                −
               </button>
-            )}
+              <strong>
+                {draft.organizers ?? 1} {(draft.organizers ?? 1) === 1 ? "organizer" : "organizers"}
+              </strong>
+              <button
+                type="button"
+                aria-label="One more organizer"
+                onClick={() => setDraft((current) => ({ ...current, organizers: Math.min(8, (current.organizers ?? 1) + 1) }))}
+              >
+                +
+              </button>
+            </span>
           </div>
           <p className="note-line">
-            Color order adds a quarter day. Headcount prices one day rate per organizer. One organizer is the day rate as usual.
+            Color order adds a quarter day. One organizer is the day rate. Each added organizer counts the days again.
           </p>
           {priced.ok ? (
             daysLine(priced.quote, rates).map((line) => (
@@ -4338,13 +4361,14 @@ function QuotePanel({
                   <input
                     aria-label={`${line.label} unit cost in dollars`}
                     inputMode="decimal"
-                    value={line.unitCostCents / 100}
+                    value={moneyText?.key === `cost-${index}` ? moneyText.text : line.unitCostCents / 100}
                     onChange={(event) => {
-                      onEditMaterials();
-                      updateMaterial(setDraft, index, {
-                        unitCostCents: Math.max(0, Math.round(Number(event.target.value || 0) * 100)),
+                      editMoney(`cost-${index}`, event.target.value, unitCap, (cents) => {
+                        onEditMaterials();
+                        updateMaterial(setDraft, index, { unitCostCents: cents });
                       });
                     }}
+                    onBlur={() => setMoneyText((current) => (current?.key === `cost-${index}` ? null : current))}
                   />
                   <span>{formatMoney(line.qty * line.unitCostCents)}</span>
                   <button
@@ -4393,13 +4417,17 @@ function QuotePanel({
             Credit for what they already own
             <input
               inputMode="decimal"
-              value={draft.ownedCreditCents / 100}
+              value={moneyText?.key === "credit" ? moneyText.text : draft.ownedCreditCents / 100}
               onChange={(event) => {
-                onEditMaterials();
-                setDraft({ ...draft, ownedCreditCents: Math.max(0, Math.round(Number(event.target.value || 0) * 100)) });
+                editMoney("credit", event.target.value, { high: "That amount is too large." }, (cents) => {
+                  onEditMaterials();
+                  setDraft({ ...draft, ownedCreditCents: cents });
+                });
               }}
+              onBlur={() => setMoneyText((current) => (current?.key === "credit" ? null : current))}
             />
           </label>
+          {moneyHint ? <p className="warn">{moneyHint}</p> : null}
       </section>
 
       <section aria-label="If they say yes">
@@ -5827,6 +5855,16 @@ function RatesPanel({
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [hourlyText, setHourlyText] = useState<string | null>(null);
+  const [rateText, setRateText] = useState<string | null>(null);
+  const [rateHint, setRateHint] = useState("");
+  const [costText, setCostText] = useState<{ id: string; text: string } | null>(null);
+  const [costHint, setCostHint] = useState("");
+  const dayRateBounds = {
+    minCents: 10000,
+    maxCents: 500000,
+    low: "The day rate should be between $100 and $5,000.",
+    high: "The day rate should be between $100 and $5,000.",
+  };
   const hours = draft.hoursPerDay || HOURS_PER_DAY;
 
   async function save(event: React.FormEvent) {
@@ -5871,11 +5909,20 @@ function RatesPanel({
           Day rate, $
           <input
             inputMode="decimal"
-            value={draft.dayRateCents / 100}
+            value={rateText ?? draft.dayRateCents / 100}
             onChange={(event) => {
+              const raw = event.target.value;
+              setRateText(raw);
               setHourlyText(null);
-              setDraft({ ...draft, dayRateCents: Math.round(Number(event.target.value || 0) * 100) });
+              const read = readDollars(raw, dayRateBounds);
+              if (!read.ok) {
+                setRateHint(read.error);
+                return;
+              }
+              setRateHint("");
+              setDraft({ ...draft, dayRateCents: read.cents });
             }}
+            onBlur={() => setRateText(null)}
           />
         </label>
         <label>
@@ -5884,9 +5931,21 @@ function RatesPanel({
             inputMode="decimal"
             value={hourlyText ?? String(hourlyCents(draft, hours) / 100)}
             onChange={(event) => {
-              setHourlyText(event.target.value);
-              const hourly = Math.round(Number(event.target.value || 0) * 100);
-              setDraft({ ...draft, dayRateCents: dayRateFromHourly(hourly, hours) });
+              const raw = event.target.value;
+              setHourlyText(raw);
+              setRateText(null);
+              const read = readDollars(raw, { high: "That amount is too large." });
+              if (!read.ok) {
+                setRateHint(read.error);
+                return;
+              }
+              const next = dayRateFromHourly(read.cents, hours);
+              if (next < dayRateBounds.minCents || next > dayRateBounds.maxCents) {
+                setRateHint(dayRateBounds.low);
+                return;
+              }
+              setRateHint("");
+              setDraft({ ...draft, dayRateCents: next });
             }}
             onBlur={() => setHourlyText(null)}
           />
@@ -5905,6 +5964,7 @@ function RatesPanel({
         <p className="note-line" style={{ gridColumn: "1 / -1", margin: 0 }}>
           {formatMoney(draft.dayRateCents)} a day is {formatMoney(hourlyCents(draft, hours))} an hour over {hours} hours. A quote is days × your day rate.
         </p>
+        {rateHint ? <p className="warn" style={{ gridColumn: "1 / -1" }}>{rateHint}</p> : null}
         <label>
           Round labor up to
           <select
@@ -5987,6 +6047,7 @@ function RatesPanel({
       </div>
       <h2 style={{ marginTop: 22 }}>What materials cost you</h2>
       <p className="empty">{EMPTY.materials}</p>
+      {costHint ? <p className="warn">{costHint}</p> : null}
       <div className="materials">
         {MATERIALS.map((item) => (
           <label className="cost-line" key={item.id}>
@@ -5997,16 +6058,22 @@ function RatesPanel({
             <input
               aria-label={`${item.name} cost`}
               inputMode="decimal"
-              value={(draft.materialCosts[item.id] ?? item.defaultCents) / 100}
-              onChange={(event) =>
+              value={costText?.id === item.id ? costText.text : (draft.materialCosts[item.id] ?? item.defaultCents) / 100}
+              onChange={(event) => {
+                const raw = event.target.value;
+                setCostText({ id: item.id, text: raw });
+                const read = readDollars(raw, { maxCents: 100000, high: "Each one should be $1,000 or less." });
+                if (!read.ok) {
+                  setCostHint(read.error);
+                  return;
+                }
+                setCostHint("");
                 setDraft({
                   ...draft,
-                  materialCosts: {
-                    ...draft.materialCosts,
-                    [item.id]: Math.max(0, Math.round(Number(event.target.value || 0) * 100)),
-                  },
-                })
-              }
+                  materialCosts: { ...draft.materialCosts, [item.id]: read.cents },
+                });
+              }}
+              onBlur={() => setCostText((current) => (current?.id === item.id ? null : current))}
             />
           </label>
         ))}

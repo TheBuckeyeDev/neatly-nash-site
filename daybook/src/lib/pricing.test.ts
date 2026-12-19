@@ -3,7 +3,9 @@ import test from "node:test";
 import {
   DEFAULT_SETTINGS,
   defaultSpaces,
+  formatMoney,
   paceFromJobs,
+  readDollars,
   parseQuoteInput,
   priceQuote,
   suggestMaterials,
@@ -204,12 +206,40 @@ test("a video session and a written plan are priced from her day rate", () => {
   assert.equal(plan.laborCents, 30000);
 });
 
+test("a bad dollar amount does not become NaN or a blank price", () => {
+  assert.equal(formatMoney(60000), "$600");
+  assert.equal(formatMoney(Number.NaN), "$0");
+  assert.equal(formatMoney(Number.POSITIVE_INFINITY), "$0");
+  assert.equal(formatMoney(Number.NEGATIVE_INFINITY), "$0");
+  const twelve = readDollars("12");
+  assert.equal(twelve.ok, true);
+  if (twelve.ok) assert.equal(twelve.cents, 1200);
+  const negative = readDollars("-4");
+  assert.equal(negative.ok, false);
+  if (!negative.ok) assert.equal(negative.error, "Use 0 or more.");
+  const letters = readDollars("abc");
+  assert.equal(letters.ok, false);
+  const huge = readDollars("1500", { maxCents: 100000, high: "Each one should be $1,000 or less." });
+  assert.equal(huge.ok, false);
+  if (!huge.ok) assert.equal(huge.error, "Each one should be $1,000 or less.");
+  const blanked = priceQuote(
+    input({ materials: [{ id: "bin-medium", label: "Medium open bin", qty: 1, unitCostCents: Number.NaN }] }),
+    settings(),
+  );
+  assert.equal(blanked.ok, false);
+  if (!blanked.ok) assert.equal(blanked.error, "Enter a dollar amount.");
+});
+
 test("color order adds a quarter day, and two organizers double the days", () => {
   const plain = quote({});
   const color = quote({ colorOrder: true });
+  const one = quote({ organizers: 1 });
   const pair = quote({ organizers: 2 });
   assert.equal(color.laborDays, plain.laborDays + 0.25);
   assert.ok(color.lines.some((line) => line.label === "Color order"));
+  assert.equal(one.laborDays, plain.laborDays);
+  assert.equal(one.laborCents, plain.laborCents);
+  assert.equal(one.lines.some((line) => line.label === "Crew"), false);
   assert.equal(pair.laborDays, plain.laborDays * 2);
   assert.ok(pair.lines.some((line) => line.label === "Crew"));
   const read = parseQuoteInput({ ...input({ colorOrder: true, organizers: 2 }) });

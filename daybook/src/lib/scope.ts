@@ -194,6 +194,22 @@ const FULLNESS: Record<ConditionId, string> = {
   packed: "Stuffed, so the day runs long.",
 };
 
+/** The line under the price for this kind of visit. A one-space reset can say so. A whole house does not. */
+export function serviceLine(draft: Pick<ScopeDraft, "service" | "spaceIds">): string {
+  const count = new Set(draft.spaceIds).size;
+  if (draft.service === "reset") {
+    return count <= 1 ? "The Reset is one space put back in order." : "The Reset puts these spaces back in order.";
+  }
+  if (draft.service === "whole-home") return "The whole house, room by room.";
+  if (draft.service === "move-in") return "Moving in, room by room.";
+  if (draft.service === "weekday-fix") return "Before school.";
+  if (draft.service === "dorm") return "Closet, desk, and storage.";
+  if (draft.service === "tune-up") return count <= 1 ? "A short visit for one space." : "A short visit for these spaces.";
+  if (draft.service === "virtual") return "A video call.";
+  if (draft.service === "diy") return "A written plan.";
+  return "";
+}
+
 /** "Pantry. Stuffed, so the day runs long. Sort, contain, and label." */
 export function scopeSentence(draft: ScopeDraft): string {
   const room = roomPhrase(draft);
@@ -204,15 +220,42 @@ export function scopeSentence(draft: ScopeDraft): string {
   return `${room}.${fullness} ${work}.`;
 }
 
+/**
+ * The sentence under the price. A photo or a note can name one room.
+ * Once she adds a room, that old sentence is dropped and this one names every room.
+ */
+export function quoteSentence(understood: string, draft: ScopeDraft): string {
+  const live = scopeSentence(draft);
+  const text = understood.replace(/\s+/g, " ").trim();
+  if (!text || !namesEveryRoom(text, draft)) return live;
+  return text;
+}
+
+function namesEveryRoom(text: string, draft: ScopeDraft): boolean {
+  if (draft.service === "virtual" || draft.service === "diy") return true;
+  if (draft.service === "whole-home" || draft.service === "move-in") {
+    return new RegExp(`\\b${draft.rooms}\\s+rooms?\\b`, "i").test(text);
+  }
+  const lower = text.toLowerCase();
+  if (draft.service === "dorm") return lower.includes("dorm");
+  const names = roomNames(draft);
+  if (names.length === 0) return false;
+  return names.every((name) => lower.includes(name));
+}
+
+function roomNames(draft: ScopeDraft): string[] {
+  return [...new Set(draft.spaceIds)]
+    .map((id) => SPACES.find((space) => space.id === id))
+    .filter((space): space is (typeof SPACES)[number] => Boolean(space))
+    .map((space) => (space.id === "kitchen" ? "kitchen" : space.name.toLowerCase()));
+}
+
 function roomPhrase(draft: ScopeDraft): string {
   if (draft.service === "whole-home") return `The whole house, ${draft.rooms} rooms`;
   if (draft.service === "move-in") return `Moving in, ${draft.rooms} rooms`;
   if (draft.service === "dorm") return "A dorm";
-  const names = [...new Set(draft.spaceIds)]
-    .map((id) => SPACES.find((space) => space.id === id))
-    .filter((space): space is (typeof SPACES)[number] => Boolean(space))
-    .map((space) => (space.id === "kitchen" ? "kitchen" : space.name.toLowerCase()));
-  if (draft.service === "tune-up") return names.length > 0 ? `${capitalize(names[0])} tune-up` : "A tune-up";
+  const names = roomNames(draft);
+  if (draft.service === "tune-up") return names.length > 0 ? `${capitalize(listOf(names))} tune-up` : "A tune-up";
   return capitalize(listOf(names));
 }
 

@@ -16,7 +16,7 @@ import {
   type DraftRange,
 } from "./capture.ts";
 import { commandCenter } from "./home.ts";
-import { DEFAULT_SETTINGS, paceFor, priceQuote } from "./pricing.ts";
+import { DEFAULT_SETTINGS, formatMoney, paceFor, priceQuote } from "./pricing.ts";
 import type { TaskId } from "./scope.ts";
 import { DEMO_JORDAN, DEMO_JORDAN_JOB, DEMO_SAM, demoShelf } from "./sample.ts";
 
@@ -295,15 +295,35 @@ test("a saved estimate carries a low-to-high band per space, and rooms add up", 
     { service: "reset", spaceIds: ["pantry", "closet"], rooms: 1, condition: "typical", donate: true },
     DEFAULT_SETTINGS,
   );
-  assert.ok(lines.length >= 3);
+  assert.equal(lines.length, 2);
   assert.match(lines[0] ?? "", /^Pantry:/);
   assert.match(lines[1] ?? "", /^Closet:/);
-  assert.match(lines.join("\n"), /Rooms add up to/);
-  assert.match(lines.join("\n"), /supplies for these rooms/);
+  assert.doesNotMatch(lines.join("\n"), /Rooms add up/);
+  assert.doesNotMatch(lines.join("\n"), /supplies/);
   assert.doesNotMatch(lines[0] ?? "", /most likely \$/);
   const one = spaceRanges({ service: "reset", spaceIds: ["linen"], rooms: 1, condition: "packed" }, DEFAULT_SETTINGS);
   assert.ok(one.length >= 1);
   assert.match(one[0] ?? "", /most likely|up to/);
+
+  const house = spaceRanges({ service: "whole-home", spaceIds: [], rooms: 6, condition: "typical" }, DEFAULT_SETTINGS);
+  assert.equal(house.length, 1);
+  assert.match(house[0] ?? "", /6 rooms/);
+  assert.doesNotMatch(house[0] ?? "", /supplies/);
+  const priced = priceQuote(
+    {
+      service: "whole-home",
+      spaceIds: [],
+      rooms: 6,
+      condition: "typical",
+      materials: [],
+      ownedCreditCents: 0,
+      town: "",
+    },
+    DEFAULT_SETTINGS,
+  );
+  assert.equal(priced.ok, true);
+  if (!priced.ok) return;
+  assert.match(house[0] ?? "", new RegExp(formatMoney(priced.quote.laborCents).replace(/[$.]/g, "\\$&")));
 });
 
 test("an edited range keeps her numbers and rejects a backwards pair", () => {

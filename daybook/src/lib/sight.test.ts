@@ -48,6 +48,14 @@ describe("sight", () => {
     assert.match(seen.understood, /not sure which room/);
   });
 
+  it("names one room when the frames are a pantry and a closet", () => {
+    const shelves = frame(64, 64, (_x, y) => (Math.floor(y / 4) % 2 === 0 ? [176, 132, 84] : [236, 226, 206]));
+    const hanging = frame(64, 64, (x, _y) => (Math.floor(x / 4) % 2 === 0 ? [48, 72, 110] : [214, 206, 190]));
+    const seen = readSight([samplePixels(shelves, 64, 64), samplePixels(hanging, 64, 64)], false);
+    const named = ["pantry", "closet"].filter((room) => seen.understood.includes(room));
+    assert.ok(named.length <= 1);
+  });
+
   it("names shelves as a pantry and hanging lines as a closet", () => {
     const shelves = frame(64, 64, (_x, y) => (Math.floor(y / 4) % 2 === 0 ? [176, 132, 84] : [236, 226, 206]));
     const hanging = frame(64, 64, (x, _y) => (Math.floor(x / 4) % 2 === 0 ? [48, 72, 110] : [214, 206, 190]));

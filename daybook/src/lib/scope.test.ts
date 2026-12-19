@@ -9,7 +9,9 @@ import {
   hourlyCents,
   keepHerTaps,
   scopeFromSight,
+  quoteSentence,
   scopeSentence,
+  serviceLine,
   sightFill,
   startTasks,
   taskMaterials,
@@ -190,6 +192,30 @@ test("the card sentence names the room, the fullness, and the work", () => {
     scopeSentence(draft({ service: "whole-home", spaceIds: [], rooms: 8 })),
     "The whole house, 8 rooms. A normal amount. Sort, contain, and label.",
   );
+  assert.equal(
+    scopeSentence(draft({ spaceIds: ["pantry", "closet"] })),
+    "Pantry and closet. A normal amount. Sort, contain, label, and hang.",
+  );
+});
+
+test("the service line matches the job", () => {
+  assert.equal(serviceLine(draft()), "The Reset is one space put back in order.");
+  assert.equal(serviceLine(draft({ spaceIds: ["pantry", "closet"] })), "The Reset puts these spaces back in order.");
+  const house = draft({ service: "whole-home", spaceIds: [], rooms: 6 });
+  assert.equal(serviceLine(house), "The whole house, room by room.");
+  assert.doesNotMatch(serviceLine(house), /one space/);
+  assert.doesNotMatch(serviceLine(house), /The Reset is one space/);
+});
+
+test("a one-room photo sentence drops once she adds a room", () => {
+  const photo = "From the photo. This is a pantry, and it looks a normal amount of stuff.";
+  assert.equal(quoteSentence(photo, draft()), photo);
+  const added = draft({ spaceIds: ["pantry", "closet"] });
+  assert.equal(quoteSentence(photo, added), scopeSentence(added));
+  assert.match(quoteSentence(photo, added), /Pantry and closet/);
+  const house = draft({ service: "whole-home", spaceIds: [], rooms: 6 });
+  assert.match(quoteSentence(photo, house), /6 rooms/);
+  assert.doesNotMatch(quoteSentence(photo, house), /pantry/);
 });
 
 test("the hourly figure uses the hours in her day, and editing it sets the day rate", () => {
