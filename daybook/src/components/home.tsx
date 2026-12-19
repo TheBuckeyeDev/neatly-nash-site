@@ -70,8 +70,8 @@ export function HomeScreen({
                 <circle cx="12" cy="13" r="3.5" />
               </svg>
               <span>
-                <strong>New from photos</strong>
-                <em>Save what a client sent. It becomes a lead with a price range.</em>
+                <strong>Price a job</strong>
+                <em>A photo or the rooms, then a price.</em>
               </span>
             </button>
           ) : null}
