@@ -43,7 +43,10 @@ export function samplePixels(rgba: Uint8ClampedArray, width: number, height: num
   };
 }
 
-/** How full the room looks, from one photo or from several moments of one video. */
+/**
+ * How full the room looks, from one photo or from several moments of one video.
+ * A photo names one room. Rooms she adds later come from her taps, not from this read.
+ */
 const ROOM_NAME: Record<SpaceId, string> = {
   pantry: "pantry",
   closet: "closet",

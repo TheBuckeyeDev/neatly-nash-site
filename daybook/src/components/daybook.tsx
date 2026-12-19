@@ -100,6 +100,7 @@ import {
   daysLine,
   hourlyCents,
   keepHerTaps,
+  quoteSentence,
   scopeFromSight,
   scopeSentence,
   sightFill,
@@ -3804,6 +3805,8 @@ function QuotePanel({
     allSpaces || draft.spaceIds.some((id) => !FIRST_SPACES.includes(id))
       ? SPACES
       : SPACES.filter((space) => FIRST_SPACES.includes(space.id));
+  const liveSentence = scopeSentence(draft);
+  const told = quoteSentence(reading ? "" : understood, draft);
 
   function noteForSave(): string {
     if (shots.length === 0) return draft.notes;
@@ -4028,6 +4031,7 @@ function QuotePanel({
           {priced.ok ? formatMoney(priced.quote.laborCents) : "—"}
         </p>
         {priced.ok && extrasLine(priced.quote) ? <p className="note-line figure-extras">{extrasLine(priced.quote)}</p> : null}
+        <p className="note-line">{told}</p>
         {ranges.map((line) => (
           <p className="note-line" key={line}>
             {line}
@@ -4081,7 +4085,6 @@ function QuotePanel({
         <p className="empty">{fromVideo ? "Estimated from the video." : "Estimated from the photo."} The price still uses your rates.</p>
       ) : null}
       {reading ? <p className="empty">Reading the room.</p> : null}
-      {understood && !reading ? <p className="empty">{understood}</p> : null}
       {draft.tasks ? (
         <section className="quote-group" aria-label={`What ${PRODUCT_NAME} sees`}>
           <p className="step-label">
@@ -4095,7 +4098,7 @@ function QuotePanel({
                     ? "From what you said"
                     : "The work"}
           </p>
-          <p className="say">{scopeSentence(draft)}</p>
+          {told === liveSentence ? null : <p className="say">{liveSentence}</p>}
           <div className="chips" role="group" aria-label="The work" style={{ marginTop: 12 }}>
             {TASKS.map((task) => (
               <button key={task.id} type="button" aria-pressed={tasksOn(draft).includes(task.id)} onClick={() => tapTask(task.id)}>
