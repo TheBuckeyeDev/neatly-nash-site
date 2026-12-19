@@ -3,27 +3,18 @@ import test from "node:test";
 import { accounts, sourceLabel } from "./clients.ts";
 import { planDay } from "./day.ts";
 import { withNudges } from "./estimate.ts";
-import { commandCenter } from "./home.ts";
-import { jobFace, isBooked } from "./jobstate.ts";
+import { jobFace, inThisWeek, isBooked } from "./jobstate.ts";
 import { bookings, pipeline } from "./pipeline.ts";
 import { DEMO_MAYA, demoMessages, demoShelf } from "./sample.ts";
 
-type Seen = { screen: "Home" | "Today" | "Clients" | "Business"; client: string; job: string | null; status?: string; next?: string };
+type Seen = { screen: "Today" | "Clients" | "Bookings"; client: string; job: string | null; status?: string; next?: string };
 
-/** What each of the four tabs puts on screen for a client, read from the same functions the tabs render. */
+/** What Today, Clients, and Bookings put on screen for a client, read from the same functions those screens render. */
 function onScreens(today: string): { seen: Seen[]; names: Map<string, string> } {
   const shelf = demoShelf(today);
   const jobs = withNudges(shelf.jobs, demoMessages(), today);
   const clientOf = (jobId: string) => jobs.find((job) => job.id === jobId)?.clientId ?? jobId;
   const seen: Seen[] = [];
-
-  const home = commandCenter(jobs, shelf.clients, today, [], demoMessages());
-  if (home.next) {
-    seen.push({ screen: "Home", client: home.next.clientId ?? "", job: home.next.jobId, next: home.next.label });
-  }
-  for (const row of [...home.week, ...home.waiting, ...home.book]) {
-    if (row.status) seen.push({ screen: "Home", client: clientOf(row.id), job: row.id, status: row.status, next: row.next });
-  }
 
   const leads = shelf.clients.map((person) => ({ ...person, from: sourceLabel(person.source) }));
   const day = planDay(jobs, today, leads);
@@ -43,7 +34,7 @@ function onScreens(today: string): { seen: Seen[]; names: Map<string, string> } 
   }
 
   for (const { job, face } of bookings(jobs, today).rows) {
-    seen.push({ screen: "Business", client: job.clientId ?? "", job: job.id, status: face.statusText, next: face.nextAction });
+    seen.push({ screen: "Bookings", client: job.clientId ?? "", job: job.id, status: face.statusText, next: face.nextAction });
   }
   return { seen, names: new Map(shelf.clients.map((person) => [person.id, person.name])) };
 }
@@ -75,7 +66,7 @@ for (const [label, offset] of [
   ["the day after Maya's visit", 3],
   ["two weeks on", 14],
 ] as const) {
-  test(`Home, Today, Clients, and Business say the same thing for every sample client on ${label}`, () => {
+  test(`Today, Clients, and Bookings say the same thing for every sample client on ${label}`, () => {
     const date = new Date(`${SAMPLE_DAY}T12:00:00Z`);
     date.setUTCDate(date.getUTCDate() + offset);
     const today = date.toISOString().slice(0, 10);
@@ -110,16 +101,12 @@ test("the sample book is consistent: each job's facts match its state", () => {
   }
 });
 
-test("Maya, booked two days out, is in This week on Home", () => {
+test("Maya, booked two days out, stays on the worklist", () => {
   const shelf = demoShelf(SAMPLE_DAY);
-  const home = commandCenter(shelf.jobs, shelf.clients, SAMPLE_DAY);
-  assert.equal(home.next?.clientId, DEMO_MAYA);
-  assert.equal(home.week.some((row) => row.name === "Maya Ellis"), true);
-  assert.equal(
-    home.week.length,
-    shelf.jobs.filter((job) => job.status === "scheduled" && job.scheduledOn && job.scheduledOn <= "2026-12-17").length,
-  );
-  const business = shelf.jobs.filter((job) => isBooked(job)).length;
+  const maya = shelf.jobs.find((job) => job.clientId === DEMO_MAYA);
+  assert.ok(maya);
+  assert.equal(inThisWeek(maya, SAMPLE_DAY), true);
+  const booked = shelf.jobs.filter((job) => isBooked(job)).length;
   const clients = pipeline(shelf.clients, shelf.jobs, SAMPLE_DAY).stages.find((stage) => stage.id === "booked")?.count;
-  assert.equal(business, clients);
+  assert.equal(booked, clients);
 });

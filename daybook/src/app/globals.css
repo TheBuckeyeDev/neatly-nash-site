@@ -1060,7 +1060,7 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
   .lede { display: none; }
   .tabs {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr 1fr;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     position: fixed;
     left: 0;
     right: 0;
@@ -1082,7 +1082,7 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
     min-height: 54px;
     border-radius: 16px;
     padding: 8px 4px;
-    font-size: 0.8rem;
+    font-size: 0.72rem;
     line-height: 1.1;
   }
   .tab-icon { width: 56px; height: 30px; padding: 4px 16px; border-radius: 999px; }
@@ -1092,10 +1092,12 @@ h2, .today h2 { font-size: 2.25rem; margin: 8px 0 4px; }
   .result .row-actions .primary { display: none; }
   .app { width: min(1080px, calc(100% - 40px)); padding: 16px 0 64px; }
   .app:has(.tabs) { padding-bottom: calc(var(--tab-bar) + var(--above-tabs)); }
-  .app.quoting .tabs { display: none; }
   .app.quoting {
     --commit-bar: 72px;
-    padding-bottom: calc(var(--commit-bar) + 24px);
+    padding-bottom: calc(var(--tab-bar) + var(--commit-bar) + 16px);
+  }
+  .app.quoting .commit {
+    bottom: var(--tab-bar);
   }
   .app.quoting .stage {
     padding-bottom: calc(var(--commit-bar) + 16px);
