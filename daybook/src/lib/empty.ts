@@ -1,15 +1,15 @@
 // One line on an empty screen: the next thing to do.
 
 export const EMPTY = {
-  home: "Tap New from photos when a client sends some.",
+  home: "Tap Price a job when a client sends some.",
   homeQuiet: "New photos from a client start here.",
   week: "Book a visit and it shows in this week.",
   waiting: "Send an estimate and it waits here.",
-  today: "Price a room, or write who the job is for.",
-  clientJob: "Price a room and it lands here.",
-  clients: "On Home, tap New from photos and the first client is added.",
+  today: "Price a job, or write who the job is for.",
+  clientJob: "Price a job and it lands here.",
+  clients: "On Home, tap Price a job and the first client is added.",
   clientsSearch: "Try another name.",
-  bookings: "On Home, tap New from photos.",
+  bookings: "On Home, tap Price a job.",
   bookingsSearch: "Try another name or town.",
   day: "Book a visit and it shows here.",
   thread: "Write a message below and tap Send.",

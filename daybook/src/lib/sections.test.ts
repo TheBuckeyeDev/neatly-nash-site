@@ -109,9 +109,9 @@ test("Today, Clients, and Business use the same section break", () => {
   const screen = readFileSync(new URL("../components/daybook.tsx", import.meta.url), "utf8");
   const today = between(screen, "function Today(", "function DayRow");
   assert.match(today, /className="today banded page-frame"/);
-  ownBands(today, ["Also", "Price a room"]);
+  ownBands(today, ["Also", "Price a job"]);
   assert.match(today, /Finish visit/);
-  const price = today.indexOf("Price a room", today.indexOf("Also"));
+  const price = today.indexOf("Price a job", today.indexOf("Also"));
   const someone = today.indexOf("Someone new");
   assert.equal(today.lastIndexOf('className="band"', price), today.lastIndexOf('className="band"', someone));
 
@@ -132,10 +132,10 @@ test("Today, Clients, and Business use the same section break", () => {
   assert.match(links, /onClick=\{onOpenConnections\}/);
 });
 
-test("Home keeps New from photos, the money line, and Next apart", () => {
+test("Home keeps Price a job, the money line, and Next apart", () => {
   const home = between(readFileSync(new URL("../components/home.tsx", import.meta.url), "utf8"), "export function HomeScreen", "function Rows");
   assert.match(home, /className="home banded"/);
-  ownBands(home, ["New from photos", 'className="book-total"', "Next"]);
+  ownBands(home, ["Price a job", 'className="book-total"', "Next"]);
   assert.equal(home.includes("This week"), false);
   assert.equal(home.includes("Waiting on them"), false);
 });

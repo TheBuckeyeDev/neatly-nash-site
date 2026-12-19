@@ -364,6 +364,7 @@ function DaybookScreens({
   const [seed] = useState(() => demoShelf(utcToday()));
   const [tab, setTab] = useState<Tab>(initialTab);
   const [face, setFace] = useState<Face>("today");
+  const [quoteKey, setQuoteKey] = useState(0);
   const [modelOn, setModelOn] = useState(false);
   const [desk, setDesk] = useState<Desk>("hub");
   const [deskFrom, setDeskFrom] = useState<Desk>("hub");
@@ -719,6 +720,7 @@ function DaybookScreens({
     setOpenQuote(null);
     setSavedMark("");
     setBanner("");
+    setQuoteKey((current) => current + 1);
     setTab("flat");
     setFace("quote");
   }
@@ -1007,6 +1009,7 @@ function DaybookScreens({
     setOpenQuote(null);
     setSavedMark("");
     setBanner("");
+    setQuoteKey((current) => current + 1);
     setTool(null);
     if (person) {
       setOpenPerson(person.id);
@@ -1642,6 +1645,7 @@ function DaybookScreens({
     setOpenQuote(null);
     setSavedMark("");
     setBanner("");
+    setQuoteKey((current) => current + 1);
     setTab("flat");
     setFace("quote");
   }
@@ -2228,7 +2232,7 @@ function DaybookScreens({
           answer={answer}
           onUndo={undoAnswer}
           requests={requests}
-          onCapture={() => openCapture(null)}
+          onCapture={() => priceARoom(undefined, true)}
           onDraft={draftStep}
         />
       ) : null}
@@ -2266,6 +2270,7 @@ function DaybookScreens({
       ) : null}
       {tool === null && face === "quote" ? (
         <QuotePanel
+          key={quoteKey}
           onToday={() => {
             setFace("today");
             if (tab === "people" && openPerson) return;
@@ -2817,7 +2822,7 @@ function Today({
         </button>
       )}
       <button className="primary today-new" type="button" onClick={() => onQuote()}>
-        Price a room
+        Price a job
       </button>
       </div>
       ) : null}
@@ -3800,6 +3805,7 @@ function QuotePanel({
   const [noteSource, setNoteSource] = useState<"note" | "model" | "">("");
   const [allSpaces, setAllSpaces] = useState(false);
   const [more, setMore] = useState(false);
+  const [step, setStep] = useState(0);
   const [moneyText, setMoneyText] = useState<{ key: string; text: string } | null>(null);
   const [moneyHint, setMoneyHint] = useState("");
   const [canTalk, setCanTalk] = useState(false);
@@ -4032,39 +4038,96 @@ function QuotePanel({
         if (canSave) onSave(noteForSave(), shots);
       }}
     >
-      <div className="back-row">
-        <button className="text-btn today-back" type="button" onClick={onToday}>
-          Back
-        </button>
-        {backLabel === "Home" ? null : (
-          <button className="text-btn" type="button" onClick={onHome}>
-            Home
+      <div className="quote-pin">
+        <div className="back-row">
+          <button className="text-btn today-back" type="button" onClick={onToday}>
+            Back
           </button>
-        )}
-      </div>
-      <div className="quote-result">
+          {backLabel === "Home" ? null : (
+            <button className="text-btn" type="button" onClick={onHome}>
+              Home
+            </button>
+          )}
+        </div>
         <p className="figure" aria-live="polite">
           {priced.ok ? formatMoney(priced.quote.laborCents) : "Set a price"}
         </p>
         {priced.ok && extrasLine(priced.quote) ? <p className="note-line figure-extras">{extrasLine(priced.quote)}</p> : null}
-        <p className="note-line">{told}</p>
-        {ranges.map((line) => (
-          <p className="note-line" key={line}>
-            {line}
-          </p>
-        ))}
-        <p className="note-line">{serviceLine(draft)}</p>
-        {priced.ok ? (
-          priced.quote.paceNote && !draft.tasks ? (
-            <div className="say-block">
-              <p className="note-line">{priced.quote.paceNote}</p>
-            </div>
-          ) : null
-        ) : (
-          <p className="warn">{priced.error}</p>
-        )}
       </div>
+      <p className="note-line">{told}</p>
+      <p className="step-label">{["The room", "How full", "Who is coming", "Name and save"][step]}</p>
+      <p className="note-line">{step + 1} of 4</p>
 
+      {step === 0 ? (
+      <>
+      {!priced.ok ? <p className="warn">{priced.error}</p> : null}
+      {draft.service === "virtual" ? (
+        <div className="chips" role="group" aria-label="How long on the call">
+          <button type="button" aria-pressed={draft.rooms !== 3} onClick={() => setDraft((current) => ({ ...current, rooms: 1 }))}>
+            1 hour
+          </button>
+          <button type="button" aria-pressed={draft.rooms === 3} onClick={() => setDraft((current) => ({ ...current, rooms: 3 }))}>
+            3 hours
+          </button>
+        </div>
+      ) : null}
+      {fixedVisit || remote ? null : (
+        <section className="quote-group" aria-label="Rooms">
+          <p className="step-label">Tap the rooms</p>
+          <div className="space-picks" role="group" aria-label="Rooms">
+            <button className="house" type="button" aria-pressed={draft.service === "whole-home"} onClick={toggleHouse}>
+              Whole house
+            </button>
+            {roomsOnly ? (
+              <div className="stepper visit-step">
+                <button
+                  type="button"
+                  onClick={() => {
+                    touch("rooms");
+                    setDraft({ ...draft, rooms: Math.max(1, draft.rooms - 1) });
+                  }}
+                  aria-label="Fewer rooms"
+                >
+                  −
+                </button>
+                <strong>{draft.rooms}</strong>
+                <button
+                  type="button"
+                  onClick={() => {
+                    touch("rooms");
+                    setDraft({ ...draft, rooms: Math.min(20, draft.rooms + 1) });
+                  }}
+                  aria-label="More rooms"
+                >
+                  +
+                </button>
+                <span>rooms</span>
+              </div>
+            ) : null}
+            {shownSpaces.map((space) => (
+              <button
+                key={space.id}
+                type="button"
+                aria-pressed={draft.service !== "whole-home" && draft.service !== "move-in" && draft.spaceIds.includes(space.id)}
+                onClick={() => chooseSpace(space.id)}
+              >
+                {space.id === "kitchen" ? "Kitchen" : space.name}
+              </button>
+            ))}
+            {shownSpaces.length < SPACES.length ? (
+              <button className="house" type="button" onClick={() => setAllSpaces(true)}>
+                More rooms
+              </button>
+            ) : null}
+          </div>
+        </section>
+      )}
+      {ranges.map((line) => (
+        <p className="note-line" key={line}>
+          {line}
+        </p>
+      ))}
+      <p className="note-line">{serviceLine(draft)}</p>
       <div className="quote-drop">
         <label className="secondary file-btn">
           Photo or video
@@ -4101,132 +4164,28 @@ function QuotePanel({
         <p className="empty">{fromVideo ? "Estimated from the video." : "Estimated from the photo."} The price still uses your rates.</p>
       ) : null}
       {reading ? <p className="empty">Reading the room.</p> : null}
-      {draft.tasks ? (
-        <section className="quote-group" aria-label={`What ${PRODUCT_NAME} sees`}>
-          <p className="step-label">
-            {read?.from === "client"
-              ? RANGE_LABEL
-              : read?.from === "video"
-                ? "From the video"
-                : read?.from === "photo"
-                  ? "From the photo"
-                  : read
-                    ? "From what you said"
-                    : "The work"}
-          </p>
-          {told === liveSentence ? null : <p className="say">{liveSentence}</p>}
-          <div className="chips" role="group" aria-label="The work" style={{ marginTop: 12 }}>
-            {TASKS.map((task) => (
-              <button key={task.id} type="button" aria-pressed={tasksOn(draft).includes(task.id)} onClick={() => tapTask(task.id)}>
-                {task.name}
-              </button>
-            ))}
-          </div>
-          <p className="note-line">{editLine(priced.ok ? priced.quote : null, draft.tasks.includes("donate"))}</p>
-          <div className="chips">
-            <button type="button" aria-pressed={draft.colorOrder === true} onClick={() => setDraft((current) => ({ ...current, colorOrder: !current.colorOrder }))}>
-              Color order
-            </button>
-            <span className="stepper">
-              <button
-                type="button"
-                aria-label="One fewer organizer"
-                onClick={() => setDraft((current) => ({ ...current, organizers: Math.max(1, (current.organizers ?? 1) - 1) }))}
-              >
-                −
-              </button>
-              <strong>
-                {draft.organizers ?? 1} {(draft.organizers ?? 1) === 1 ? "organizer" : "organizers"}
-              </strong>
-              <button
-                type="button"
-                aria-label="One more organizer"
-                onClick={() => setDraft((current) => ({ ...current, organizers: Math.min(8, (current.organizers ?? 1) + 1) }))}
-              >
-                +
-              </button>
-            </span>
-          </div>
-          <p className="note-line">
-            Color order adds a quarter day. One organizer is the day rate. Each added organizer counts the days again.
-          </p>
-          {priced.ok ? (
-            daysLine(priced.quote, rates).map((line) => (
-              <p className="note-line" key={line}>
-                {line}
-              </p>
-            ))
-          ) : (
-            <p className="note-line">{draft.spaceIds.length === 0 ? "The price waits for a room." : priced.error}</p>
-          )}
-          {priced.ok && priced.quote.paceNote ? <p className="note-line">{priced.quote.paceNote}</p> : null}
-        </section>
-      ) : null}
-
-      {draft.service === "virtual" ? (
-        <div className="chips" role="group" aria-label="How long on the call">
-          <button type="button" aria-pressed={draft.rooms !== 3} onClick={() => setDraft((current) => ({ ...current, rooms: 1 }))}>
-            1 hour
-          </button>
-          <button type="button" aria-pressed={draft.rooms === 3} onClick={() => setDraft((current) => ({ ...current, rooms: 3 }))}>
-            3 hours
-          </button>
-        </div>
-      ) : null}
-      {fixedVisit || remote ? null : (
-        <section className="quote-group" aria-label="Rooms">
-          <p className="step-label">Tap the rooms</p>
-          <div className="space-picks" role="group" aria-label="Rooms">
-            <button className="house" type="button" aria-pressed={draft.service === "whole-home"} onClick={toggleHouse}>
-              Whole house
-            </button>
-            {shownSpaces.map((space) => (
-              <button
-                key={space.id}
-                type="button"
-                aria-pressed={draft.service !== "whole-home" && draft.service !== "move-in" && draft.spaceIds.includes(space.id)}
-                onClick={() => chooseSpace(space.id)}
-              >
-                {space.id === "kitchen" ? "Kitchen" : space.name}
-              </button>
-            ))}
-            {shownSpaces.length < SPACES.length ? (
-              <button className="house" type="button" onClick={() => setAllSpaces(true)}>
-                More rooms
-              </button>
-            ) : null}
-          </div>
-        </section>
-      )}
-
-      {roomsOnly ? (
-        <div className="stepper visit-step">
-          <button
-            type="button"
-            onClick={() => {
-              touch("rooms");
-              setDraft({ ...draft, rooms: Math.max(1, draft.rooms - 1) });
-            }}
-            aria-label="Fewer rooms"
-          >
-            −
-          </button>
-          <strong>{draft.rooms}</strong>
-          <button
-            type="button"
-            onClick={() => {
-              touch("rooms");
-              setDraft({ ...draft, rooms: Math.min(20, draft.rooms + 1) });
-            }}
-            aria-label="More rooms"
-          >
-            +
-          </button>
-          <span>rooms</span>
-        </div>
-      ) : null}
       {fixedVisit ? <p className="promise">Closet, desk, and storage.</p> : null}
 
+      {prior?.visit ? (
+        <p className="prior">
+          Last time, {visitPhrase(prior)}.{" "}
+          <button
+            className="text-btn"
+            type="button"
+            onClick={() => {
+              if (prior.visit?.spaceIds.some((id) => !FIRST_SPACES.includes(id))) setAllSpaces(true);
+              touch("rooms", "condition");
+              onUsePrior();
+            }}
+          >
+            Start from that
+          </button>
+        </p>
+      ) : null}
+      </>
+      ) : null}
+
+      {step === 1 ? (
       <section className="quote-group" aria-label="How messy">
         <p className="step-label">How messy?</p>
         <div className="fullness" role="group" aria-label="How messy">
@@ -4245,24 +4204,61 @@ function QuotePanel({
           ))}
         </div>
       </section>
-
-      {prior?.visit ? (
-        <p className="prior">
-          Last time, {visitPhrase(prior)}.{" "}
-          <button
-            className="text-btn"
-            type="button"
-            onClick={() => {
-              if (prior.visit?.spaceIds.some((id) => !FIRST_SPACES.includes(id))) setAllSpaces(true);
-              touch("rooms", "condition");
-              onUsePrior();
-            }}
-          >
-            Start from that
-          </button>
-        </p>
       ) : null}
 
+      {step === 2 ? (
+        <section className="quote-group" aria-label="Who is coming">
+          <span className="stepper">
+            <button
+              type="button"
+              aria-label="One fewer organizer"
+              onClick={() => setDraft((current) => ({ ...current, organizers: Math.max(1, (current.organizers ?? 1) - 1) }))}
+            >
+              −
+            </button>
+            <strong>
+              {draft.organizers ?? 1} {(draft.organizers ?? 1) === 1 ? "organizer" : "organizers"}
+            </strong>
+            <button
+              type="button"
+              aria-label="One more organizer"
+              onClick={() => setDraft((current) => ({ ...current, organizers: Math.min(8, (current.organizers ?? 1) + 1) }))}
+            >
+              +
+            </button>
+          </span>
+          <p className="note-line">One organizer is the day rate. Each added organizer counts the days again.</p>
+          {priced.ok
+            ? daysLine(priced.quote, rates).map((line) => (
+                <p className="note-line" key={line}>
+                  {line}
+                </p>
+              ))
+            : null}
+        </section>
+      ) : null}
+
+      {step < 3 ? (
+        <div className="commit">
+          {step > 0 ? (
+            <button className="text-btn" type="button" onClick={() => setStep((current) => current - 1)}>
+              Previous
+            </button>
+          ) : null}
+          <button className="primary save-figure" type="button" onClick={() => setStep((current) => current + 1)}>
+            Next
+          </button>
+        </div>
+      ) : (
+      <>
+      <div className="step-nav">
+        <button className="text-btn" type="button" onClick={() => setStep(2)}>
+          Previous
+        </button>
+        <button className="text-btn more-toggle" type="button" onClick={() => setMore((open) => !open)}>
+          {more ? "Fewer details" : "More details"}
+        </button>
+      </div>
       <div className="commit">
         {nameHint ? <p className="warn name-hint">{nameHint}</p> : null}
         <label className="name-line">
@@ -4283,11 +4279,27 @@ function QuotePanel({
         </button>
       </div>
 
-      <button className="text-btn more-toggle" type="button" onClick={() => setMore((open) => !open)}>
-        {more ? "Fewer details" : "More details"}
-      </button>
       {more ? (
       <div className="more-block">
+      {draft.tasks ? (
+        <section className="quote-group" aria-label={`What ${PRODUCT_NAME} sees`}>
+          <p className="step-label">The work</p>
+          <div className="chips" role="group" aria-label="The work" style={{ marginTop: 12 }}>
+            {TASKS.map((task) => (
+              <button key={task.id} type="button" aria-pressed={tasksOn(draft).includes(task.id)} onClick={() => tapTask(task.id)}>
+                {task.name}
+              </button>
+            ))}
+          </div>
+          <p className="note-line">{editLine(priced.ok ? priced.quote : null, draft.tasks.includes("donate"))}</p>
+          <div className="chips">
+            <button type="button" aria-pressed={draft.colorOrder === true} onClick={() => setDraft((current) => ({ ...current, colorOrder: !current.colorOrder }))}>
+              Color order
+            </button>
+          </div>
+          <p className="note-line">Color order adds a quarter day.</p>
+        </section>
+      ) : null}
       <p className="step-label">Or tell me</p>
       <div className="intake">
         {canTalk ? (
@@ -4327,6 +4339,16 @@ function QuotePanel({
             </button>
           ))}
         </div>
+        {draft.service === "virtual" ? (
+          <div className="chips" role="group" aria-label="How long on the call">
+            <button type="button" aria-pressed={draft.rooms !== 3} onClick={() => setDraft((current) => ({ ...current, rooms: 1 }))}>
+              1 hour
+            </button>
+            <button type="button" aria-pressed={draft.rooms === 3} onClick={() => setDraft((current) => ({ ...current, rooms: 3 }))}>
+              3 hours
+            </button>
+          </div>
+        ) : null}
       </section>
 
       <section aria-label="The supply list">
@@ -4482,6 +4504,8 @@ function QuotePanel({
         : null}
       </div>
       ) : null}
+      </>
+      )}
     </form>
   );
 }
@@ -4642,7 +4666,7 @@ function Clients({
             </button>
           ) : null}
           <button className="primary" type="button" onClick={() => onQuote(open.person)}>
-            Price a room
+            Price a job
           </button>
           <button className="secondary" type="button" onClick={() => onPhotos(open.person)}>
             Their photos

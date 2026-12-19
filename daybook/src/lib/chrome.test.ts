@@ -103,6 +103,22 @@ function paddingY(value: string): { top: number; bottom: number; safe: boolean }
   return { top: start.px, bottom: end.px, safe: end.safe };
 }
 
+test("the price stays pinned on Price a job", () => {
+  const pin = rule(css, ".quote-pin");
+  assert.match(pin, /position:\s*sticky/);
+  assert.match(pin, /background:\s*var\(--paper\)/);
+  assert.match(pin, /top:\s*0/);
+  const screen = readFileSync(new URL("../components/daybook.tsx", import.meta.url), "utf8");
+  const quote = screen.slice(screen.indexOf("function QuotePanel"), screen.indexOf("function ClientPhone"));
+  const room = quote.indexOf("The room");
+  const full = quote.indexOf("How full");
+  const who = quote.indexOf("Who is coming");
+  const name = quote.indexOf("Name and save");
+  assert.ok(room > 0 && full > room && who > full && name > who);
+  assert.ok(quote.indexOf('className="quote-pin"') < room);
+  assert.ok(quote.indexOf('className="figure"') > quote.indexOf('className="quote-pin"'));
+});
+
 test("the last phone control sits above the tab bar, with room to tap it", () => {
   const mobile = mediaBlocks(css, "max-width: 800px").join("\n");
   const reserved = mobile.match(/--tab-bar:\s*calc\((\d+)px \+ env\(safe-area-inset-bottom\)\)/);

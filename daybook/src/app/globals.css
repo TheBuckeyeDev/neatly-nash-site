@@ -218,6 +218,15 @@ button.brand {
 .install-hint { display: none; }
 
 .stage { max-width: 720px; margin: 0 auto; padding: 4px 0 32px; }
+.quote-pin {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--paper);
+  padding-bottom: 8px;
+}
+.quote-pin .back-row { position: static; }
+.step-nav { display: flex; gap: 16px; align-items: center; margin-top: 12px; }
 .figure {
   margin: 4px 0 16px;
   font-family: var(--font-body);
@@ -272,7 +281,7 @@ button.brand {
   width: 100%;
   text-align: center;
 }
-.space-picks .house { grid-column: 1 / -1; }
+.space-picks .house, .space-picks .visit-step { grid-column: 1 / -1; }
 .space-picks button[aria-pressed="true"] {
   background: var(--melon);
   border-color: var(--melon);
@@ -351,7 +360,7 @@ button.brand {
   text-underline-offset: 0.28em;
 }
 .commit { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: end; }
-.commit .save-figure { width: auto; margin: 0 0 8px; padding: 16px 24px; }
+.commit .save-figure { grid-column: 2; width: auto; margin: 0 0 8px; padding: 16px 24px; }
 .commit .name-line { margin-top: 0; }
 .commit .name-hint { grid-column: 1 / -1; margin: 0; }
 .fold { margin-top: 8px; }
