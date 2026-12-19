@@ -103,6 +103,7 @@ import {
   quoteSentence,
   scopeFromSight,
   scopeSentence,
+  serviceLine,
   sightFill,
   startTasks,
   taskMaterials,
@@ -4052,7 +4053,7 @@ function QuotePanel({
             {line}
           </p>
         ))}
-        <p className="note-line">The Reset is one space put back in order.</p>
+        <p className="note-line">{serviceLine(draft)}</p>
         {priced.ok ? (
           priced.quote.paceNote && !draft.tasks ? (
             <div className="say-block">

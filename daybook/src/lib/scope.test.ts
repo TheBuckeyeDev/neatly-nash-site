@@ -11,6 +11,7 @@ import {
   scopeFromSight,
   quoteSentence,
   scopeSentence,
+  serviceLine,
   sightFill,
   startTasks,
   taskMaterials,
@@ -195,6 +196,15 @@ test("the card sentence names the room, the fullness, and the work", () => {
     scopeSentence(draft({ spaceIds: ["pantry", "closet"] })),
     "Pantry and closet. A normal amount. Sort, contain, label, and hang.",
   );
+});
+
+test("the service line matches the job", () => {
+  assert.equal(serviceLine(draft()), "The Reset is one space put back in order.");
+  assert.equal(serviceLine(draft({ spaceIds: ["pantry", "closet"] })), "The Reset puts these spaces back in order.");
+  const house = draft({ service: "whole-home", spaceIds: [], rooms: 6 });
+  assert.equal(serviceLine(house), "The whole house, room by room.");
+  assert.doesNotMatch(serviceLine(house), /one space/);
+  assert.doesNotMatch(serviceLine(house), /The Reset is one space/);
 });
 
 test("a one-room photo sentence drops once she adds a room", () => {

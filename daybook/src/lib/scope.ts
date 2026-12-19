@@ -194,6 +194,22 @@ const FULLNESS: Record<ConditionId, string> = {
   packed: "Stuffed, so the day runs long.",
 };
 
+/** The line under the price for this kind of visit. A one-space reset can say so. A whole house does not. */
+export function serviceLine(draft: Pick<ScopeDraft, "service" | "spaceIds">): string {
+  const count = new Set(draft.spaceIds).size;
+  if (draft.service === "reset") {
+    return count <= 1 ? "The Reset is one space put back in order." : "The Reset puts these spaces back in order.";
+  }
+  if (draft.service === "whole-home") return "The whole house, room by room.";
+  if (draft.service === "move-in") return "Moving in, room by room.";
+  if (draft.service === "weekday-fix") return "Before school.";
+  if (draft.service === "dorm") return "Closet, desk, and storage.";
+  if (draft.service === "tune-up") return count <= 1 ? "A short visit for one space." : "A short visit for these spaces.";
+  if (draft.service === "virtual") return "A video call.";
+  if (draft.service === "diy") return "A written plan.";
+  return "";
+}
+
 /** "Pantry. Stuffed, so the day runs long. Sort, contain, and label." */
 export function scopeSentence(draft: ScopeDraft): string {
   const room = roomPhrase(draft);
