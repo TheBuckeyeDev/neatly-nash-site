@@ -31,7 +31,7 @@ test("privacy and terms name the camera, photos, and a helper, and invent no pri
   assert.match(legal, /Terms/);
 });
 
-test("the privacy manifest collects the share-code book and not a room photo", () => {
+test("the privacy manifest collects the share-code book, the sign-in user id, and not a room photo", () => {
   const manifest = readFileSync(new URL("../../ios/App/App/PrivacyInfo.xcprivacy", import.meta.url), "utf8");
   assert.match(manifest, /<key>NSPrivacyTracking<\/key>\s*<false\/>/);
   assert.match(manifest, /<key>NSPrivacyTrackingDomains<\/key>\s*<array\/>/);
@@ -42,6 +42,7 @@ test("the privacy manifest collects the share-code book and not a room photo", (
     "NSPrivacyCollectedDataTypeOtherUserContactInfo",
     "NSPrivacyCollectedDataTypeOtherFinancialInfo",
     "NSPrivacyCollectedDataTypeOtherUserContent",
+    "NSPrivacyCollectedDataTypeUserID",
   ];
   for (const type of collected) {
     const at = manifest.indexOf(`<string>${type}</string>`);
