@@ -17,6 +17,9 @@ test("privacy and terms name the camera, photos, and a helper, and invent no pri
   assert.match(privacy, /Neatly OS/);
   assert.match(privacy, /hash/);
   assert.match(privacy, /same hash can be stored on the Neatly OS server/);
+  assert.match(privacy, /Questions go to hello@neatlyos\.com\./);
+  assert.match(terms, /Questions go to hello@neatlyos\.com\./);
+  assert.doesNotMatch(`${privacy} ${terms}`, /neatlynash\.com/);
   assert.match(terms, /consent/i);
   assert.match(terms, /Photos are not included/i);
   assert.match(terms, /helper/i);
@@ -27,6 +30,8 @@ test("privacy and terms name the camera, photos, and a helper, and invent no pri
   const legal = readFileSync(new URL("../components/legal.tsx", import.meta.url), "utf8");
   assert.match(screen, /LegalScreen/);
   assert.match(screen, /LegalLinks/);
+  assert.match(screen, /mailto:hello@neatlyos\.com/);
+  assert.doesNotMatch(screen, /hello@neatlynash\.com/);
   assert.match(legal, /Privacy/);
   assert.match(legal, /Terms/);
 });
