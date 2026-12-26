@@ -18,7 +18,7 @@ export const PRIVACY: LegalPage = {
     "If you make a share code, a copy of the book is stored so another phone can open that code. Photos and password hashes are not in that copy. If you connect a pay account, that account's key stays on the Neatly OS server so a job can get a pay link. The password for the pay account stays on that company's site.",
     "A helper you add sees only the visits you pass, not your prices and not the rest of the book.",
     "The app is for your business, not for children.",
-    "Questions go to hello@neatlynash.com.",
+    "Questions go to hello@neatlyos.com.",
   ],
 };
 
@@ -31,7 +31,7 @@ export const TERMS: LegalPage = {
     "A helper sees only the visits you pass them, and not the prices.",
     "The book stays on this phone. Keep a copy if you want a backup. Apple does not store the book for you.",
     "If you share a code, the phones that open it share that copy of the book. Photos are not included in the share file.",
-    "Questions go to hello@neatlynash.com.",
+    "Questions go to hello@neatlyos.com.",
     "Apple's Licensed Application End User License Agreement also applies: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/",
   ],
 };

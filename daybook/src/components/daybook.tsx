@@ -3695,7 +3695,7 @@ function NoPassword({
       {/* [[NICHOLAS: reset policy and wording]] */}
       <p className="say">No password is saved on this phone yet.</p>
       <p className="say">
-        Contact <a href="mailto:hello@neatlynash.com">hello@neatlynash.com</a>
+        Contact <a href="mailto:hello@neatlyos.com">hello@neatlyos.com</a>
       </p>
       <div className="gate-choices">
         <button className="primary" type="button" onClick={onCreate}>
