@@ -93,6 +93,7 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Capacitor 9 stores its own keys in files, not UserDefaults. This target and @capacitor/app do not call UserDefaults, file-timestamp, disk-space, system-boot-time, or active-keyboard APIs. -->
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array/>
 </dict>

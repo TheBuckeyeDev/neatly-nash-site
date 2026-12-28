@@ -55,3 +55,24 @@ test("the privacy manifest collects the share-code book, the sign-in user id, an
   }
   assert.doesNotMatch(manifest, /NSPrivacyCollectedDataTypePhotosorVideos|NSPrivacyCollectedDataTypeAudioData|NSPrivacyCollectedDataTypePreciseLocation|NSPrivacyCollectedDataTypeCoarseLocation|NSPrivacyCollectedDataTypePaymentInfo|NSPrivacyCollectedDataTypePhysicalAddress/);
 });
+
+test("the privacy manifest ships in the app bundle and declares no unused required-reason APIs", () => {
+  const manifest = readFileSync(new URL("../../ios/App/App/PrivacyInfo.xcprivacy", import.meta.url), "utf8");
+  const project = readFileSync(new URL("../../ios/App/App.xcodeproj/project.pbxproj", import.meta.url), "utf8");
+  const appDelegate = readFileSync(new URL("../../ios/App/App/AppDelegate.swift", import.meta.url), "utf8");
+  const sceneDelegate = readFileSync(new URL("../../ios/App/App/SceneDelegate.swift", import.meta.url), "utf8");
+  const pkg = readFileSync(new URL("../../package.json", import.meta.url), "utf8");
+
+  assert.match(project, /PrivacyInfo\.xcprivacy in Resources/);
+  assert.match(manifest, /<key>NSPrivacyTracking<\/key>\s*<false\/>/);
+  assert.match(manifest, /<key>NSPrivacyAccessedAPITypes<\/key>\s*<array\/>/);
+  assert.doesNotMatch(
+    manifest,
+    /NSPrivacyAccessedAPICategoryUserDefaults|NSPrivacyAccessedAPICategoryFileTimestamp|NSPrivacyAccessedAPICategoryDiskSpace|NSPrivacyAccessedAPICategorySystemBootTime|NSPrivacyAccessedAPICategoryActiveKeyboards|CA92\.1|C617\.1|E174\.1|35F9\.1/,
+  );
+  assert.doesNotMatch(
+    `${appDelegate}\n${sceneDelegate}`,
+    /UserDefaults|systemUptime|mach_absolute_time|creationDate|modificationDate|volumeAvailableCapacity|statfs|activeInputModes/,
+  );
+  assert.doesNotMatch(pkg, /@capacitor\/preferences|@capacitor\/filesystem|@capacitor\/device/);
+});
