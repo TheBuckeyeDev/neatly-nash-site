@@ -76,3 +76,11 @@ test("the privacy manifest ships in the app bundle and declares no unused requir
   );
   assert.doesNotMatch(pkg, /@capacitor\/preferences|@capacitor\/filesystem|@capacitor\/device/);
 });
+
+test("the iPhone binary requires arm64, matching iOS 15", () => {
+  const info = readFileSync(new URL("../../ios/App/App/Info.plist", import.meta.url), "utf8");
+  const project = readFileSync(new URL("../../ios/App/App.xcodeproj/project.pbxproj", import.meta.url), "utf8");
+  assert.match(info, /<key>UIRequiredDeviceCapabilities<\/key>\s*<array>\s*<string>arm64<\/string>\s*<\/array>/);
+  assert.doesNotMatch(info, /armv7/);
+  assert.match(project, /IPHONEOS_DEPLOYMENT_TARGET = 15\.0;/);
+});
