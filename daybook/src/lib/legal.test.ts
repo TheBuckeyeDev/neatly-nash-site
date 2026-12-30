@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { PRIVACY, TERMS } from "./legal.ts";
+import { DELETE_ACCOUNT, PRIVACY, TERMS } from "./legal.ts";
 
 test("privacy and terms name the camera, photos, and a helper, and invent no price", () => {
   const privacy = PRIVACY.paragraphs.join(" ");
@@ -22,11 +22,24 @@ test("privacy and terms name the camera, photos, and a helper, and invent no pri
   assert.match(terms, /helper/i);
   assert.match(terms, /free/i);
   assert.match(terms, /apple\.com\/legal/);
+  assert.match(privacy, /Questions go to hello@neatlynash\.com/);
+  assert.match(terms, /Questions go to hello@neatlynash\.com/);
+  assert.match(privacy, /Delete this account/);
+  assert.match(privacy, /hello@neatlyos\.com/);
+  assert.match(privacy, /share-code copy, or a pay-account copy/);
+  assert.match(terms, /Delete this account/);
+  assert.match(terms, /hello@neatlyos\.com/);
+  assert.match(DELETE_ACCOUNT.confirm, /hello@neatlyos\.com/);
+  assert.match(DELETE_ACCOUNT.done, /server sign-in, a share-code copy, or a pay-account copy/);
   assert.doesNotMatch(`${privacy} ${terms}`, /lorem|ipsum|\$4\.99|555-01/i);
   const screen = readFileSync(new URL("../components/daybook.tsx", import.meta.url), "utf8");
   const legal = readFileSync(new URL("../components/legal.tsx", import.meta.url), "utf8");
   assert.match(screen, /LegalScreen/);
   assert.match(screen, /LegalLinks/);
+  assert.match(screen, /DELETE_ACCOUNT\.label/);
+  assert.match(screen, /DELETE_ACCOUNT/);
+  assert.match(screen, /openBook\(\)\.wipe\(\)/);
+  assert.match(screen, /openPhotos\(\)\.clear\(\)/);
   assert.match(legal, /Privacy/);
   assert.match(legal, /Terms/);
 });

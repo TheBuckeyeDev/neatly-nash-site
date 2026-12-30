@@ -11,6 +11,9 @@ function memory() {
     setItem: (key: string, value: string) => {
       saved.set(key, value);
     },
+    removeItem: (key: string) => {
+      saved.delete(key);
+    },
   };
 }
 
@@ -295,6 +298,25 @@ test("turning color order on after the quote is saved reprices from the same quo
   const off = book.savePlan(saved.job.id, [{ spaceId: "pantry", groups: [] }]);
   assert.equal(off !== null && "job" in off && off.job.laborCents, before);
   assert.equal(off !== null && "job" in off && off.job.visit?.colorOrder, undefined);
+});
+
+test("wiping the book removes the organizer sign-in stored on this phone", async () => {
+  const saved = memory();
+  const book = openBook(saved);
+  const opened = book.startOwn({
+    businessName: "Tidy Nest",
+    dayRateCents: 60000,
+    username: "krista",
+    ...(await sealPassword("tidy-nest-book")),
+  });
+  assert.equal("error" in opened, false);
+  book.saveClient({ name: "Sam Reyes", phone: "615-555-0100", town: "Franklin" });
+  assert.equal(book.load().crew.some((member) => member.username === "krista"), true);
+  book.wipe();
+  assert.equal(saved.getItem("neatly-nash-daybook"), null);
+  assert.equal(book.load().signedIn, null);
+  assert.equal(book.load().clients.length, 0);
+  assert.equal(book.load().crew.some((member) => member.username === "krista"), false);
 });
 
 test("another phone opens the same book and keeps a client this phone does not have yet", async () => {

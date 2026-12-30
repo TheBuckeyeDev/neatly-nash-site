@@ -47,7 +47,7 @@ import { TeamScreen } from "./team";
 import { PlanPanel } from "./plan";
 import { InstallList } from "./checklist";
 import { elapsedDays, type SpaceCheck } from "../lib/install";
-import { networkOutbox } from "../lib/outbox";
+import { clearOutbox, networkOutbox } from "../lib/outbox";
 import { HelperScreen, visitWhen as helperWhen } from "./helper";
 import { EstimateScreen } from "./estimate";
 import { BankRow } from "./bank";
@@ -84,6 +84,7 @@ import { Answer } from "./home";
 import { PriceTour } from "./tour";
 import { invoicesSummaryLine } from "../lib/invoice";
 import { LegalLinks, LegalScreen } from "./legal";
+import { DELETE_ACCOUNT } from "../lib/legal";
 import { TuneUpCard } from "./tuneup";
 import { clientBusinessName, icsForQuote, mailtoQuote, smsHello, smsQuote, textOnPhone, type Handoff } from "../lib/handoff";
 import { CaptureScreen, DraftCard, type CaptureSave } from "./capture";
@@ -404,6 +405,7 @@ function DaybookScreens({
   const [creating, setCreating] = useState(startCreate);
   const [forgotting, setForgotting] = useState(false);
   const [blockedCreate, setBlockedCreate] = useState(false);
+  const [deletedNotice, setDeletedNotice] = useState("");
   const [stalled, setStalled] = useState(false);
   const [ribbonHidden, setRibbonHidden] = useState(false);
   const [ready, setReady] = useState(false);
@@ -993,6 +995,29 @@ function DaybookScreens({
     if (memberId === null) void fetch("/api/session", { method: "DELETE" }).catch(() => undefined);
     const shelf = openBook().signIn(memberId);
     setSignedIn(shelf.signedIn);
+    setTab("flat");
+    setTool(null);
+    setFace("today");
+  }
+
+  function deleteThisAccount() {
+    if (peek) {
+      setBanner(DELETE_ACCOUNT.sample);
+      return;
+    }
+    openBook().leaveLookAround();
+    setBookMemory(undefined);
+    openBook().wipe();
+    openPhotos().clear();
+    clearOutbox();
+    void fetch("/api/session", { method: "DELETE" }).catch(() => undefined);
+    setDeletedNotice(DELETE_ACCOUNT.done);
+    setCreating(false);
+    setForgotting(false);
+    setBlockedCreate(false);
+    setLegal(null);
+    setBanner("");
+    refreshBook();
     setTab("flat");
     setTool(null);
     setFace("today");
@@ -1719,7 +1744,8 @@ function DaybookScreens({
   }
 
   const ownerAccount = crew.find((member) => member.role === "owner");
-  const hasLocalBook = typeof localStorage !== "undefined" && localStorage.getItem("neatly-nash-daybook") !== null;
+  const storedBook = typeof localStorage !== "undefined" ? localStorage.getItem("neatly-nash-daybook") : null;
+  const hasLocalBook = storedBook !== null && storedBook !== "";
   const askBusiness = !hasLocalBook || (sample && !peek) || rates.businessName.trim() === "";
 
   if (!signedIn) {
@@ -1728,6 +1754,21 @@ function DaybookScreens({
         <h1 className="sr-only">{PRODUCT_NAME}</h1>
         {!ready ? (
           <Opening stalled={stalled} />
+        ) : deletedNotice ? (
+          <GateShell
+            footer={
+              <>
+                <LegalLinks onPick={setLegal} />
+              </>
+            }
+          >
+            <p className="say">{deletedNotice}</p>
+            <div className="gate-choices">
+              <button className="primary" type="button" onClick={() => setDeletedNotice("")}>
+                Continue
+              </button>
+            </div>
+          </GateShell>
         ) : forgotting && memberHasLogin(ownerAccount) ? (
           <ForgotPassword
             onBack={() => setForgotting(false)}
@@ -2351,10 +2392,13 @@ function DaybookScreens({
       {tool === null && tab === "settings" && desk === "hub" ? (
         <SettingsHub
           crewCount={crew.length}
+          peek={peek}
           onTeam={() => openTool("team")}
           onRates={() => setDesk("rates")}
           onConnections={openConnections}
           onLegal={setLegal}
+          onDelete={deleteThisAccount}
+          onBlocked={() => setBanner(DELETE_ACCOUNT.sample)}
         />
       ) : null}
       {tool === null && desk !== "hub" ? (
@@ -5057,17 +5101,24 @@ function MoneyHub({
 
 function SettingsHub({
   crewCount,
+  peek,
   onTeam,
   onRates,
   onConnections,
   onLegal,
+  onDelete,
+  onBlocked,
 }: {
   crewCount: number;
+  peek: boolean;
   onTeam: () => void;
   onRates: () => void;
   onConnections: () => void;
   onLegal: (kind: "privacy" | "terms") => void;
+  onDelete: () => void;
+  onBlocked: () => void;
 }) {
+  const [confirming, setConfirming] = useState(false);
   return (
     <section className="today banded">
       <h2>Settings</h2>
@@ -5091,6 +5142,38 @@ function SettingsHub({
           </span>
         </button>
         <LegalLinks onPick={onLegal} />
+      </div>
+      <div className="band">
+        {confirming ? (
+          <>
+            <p className="say">{DELETE_ACCOUNT.confirm}</p>
+            <div className="row-actions">
+              <button className="secondary" type="button" onClick={onDelete}>
+                {DELETE_ACCOUNT.label}
+              </button>
+              <button className="text-btn" type="button" onClick={() => setConfirming(false)}>
+                {DELETE_ACCOUNT.keep}
+              </button>
+            </div>
+          </>
+        ) : (
+          <button
+            className="book-row"
+            type="button"
+            onClick={() => {
+              if (peek) {
+                onBlocked();
+                return;
+              }
+              setConfirming(true);
+            }}
+          >
+            <span>
+              <strong>{DELETE_ACCOUNT.label}</strong>
+              <em>{DELETE_ACCOUNT.hint}</em>
+            </span>
+          </button>
+        )}
       </div>
     </section>
   );
