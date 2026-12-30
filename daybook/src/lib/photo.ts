@@ -10,6 +10,7 @@ const MAX_CHARS = 400_000;
 type Memory = {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 };
 
 type Kept = { id: string; url: string };
@@ -43,6 +44,11 @@ export function openPhotos(memory: Memory = browserMemory()) {
       const next = kept.filter((item) => !gone.has(item.id));
       if (next.length !== kept.length) memory.setItem(PHOTO_KEY, JSON.stringify(next));
     },
+    /** Drops every photo kept beside the book on this phone. */
+    clear(): void {
+      if (typeof memory.removeItem === "function") memory.removeItem(PHOTO_KEY);
+      else memory.setItem(PHOTO_KEY, "[]");
+    },
   };
 }
 
@@ -74,6 +80,9 @@ function browserMemory(): Memory {
       getItem: (key) => blank.get(key) ?? null,
       setItem: (key, value) => {
         blank.set(key, value);
+      },
+      removeItem: (key) => {
+        blank.delete(key);
       },
     };
   }

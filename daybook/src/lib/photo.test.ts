@@ -11,6 +11,9 @@ function memory(limit = Infinity) {
       if (value.length > limit) throw new Error("QuotaExceededError");
       saved.set(key, value);
     },
+    removeItem: (key: string) => {
+      saved.delete(key);
+    },
   };
 }
 
@@ -64,6 +67,15 @@ test("kept photos stay on the phone with their metadata gone, and can be dropped
   assert.equal(text.includes("JFIF"), true);
   assert.equal(text.endsWith("\x12\x34\xff\x00\x56\xff\xd9"), true);
   photos.drop([kept.id]);
+  assert.equal(photos.get(kept.id), null);
+});
+
+test("clearing photos empties the shelf beside the book", () => {
+  const photos = openPhotos(memory());
+  const kept = photos.keep(dataUrl(cameraJpeg()));
+  assert.equal("id" in kept, true);
+  if (!("id" in kept)) return;
+  photos.clear();
   assert.equal(photos.get(kept.id), null);
 });
 

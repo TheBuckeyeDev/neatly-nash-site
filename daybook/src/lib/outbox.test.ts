@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createOutbox } from "./outbox.ts";
+import { clearOutbox, createOutbox } from "./outbox.ts";
 
 test("a send waits while offline and goes when the signal is back", async () => {
   const sent: string[] = [];
@@ -39,4 +39,22 @@ test("a waiting call is still there after the phone is opened again", async () =
   assert.equal(reopened.pending(), 0);
   assert.match(sent[0] ?? "", /pantry Thursday/);
   assert.doesNotMatch(sent[0] ?? "", /photos/);
+});
+
+test("clearing the outbox drops a waiting call stored with the book", () => {
+  const saved = new Map<string, string>();
+  const memory = {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      saved.set(key, value);
+    },
+    removeItem: (key: string) => {
+      saved.delete(key);
+    },
+  };
+  const box = createOutbox(async () => ({ ok: true }), memory);
+  void box.send("/api/read", "{\"note\":\"pantry\"}", false);
+  assert.equal(box.pending(), 1);
+  clearOutbox(memory);
+  assert.equal(createOutbox(async () => ({ ok: true }), memory).pending(), 0);
 });

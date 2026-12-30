@@ -15,6 +15,7 @@ type Row = { id: string; url: string; body: string };
 type Memory = {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 };
 
 export function createOutbox(post: (url: string, body: string) => Promise<unknown>, memory: Memory = privateMemory()) {
@@ -84,7 +85,16 @@ function privateMemory(): Memory {
     setItem: (key, value) => {
       blank.set(key, value);
     },
+    removeItem: (key) => {
+      blank.delete(key);
+    },
   };
+}
+
+/** Drops waiting network calls stored with the book on this phone. */
+export function clearOutbox(memory: Memory = privateMemory()): void {
+  if (typeof memory.removeItem === "function") memory.removeItem(KEY);
+  else memory.setItem(KEY, "[]");
 }
 
 /** The one queue the app uses. Posts go out again when the phone is back online. */

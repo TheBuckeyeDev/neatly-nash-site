@@ -185,6 +185,10 @@ export function sessionBookMemory(): Memory {
   };
 }
 
+function forget(memory: Memory, key: string): void {
+  if (typeof memory.removeItem === "function") memory.removeItem(key);
+}
+
 export function clearSessionBook(): void {
   const session = sessionBookMemory();
   if (typeof session.removeItem === "function") session.removeItem(STORAGE_KEY);
@@ -986,6 +990,11 @@ export function openBook(memory: Memory = bookMemory()) {
       write(memory, shelf);
       return shelf;
     },
+    /** Wipes the book on this phone, including the organizer sign-in stored with it. */
+    wipe(): void {
+      forget(memory, STORAGE_KEY);
+      if (memory.getItem(STORAGE_KEY) !== null) memory.setItem(STORAGE_KEY, "");
+    },
     /** The salt for this username, or a stand-in so a miss still takes a hash. */
     saltFor(username: string): string {
       const name = cleanUsername(username);
@@ -1180,6 +1189,9 @@ function browserMemory(): Memory {
       getItem: (key) => blank.get(key) ?? null,
       setItem: (key, value) => {
         blank.set(key, value);
+      },
+      removeItem: (key) => {
+        blank.delete(key);
       },
     };
   }
