@@ -17,13 +17,14 @@ test("privacy and terms name the camera, photos, and a helper, and invent no pri
   assert.match(privacy, /Neatly OS/);
   assert.match(privacy, /hash/);
   assert.match(privacy, /same hash can be stored on the Neatly OS server/);
+  assert.match(privacy, /Questions go to hello@neatlyos\.com\./);
+  assert.match(terms, /Questions go to hello@neatlyos\.com\./);
+  assert.doesNotMatch(`${privacy} ${terms}`, /neatlynash\.com/);
   assert.match(terms, /consent/i);
   assert.match(terms, /Photos are not included/i);
   assert.match(terms, /helper/i);
   assert.match(terms, /free/i);
   assert.match(terms, /apple\.com\/legal/);
-  assert.match(privacy, /Questions go to hello@neatlynash\.com/);
-  assert.match(terms, /Questions go to hello@neatlynash\.com/);
   assert.match(privacy, /Delete this account/);
   assert.match(privacy, /hello@neatlyos\.com/);
   assert.match(privacy, /share-code copy, or a pay-account copy/);
@@ -40,6 +41,8 @@ test("privacy and terms name the camera, photos, and a helper, and invent no pri
   assert.match(screen, /DELETE_ACCOUNT/);
   assert.match(screen, /openBook\(\)\.wipe\(\)/);
   assert.match(screen, /openPhotos\(\)\.clear\(\)/);
+  assert.match(screen, /mailto:hello@neatlyos\.com/);
+  assert.doesNotMatch(screen, /hello@neatlynash\.com/);
   assert.match(legal, /Privacy/);
   assert.match(legal, /Terms/);
 });

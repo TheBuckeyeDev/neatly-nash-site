@@ -19,7 +19,7 @@ export const PRIVACY: LegalPage = {
     "A helper you add sees only the visits you pass, not your prices and not the rest of the book.",
     "The app is for your business, not for children.",
     "You can delete this account in Settings. Tap Delete this account. That wipes the book and the photos on this phone. Email hello@neatlyos.com to finish deleting a server sign-in, a share-code copy, or a pay-account copy.",
-    "Questions go to hello@neatlynash.com.",
+    "Questions go to hello@neatlyos.com.",
   ],
 };
 
@@ -44,7 +44,7 @@ export const TERMS: LegalPage = {
     "The book stays on this phone. Keep a copy if you want a backup. Apple does not store the book for you.",
     "If you share a code, the phones that open it share that copy of the book. Photos are not included in the share file.",
     "You can delete this account in Settings. Tap Delete this account. That wipes the book on this phone. Email hello@neatlyos.com to finish deleting a server sign-in, a share-code copy, or a pay-account copy.",
-    "Questions go to hello@neatlynash.com.",
+    "Questions go to hello@neatlyos.com.",
     "Apple's Licensed Application End User License Agreement also applies: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/",
   ],
 };
