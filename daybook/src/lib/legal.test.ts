@@ -97,3 +97,8 @@ test("the iPhone binary requires arm64, matching iOS 15", () => {
   assert.doesNotMatch(info, /armv7/);
   assert.match(project, /IPHONEOS_DEPLOYMENT_TARGET = 15\.0;/);
 });
+
+test("the iPhone binary copyright matches the listing year", () => {
+  const info = readFileSync(new URL("../../ios/App/App/Info.plist", import.meta.url), "utf8");
+  assert.match(info, /<key>NSHumanReadableCopyright<\/key>\s*<string>2027 Neatly OS<\/string>/);
+});
