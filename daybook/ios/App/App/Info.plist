@@ -74,5 +74,7 @@
 	<string>Neatly OS can open a photo you already took. The photo stays on this phone.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSHumanReadableCopyright</key>
+	<string>2027 Neatly OS</string>
 </dict>
 </plist>
